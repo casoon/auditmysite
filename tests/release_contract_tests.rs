@@ -229,12 +229,69 @@ fn test_release_quality_gate_runs_browser_tests_but_not_coverage() {
         );
     }
 
-    // Coverage is a measurement, not a release gate: skipped on tag refs.
-    let coverage = workflow_job_body(&ci_yml, "coverage");
+    // Coverage is a measurement, not a release gate: it is no job of the
+    // full QA (where it set the wall time of the pre-tag dispatch) but its own
+    // workflow, started by hand only.
     assert!(
-        job_condition(coverage)
-            .is_some_and(|c| c.contains("!startsWith(github.ref, 'refs/tags/')")),
-        "`coverage` must be skipped when ci.yml runs for a release tag"
+        !ci_yml.contains("\n  coverage:\n") && !ci_yml.contains("cargo tarpaulin"),
+        "coverage must not run inside the full QA"
+    );
+    let coverage_yml = read_repo_file(".github/workflows/coverage.yml");
+    let triggers = coverage_yml.split("permissions:").next().unwrap();
+    assert!(triggers.contains("workflow_dispatch:"));
+    assert!(!triggers.contains("push:") && !triggers.contains("pull_request:"));
+    assert!(!triggers.contains("schedule:") && !triggers.contains("workflow_call:"));
+    assert!(workflow_job_body(&coverage_yml, "coverage").contains("timeout-minutes:"));
+}
+
+/// The tag run skips the full QA only on proof: `qa-proof` found a green
+/// dispatch of every job on the same code. `build` needs a green gate either
+/// way, and the jobs after it do not depend on the skipped call.
+#[test]
+fn release_skips_quality_gates_only_with_a_green_full_qa_dispatch() {
+    let release = read_repo_file(".github/workflows/release.yml");
+    let proof = workflow_job_body(&release, "qa-proof");
+    assert!(proof.contains("python3 scripts/check-mutation-coverage.py --full"));
+    assert!(proof.contains("actions: read") && proof.contains("timeout-minutes:"));
+    assert!(!proof.contains("continue-on-error"));
+
+    let gates = workflow_job_body(&release, "quality-gates");
+    assert!(gates.contains("needs: [qa-proof]"));
+    assert_eq!(
+        job_condition(gates),
+        Some("${{ !cancelled() && needs.qa-proof.outputs.covered != 'true' }}")
+    );
+
+    let build = workflow_job_body(&release, "build");
+    assert_eq!(
+        job_condition(build),
+        Some(
+            "${{ !cancelled() && needs.verify-version.result == 'success' && \
+             (needs.quality-gates.result == 'success' || \
+             (needs.quality-gates.result == 'skipped' && needs.qa-proof.outputs.covered == 'true')) }}"
+        )
+    );
+    for (job, need) in [
+        ("release", "build"),
+        ("publish-crate", "release"),
+        ("image", "release"),
+    ] {
+        assert_eq!(
+            job_condition(workflow_job_body(&release, job)),
+            Some(format!("${{{{ !cancelled() && needs.{need}.result == 'success' }}}}").as_str()),
+            "{job}"
+        );
+    }
+
+    let script = std::process::Command::new("python3")
+        .arg("scripts/test_check_mutation_coverage.py")
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("Python 3 is required for release gate tests");
+    assert!(
+        script.status.success(),
+        "{}",
+        String::from_utf8_lossy(&script.stderr)
     );
 }
 
@@ -266,7 +323,7 @@ fn release_requires_complete_detector_contracts_and_mutation_check() {
     // falls back to running them (the gate is never skipped without evidence).
     assert!(mutation.contains("needs: [mutation-coverage]"));
     assert!(mutation.contains("needs.mutation-coverage.outputs.covered != 'true'"));
-    assert!(mutation.contains("--shard ${{ matrix.shard }}/8"));
+    assert!(mutation.contains("--shard ${{ matrix.shard }}/16"));
     let coverage = workflow_job_body(&ci, "mutation-coverage");
     assert!(coverage.contains("python3 scripts/check-mutation-coverage.py"));
     assert!(coverage.contains("actions: read"));
@@ -278,9 +335,8 @@ fn release_requires_completed_v2_milestone_before_build() {
     let verify = workflow_job_body(&workflow, "verify-version");
     assert!(verify.contains("check-v2-readiness.py --version \"$GITHUB_REF_NAME\""));
     assert!(!verify.contains("continue-on-error"));
-    assert!(
-        workflow_job_body(&workflow, "build").contains("needs: [verify-version, quality-gates]")
-    );
+    assert!(workflow_job_body(&workflow, "build")
+        .contains("needs: [verify-version, qa-proof, quality-gates]"));
     assert!(read_repo_file("scripts/release-check.sh").contains("check-v2-readiness.py"));
     let result = std::process::Command::new("python3")
         .arg("scripts/test_check_v2_readiness.py")
@@ -357,7 +413,6 @@ fn full_qa_only_runs_on_call_or_dispatch_and_cannot_publish() {
         "unused-deps",
         "dependency-audit",
         "integration-mocked",
-        "coverage",
         "browser-smoke",
         "detection-corpus",
         "mutation-coverage",
