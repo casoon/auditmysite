@@ -425,6 +425,7 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     &crate::seo::schema_parity::VISIBLE_FACTS,
     &crate::seo::robots::ROBOTS_TXT,
     &crate::seo::robots::SITEMAP_NOINDEX,
+    &crate::seo::robots::LLMS_TXT,
     &crate::seo::image_efficiency::IMAGE_EFFICIENCY,
     &crate::seo::page_health::dom::DOM_INSPECTION,
     &crate::seo::page_health::probes::HEADERS,
