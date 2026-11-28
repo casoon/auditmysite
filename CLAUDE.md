@@ -127,7 +127,9 @@ set it from the arguments; the test `default_is_the_default_cli_run` fails if th
 - Every new job gets `timeout-minutes`.
 - Decisions (#894, #783): the detector mutation check stays a blocking gate of the tag run, there
   is no weekly run on `main`; the E2E job is not split and is revisited if it passes ~38 min (it
-  runs 22–33 min against its 45 min limit). Details in `docs/guides/development.md`.
+  runs 22–33 min against its 45 min limit). The tag run skips its full QA call only on proof of a
+  green dispatch of every job on the same code; coverage is no QA job but `coverage.yml`, by hand.
+  Details in `docs/guides/development.md` ("Which gates run when").
 
 ## Release & `cargo publish` (MANDATORY — #588)
 A version published on crates.io can **never** be replaced, only yanked. And docs.rs builds each
@@ -152,13 +154,15 @@ version exactly once: what arrives broken there stays broken permanently. Theref
    "Human release smoke" in `docs/guides/development.md`.
 1. **Dispatch the full QA on the release candidate and wait for green before pushing the tag:**
    `gh workflow run ci.yml --ref <candidate>` (since PR #956 a branch dispatch also runs the
-   docs.rs sandbox build and the eight detector-mutation shards, #894). The eight mutation shards take
-   about as long as the E2E job (4 shards took 58–70 min each in 2.1.0); a failure found here costs a branch push, on the tag a
-   re-tag.
-2. **Set and push the tag `vX.Y.Z`.** This starts `release.yml`: version check, full CI,
-   binaries, GitHub release. The mutation shards are skipped there when step 1 passed on the
-   same code (only CHANGELOG/README/CLAUDE.md differ), else they run again.
-3. **Wait for the job `docs.rs Build (sandbox parity)`.** It runs on tags and on
+   docs.rs sandbox build and the sixteen detector-mutation shards, #894). The E2E job (22–33 min)
+   sets its wall time, the shards take about 22–28; a failure found here costs a branch push, on
+   the tag a re-tag.
+2. **Set and push the tag `vX.Y.Z` within 72 hours.** This starts `release.yml`: version check,
+   the full QA proof, binaries, GitHub release. When step 1 passed every job on the same code
+   (only CHANGELOG/README/CLAUDE.md differ), the job `Full QA proof (pre-tag dispatch)` links it
+   and the tag run skips its full CI call; otherwise the full CI runs on the tag as before.
+3. **Read the job `docs.rs Build (sandbox parity)`** on the dispatch that the proof links, or on
+   the tag run when its full CI ran. It runs on tags and on
    `workflow_dispatch` (step 1 is the first run) and builds the
    docs in the real docs.rs sandbox image — its nightly, its memory and time limits, and on what
    `cargo package` would publish. Nothing else in CI answers this: the docs step in

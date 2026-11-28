@@ -7,6 +7,10 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Changed
+
+- **Contributors:** the release tag run skips its full QA call when a pre-tag dispatch of `ci.yml` passed every job, docs.rs sandbox parity included, within 72 hours on the same code (only `CHANGELOG.md`, `README.md` and `CLAUDE.md` may differ); without that proof it runs as before. The detector mutation check runs in sixteen shards instead of eight, and line coverage moved out of the full QA into `coverage.yml`, started by hand. Details: [development guide](https://casoon.github.io/auditmysite/docs/guides/development/#which-gates-run-when).
+
 ## [2.3.0] - 2026-11-28
 
 ### Breaking
