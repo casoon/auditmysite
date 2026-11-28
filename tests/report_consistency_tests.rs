@@ -746,13 +746,13 @@ fn make_report_with_seo_finding() -> AuditReport {
                 issue_type: "long_heading".to_string(),
                 message: "Heading too long".to_string(),
                 severity: Severity::Medium,
-                long_heading: None,
+                values: None,
             },
             HeadingIssue {
                 issue_type: "long_heading".to_string(),
                 message: "Another long heading".to_string(),
                 severity: Severity::Medium,
-                long_heading: None,
+                values: None,
             },
         ],
         ..Default::default()

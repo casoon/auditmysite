@@ -126,7 +126,7 @@ fn report_with_every_domain() -> AuditReport {
                 issue_type: "multiple_h1".to_string(),
                 message: "The page has more than one H1.".to_string(),
                 severity: Severity::Medium,
-                long_heading: None,
+                values: None,
             });
     }
     seo.meta_issues.push(crate::seo::meta::MetaValidation {
@@ -149,6 +149,7 @@ fn report_with_every_domain() -> AuditReport {
             severity: crate::seo::schema::SchemaIssueSeverity::Required,
             issue_type: "missing_offers".to_string(),
             message: "Product schema lacks offers.".to_string(),
+            values: Vec::new(),
         });
     seo.page_health = Some(crate::seo::page_health::PageHealthAnalysis {
         issues: vec![crate::seo::SeoIssue {

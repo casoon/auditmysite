@@ -16,6 +16,16 @@ audit-heading-impact-multiple-h1 = Mehrere H1-Überschriften sind zulässig, kö
 audit-heading-impact-long-heading = Überlange Überschriften werden in SERPs abgeschnitten und erschweren das schnelle Scannen für Nutzer.
 audit-heading-impact-empty-heading = Leere Überschriften erzeugen Navigationsprobleme für Screenreader und werden von SEO-Crawlern als schlechtes Signal gewertet.
 
+## Heading issues of #1272: title and technical impact (no explanation entry)
+audit-heading-title-heading-aria-label-only = Überschriftentext nur in aria-label
+audit-heading-impact-heading-aria-label-only = Screenreader lesen die Überschrift aus aria-label vor, Suchmaschinen und KI-Extraktoren lesen dagegen den sichtbaren, aria-hidden Inhalt und sehen womöglich eine leere oder andere Überschrift.
+audit-heading-title-heading-accessible-name-mismatch = Überschriftentext weicht vom zugänglichen Namen ab
+audit-heading-impact-heading-accessible-name-mismatch = Crawler lesen den sichtbaren Text, Hilfstechnologien den zugänglichen Namen — beide Zielgruppen bekommen unterschiedliche Überschriften.
+audit-heading-title-heading-single-char-spans = Überschrift in Einzelzeichen zerlegt
+audit-heading-impact-heading-single-char-spans = Elemente je Buchstabe (oft für Animationen) können bei einer Textextraktion ohne Layout zu zerstückelten Buchstabenfolgen werden.
+audit-heading-title-h1-no-title-overlap = H1 ohne gemeinsamen Begriff mit Title oder Description
+audit-heading-impact-h1-no-title-overlap = Nennen Hauptüberschrift und Title oder Meta-Description verschiedene Themen, können Suchmaschinen und KI-Systeme schwerer erkennen, worum es auf der Seite geht.
+
 ## Shared
 audit-join-and = { " und " }
 audit-not-measured = nicht gemessen

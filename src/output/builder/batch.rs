@@ -952,7 +952,11 @@ pub fn build_batch_presentation_with_normalized(
                     }) {
                         if seen.insert(f.rule_id.clone()) {
                             policies.push(PolicyNote {
-                                title: f.title.clone(),
+                                title: crate::audit::finding_titles::localized_finding_text(
+                                    i18n.locale(),
+                                    f,
+                                )
+                                .0,
                                 detail: f.description.clone(),
                             });
                         }

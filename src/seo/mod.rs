@@ -25,8 +25,8 @@ pub mod topics;
 pub use module::SeoModule;
 
 pub use headings::{
-    analyze_heading_structure, long_heading_text, HeadingInfo, HeadingIssue, HeadingStructure,
-    LongHeading,
+    analyze_heading_structure, heading_issue_text, long_heading_text, HeadingInfo, HeadingIssue,
+    HeadingStructure, HeadingValues, LongHeading,
 };
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};
 pub use issue::SeoIssue;

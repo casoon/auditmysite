@@ -481,9 +481,50 @@ pub(super) fn schema_issues() -> Vec<SchemaIssue> {
                         severity,
                         issue_type: issue_type.to_string(),
                         message: message.to_string(),
+                        values: Vec::new(),
                     });
                 }
             }
+        }
+    }
+    // Plausibility issues (#1271) with every raw value their messages name.
+    let values = vec![
+        ("property", "foundingDate".to_string()),
+        ("expected", "Organization".to_string()),
+        ("suggestion", "LocalBusiness".to_string()),
+        ("lat", "52.5200".to_string()),
+        ("lon", "13.4050".to_string()),
+        ("country", "DE".to_string()),
+        ("distance", "412".to_string()),
+        ("postal", "DE-80331".to_string()),
+        ("domain", "example.com".to_string()),
+    ];
+    for issue_type in [
+        "schema_vocab_unknown_type",
+        "schema_vocab_unknown_property",
+        "schema_vocab_invalid_domain",
+        "schema_vocab_invalid_range",
+        "schema_org_missing_id",
+        "schema_geo_range_invalid",
+        "schema_geo_country_mismatch",
+        "schema_geo_address_mismatch",
+        "schema_same_as_self_only",
+        "schema_same_as_missing_business_profile",
+        "schema_same_as_missing_authority",
+    ] {
+        let without_suggestion: Vec<_> = values
+            .iter()
+            .filter(|(name, _)| *name != "suggestion")
+            .cloned()
+            .collect();
+        for values in [values.clone(), without_suggestion] {
+            out.push(SchemaIssue {
+                schema_type: "LocalBusiness".to_string(),
+                severity: SchemaIssueSeverity::Recommended,
+                issue_type: issue_type.to_string(),
+                message: String::new(),
+                values,
+            });
         }
     }
     out

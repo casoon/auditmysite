@@ -35,7 +35,7 @@ fn heading_issue(issue_type: &str) -> HeadingIssue {
         issue_type: issue_type.to_string(),
         message: String::new(),
         severity: Severity::Medium,
-        long_heading: None,
+        values: None,
     }
 }
 
@@ -432,6 +432,7 @@ pub(crate) fn profile_scenarios() -> Vec<(String, SeoAnalysis)> {
                     severity: SchemaIssueSeverity::Required,
                     issue_type: issue_type.to_string(),
                     message: "fallback".to_string(),
+                    values: Vec::new(),
                 });
             }
         }),

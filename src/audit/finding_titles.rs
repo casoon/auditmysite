@@ -374,6 +374,35 @@ mod tests {
         ] {
             ids.push(format!("seo.schema.{issue_type}"));
         }
+        // seo.schema plausibility (#1271) and seo.robots (#1270).
+        for issue_type in [
+            "schema_vocab_unknown_type",
+            "schema_vocab_unknown_property",
+            "schema_vocab_invalid_domain",
+            "schema_vocab_invalid_range",
+            "schema_org_missing_id",
+            "schema_geo_range_invalid",
+            "schema_geo_country_mismatch",
+            "schema_geo_address_mismatch",
+            "schema_same_as_self_only",
+            "schema_same_as_missing_business_profile",
+            "schema_same_as_missing_authority",
+        ] {
+            ids.push(format!("seo.schema.{issue_type}"));
+        }
+        for check in [
+            "robots_disallow_all",
+            "robots_audited_page_blocked",
+            "robots_search_engine_blocked",
+            "robots_policy_ai_citation_blocked",
+            "robots_policy_user_fetch_blocked",
+            "robots_policy_ai_training_blocked",
+            "robots_policy_archive_blocked",
+            "llms_txt_invalid",
+            "llms_txt_missing",
+        ] {
+            ids.push(format!("seo.robots.{check}"));
+        }
         for feature in crate::seo::schema_rules::SchemaFeature::ALL {
             ids.push(format!(
                 "seo.schema.schema_rule_missing_{}_name",

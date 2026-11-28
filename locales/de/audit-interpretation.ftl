@@ -245,3 +245,9 @@ audit-interpretation-score-area-images = Bilder / Alternativtexte
 audit-interpretation-score-area-aria = ARIA
 audit-interpretation-score-area-headings = Überschriftenstruktur
 audit-interpretation-score-area-landmarks = Landmarken / Seitenstruktur
+
+## Own heading issues of #1272: `heading_issue_text`
+audit-interpretation-heading-aria-label-only = Der Text der H{ $level } steht nur in aria-label/aria-labelledby, der sichtbare Inhalt ist aria-hidden — für Screenreader zugänglich, Suchmaschinen und KI-Extraktoren sehen aber womöglich eine leere oder andere Überschrift
+audit-interpretation-heading-accessible-name-mismatch = Der sichtbare Text der H{ $level } ('{ $visible }') weicht von ihrem zugänglichen Namen ('{ $name }') ab — Crawler und Hilfstechnologien lesen unterschiedliche Überschriften
+audit-interpretation-heading-single-char-spans = Der Text der H{ $level } ist auf { $count } Einzelzeichen-Elemente verteilt ({ $percent } % der Zeichen) — eine reine Textextraktion ohne Layout kann zerstückelte Buchstabenfolgen liefern
+audit-interpretation-h1-no-title-overlap = Die H1 ('{ $excerpt }') teilt keinen inhaltlichen Begriff mit <title> oder Meta-Description — Suchmaschinen und KI-Systemen fällt es womöglich schwer, die Hauptüberschrift dem Seitenthema zuzuordnen

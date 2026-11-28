@@ -6,7 +6,8 @@
 # analysis stores canonical English in the JSON (`en = true`), the PDF calls
 # them with the run language (#406). Which message applies stays in Rust. The
 # heading-issue titles are the titles of the `explanation-seo-headings-*`
-# messages of rules.ftl, identical in both languages.
+# messages of rules.ftl, identical in both languages; the heading issues of
+# #1272 have no explanation entry and take their title from here.
 
 ## Heading issues: technical impact per issue type
 audit-heading-impact-skipped-level = Skipped heading levels leave gaps in the outline that screen reader users and SEO crawlers rely on — a structure hint, not a WCAG failure on its own; a logical H1→H2→H3 hierarchy is recommended.
@@ -14,6 +15,16 @@ audit-heading-impact-missing-h1 = Missing H1 heading — page purpose not recogn
 audit-heading-impact-multiple-h1 = Multiple H1 headings are allowed, but can blur the content hierarchy when it is unclear which one names the page topic — a best-practice hint, not a WCAG failure on its own.
 audit-heading-impact-long-heading = Overly long headings are truncated in SERPs and make quick scanning harder for users.
 audit-heading-impact-empty-heading = Empty headings cause navigation problems for screen readers and are treated as a poor signal by SEO crawlers.
+
+## Heading issues of #1272: title and technical impact (no explanation entry)
+audit-heading-title-heading-aria-label-only = Heading text only in aria-label
+audit-heading-impact-heading-aria-label-only = Screen readers announce the heading from aria-label, but search engines and AI extractors read the visible, aria-hidden content and may see an empty or different heading.
+audit-heading-title-heading-accessible-name-mismatch = Heading text differs from its accessible name
+audit-heading-impact-heading-accessible-name-mismatch = Crawlers read the visible text, assistive technology the accessible name, so the two audiences get different headings.
+audit-heading-title-heading-single-char-spans = Heading split into single characters
+audit-heading-impact-heading-single-char-spans = Per-letter elements (often for animation) can turn into fragmented letter sequences when text is extracted without layout.
+audit-heading-title-h1-no-title-overlap = H1 shares no terms with title or description
+audit-heading-impact-h1-no-title-overlap = When the main heading and the title or meta description name different topics, search engines and AI systems find it harder to tell what the page is about.
 
 ## Shared
 audit-join-and = { " and " }

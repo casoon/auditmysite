@@ -14,7 +14,29 @@
 use serde_json::Value;
 use web_checks::structured_data::{is_subtype_of, validate_vocabulary, VocabIssue};
 
-use crate::seo::schema::{JsonLdSchema, SchemaIssue, SchemaIssueSeverity, SchemaType};
+use crate::seo::schema::{
+    schema_issue_text, JsonLdSchema, SchemaIssue, SchemaIssueSeverity, SchemaType,
+};
+
+/// A plausibility issue with its raw values; the stored message is the
+/// canonical English of [`schema_issue_text`], the only source of its wording
+/// (#406).
+fn issue(
+    schema_type: &str,
+    severity: SchemaIssueSeverity,
+    issue_type: &str,
+    values: Vec<(&'static str, String)>,
+) -> SchemaIssue {
+    let mut issue = SchemaIssue {
+        schema_type: schema_type.to_string(),
+        severity,
+        issue_type: issue_type.to_string(),
+        message: String::new(),
+        values,
+    };
+    issue.message = schema_issue_text(&issue, true);
+    issue
+}
 
 /// Collect vocabulary, identity, geo-plausibility and `sameAs` issues for all
 /// valid JSON-LD nodes on a page.
@@ -54,14 +76,12 @@ pub(crate) fn collect_plausibility_issues(schemas: &[JsonLdSchema]) -> Vec<Schem
                 .and_then(Value::as_str)
                 .is_some_and(|s| !s.trim().is_empty());
             if !has_id {
-                issues.push(SchemaIssue {
-                    schema_type: primary_type.clone(),
-                    severity: SchemaIssueSeverity::Recommended,
-                    issue_type: "schema_org_missing_id".to_string(),
-                    message: format!(
-                        "{primary_type} has no @id — without a stable @id, search engines treat repeated declarations across pages as separate entities."
-                    ),
-                });
+                issues.push(issue(
+                    &primary_type,
+                    SchemaIssueSeverity::Recommended,
+                    "schema_org_missing_id",
+                    Vec::new(),
+                ));
             }
         }
 
@@ -82,60 +102,48 @@ pub(crate) fn collect_plausibility_issues(schemas: &[JsonLdSchema]) -> Vec<Schem
     issues
 }
 
-fn vocab_issue_to_schema_issue(primary_type: &str, issue: VocabIssue) -> SchemaIssue {
-    match issue {
+fn vocab_issue_to_schema_issue(primary_type: &str, vocab: VocabIssue) -> SchemaIssue {
+    let with_suggestion = |mut values: Vec<(&'static str, String)>, suggestion: Option<String>| {
+        if let Some(suggestion) = suggestion {
+            values.push(("suggestion", suggestion));
+        }
+        values
+    };
+    match vocab {
         VocabIssue::UnknownType {
             schema_type,
             suggestion,
-        } => {
-            let hint = suggestion
-                .map(|s| format!(" (did you mean \"{s}\"?)"))
-                .unwrap_or_default();
-            SchemaIssue {
-                schema_type: schema_type.clone(),
-                severity: SchemaIssueSeverity::Error,
-                issue_type: "schema_vocab_unknown_type".to_string(),
-                message: format!(
-                    "Schema type \"{schema_type}\" does not exist in schema.org{hint} — search engines ignore or misclassify the node."
-                ),
-            }
-        }
+        } => issue(
+            &schema_type,
+            SchemaIssueSeverity::Error,
+            "schema_vocab_unknown_type",
+            with_suggestion(Vec::new(), suggestion),
+        ),
         VocabIssue::UnknownProperty {
             property,
             suggestion,
-        } => {
-            let hint = suggestion
-                .map(|s| format!(" (did you mean \"{s}\"?)"))
-                .unwrap_or_default();
-            SchemaIssue {
-                schema_type: primary_type.to_string(),
-                severity: SchemaIssueSeverity::Error,
-                issue_type: "schema_vocab_unknown_property".to_string(),
-                message: format!(
-                    "{primary_type}: property \"{property}\" is not part of schema.org{hint}."
-                ),
-            }
-        }
+        } => issue(
+            primary_type,
+            SchemaIssueSeverity::Error,
+            "schema_vocab_unknown_property",
+            with_suggestion(vec![("property", property)], suggestion),
+        ),
         VocabIssue::InvalidPropertyDomain {
             property,
             schema_type,
             expected_domain,
-        } => SchemaIssue {
-            schema_type: schema_type.clone(),
-            severity: SchemaIssueSeverity::Error,
-            issue_type: "schema_vocab_invalid_domain".to_string(),
-            message: format!(
-                "{schema_type}: property \"{property}\" belongs to {expected_domain}, not {schema_type}."
-            ),
-        },
-        VocabIssue::InvalidRange { property, expected } => SchemaIssue {
-            schema_type: primary_type.to_string(),
-            severity: SchemaIssueSeverity::Required,
-            issue_type: "schema_vocab_invalid_range".to_string(),
-            message: format!(
-                "{primary_type}: property \"{property}\" has an invalid value type (expected {expected})."
-            ),
-        },
+        } => issue(
+            &schema_type,
+            SchemaIssueSeverity::Error,
+            "schema_vocab_invalid_domain",
+            vec![("property", property), ("expected", expected_domain)],
+        ),
+        VocabIssue::InvalidRange { property, expected } => issue(
+            primary_type,
+            SchemaIssueSeverity::Required,
+            "schema_vocab_invalid_range",
+            vec![("property", property), ("expected", expected)],
+        ),
     }
 }
 
@@ -182,14 +190,12 @@ fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaI
             (la, lo)
         }
         _ => {
-            return Some(SchemaIssue {
-                schema_type: primary_type.to_string(),
-                severity: SchemaIssueSeverity::Required,
-                issue_type: "schema_geo_range_invalid".to_string(),
-                message: format!(
-                    "{primary_type}: geo coordinates are missing or outside valid latitude/longitude bounds."
-                ),
-            });
+            return Some(issue(
+                primary_type,
+                SchemaIssueSeverity::Required,
+                "schema_geo_range_invalid",
+                Vec::new(),
+            ));
         }
     };
 
@@ -202,14 +208,16 @@ fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaI
     if let Some(code) = country {
         if let Some((min_lat, max_lat, min_lon, max_lon)) = country_bbox(code) {
             if !(min_lat..=max_lat).contains(&lat) || !(min_lon..=max_lon).contains(&lon) {
-                return Some(SchemaIssue {
-                    schema_type: primary_type.to_string(),
-                    severity: SchemaIssueSeverity::Error,
-                    issue_type: "schema_geo_country_mismatch".to_string(),
-                    message: format!(
-                        "{primary_type}: geo coordinates ({lat:.4}, {lon:.4}) lie outside the declared addressCountry ({code})."
-                    ),
-                });
+                return Some(issue(
+                    primary_type,
+                    SchemaIssueSeverity::Error,
+                    "schema_geo_country_mismatch",
+                    vec![
+                        ("lat", format!("{lat:.4}")),
+                        ("lon", format!("{lon:.4}")),
+                        ("country", code.to_string()),
+                    ],
+                ));
             }
         }
     }
@@ -229,15 +237,17 @@ fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaI
     ) {
         let dist_km = haversine_km(lat, lon, ref_lat, ref_lon);
         if dist_km > max_km {
-            return Some(SchemaIssue {
-                schema_type: primary_type.to_string(),
-                severity: SchemaIssueSeverity::Required,
-                issue_type: "schema_geo_address_mismatch".to_string(),
-                message: format!(
-                    "{primary_type}: geo coordinates ({lat:.4}, {lon:.4}) are ~{:.0} km away from postal code region {code}-{postal_raw}.",
-                    dist_km
-                ),
-            });
+            return Some(issue(
+                primary_type,
+                SchemaIssueSeverity::Required,
+                "schema_geo_address_mismatch",
+                vec![
+                    ("lat", format!("{lat:.4}")),
+                    ("lon", format!("{lon:.4}")),
+                    ("distance", format!("{dist_km:.0}")),
+                    ("postal", format!("{code}-{postal_raw}")),
+                ],
+            ));
         }
     }
 
@@ -484,38 +494,32 @@ fn check_same_as(
             .iter()
             .all(|u| normalized_host(u).as_deref() == Some(own.as_str()));
         if all_self {
-            return Some(SchemaIssue {
-                schema_type: primary_type.to_string(),
-                severity: SchemaIssueSeverity::Recommended,
-                issue_type: "schema_same_as_self_only".to_string(),
-                message: format!(
-                    "{primary_type}: sameAs only links to the site's own domain ({own}) — add external authority or business profiles to connect the entity."
-                ),
-            });
+            return Some(issue(
+                primary_type,
+                SchemaIssueSeverity::Recommended,
+                "schema_same_as_self_only",
+                vec![("domain", own.clone())],
+            ));
         }
     }
 
     let lowered: Vec<String> = urls.iter().map(|u| u.to_ascii_lowercase()).collect();
     if is_local_business && !lowered.iter().any(|u| is_business_profile_url(u)) {
-        return Some(SchemaIssue {
-            schema_type: primary_type.to_string(),
-            severity: SchemaIssueSeverity::Recommended,
-            issue_type: "schema_same_as_missing_business_profile".to_string(),
-            message: format!(
-                "{primary_type}: sameAs does not reference a search-engine business profile (e.g. Google Business Profile / Maps) to connect the local entity to the Knowledge Graph."
-            ),
-        });
+        return Some(issue(
+            primary_type,
+            SchemaIssueSeverity::Recommended,
+            "schema_same_as_missing_business_profile",
+            Vec::new(),
+        ));
     }
 
     if !is_local_business && !lowered.iter().any(|u| is_authority_profile_url(u)) {
-        return Some(SchemaIssue {
-            schema_type: primary_type.to_string(),
-            severity: SchemaIssueSeverity::Recommended,
-            issue_type: "schema_same_as_missing_authority".to_string(),
-            message: format!(
-                "{primary_type}: sameAs does not reference an authority profile (e.g. Wikidata, commercial register, or official company profile)."
-            ),
-        });
+        return Some(issue(
+            primary_type,
+            SchemaIssueSeverity::Recommended,
+            "schema_same_as_missing_authority",
+            Vec::new(),
+        ));
     }
 
     None

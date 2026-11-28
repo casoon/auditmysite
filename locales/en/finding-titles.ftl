@@ -55,6 +55,26 @@ finding-title-seo-schema-jsonld-missing-type = Structured data: node without @ty
 finding-title-seo-schema-jsonld-graph-not-array = Structured data: @graph is not an array
 finding-title-seo-schema-jsonld-empty-document = Structured data: empty JSON-LD block
 finding-title-seo-schema-rule-missing = { $feature }: required property missing
+finding-title-seo-schema-schema-vocab-unknown-type = Structured data: unknown schema.org type
+finding-title-seo-schema-schema-vocab-unknown-property = Structured data: unknown schema.org property
+finding-title-seo-schema-schema-vocab-invalid-domain = Structured data: property used on the wrong type
+finding-title-seo-schema-schema-vocab-invalid-range = Structured data: property value of the wrong type
+finding-title-seo-schema-schema-org-missing-id = Structured data: organization without @id
+finding-title-seo-schema-schema-geo-range-invalid = Structured data: invalid geo coordinates
+finding-title-seo-schema-schema-geo-country-mismatch = Structured data: geo coordinates outside the address country
+finding-title-seo-schema-schema-geo-address-mismatch = Structured data: geo coordinates far from the postal code
+finding-title-seo-schema-schema-same-as-self-only = Structured data: sameAs only links to the own domain
+finding-title-seo-schema-schema-same-as-missing-business-profile = Structured data: sameAs without a business profile
+finding-title-seo-schema-schema-same-as-missing-authority = Structured data: sameAs without an authority profile
+finding-title-seo-robots-robots-disallow-all = robots.txt blocks all crawlers
+finding-title-seo-robots-robots-audited-page-blocked = robots.txt blocks the audited page for search engines
+finding-title-seo-robots-robots-search-engine-blocked = robots.txt restricts search-engine crawlers
+finding-title-seo-robots-robots-policy-ai-citation-blocked = Operator policy: AI search crawlers restricted
+finding-title-seo-robots-robots-policy-user-fetch-blocked = Operator policy: user-triggered AI fetches restricted
+finding-title-seo-robots-robots-policy-ai-training-blocked = Operator policy: AI training crawlers restricted
+finding-title-seo-robots-robots-policy-archive-blocked = Operator policy: web archive crawlers restricted
+finding-title-seo-robots-llms-txt-invalid = /llms.txt without usable content
+finding-title-seo-robots-llms-txt-missing = No /llms.txt
 
 ## SEO: page health
 finding-title-seo-page-health-broken-fragment-links = Broken fragment links

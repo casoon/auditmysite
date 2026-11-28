@@ -208,7 +208,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                                 issue_type: "skipped_level".to_string(),
                                 message: String::new(),
                                 severity: Severity::Medium,
-                                long_heading: None,
+                                values: None,
                             })
                             .collect();
                     }),
@@ -460,6 +460,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                     severity: SchemaIssueSeverity::Required,
                     issue_type: issue_type.to_string(),
                     message: "message".to_string(),
+                    values: Vec::new(),
                 });
             }
         }),

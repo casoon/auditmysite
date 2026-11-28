@@ -341,11 +341,12 @@ src/
 │   ├── profile.rs       # SEO content profile (maturity and page-type labels, content type, page attributes and signal-check texts: `seo-profile-*` in `locales/<lang>/seo-issues.ftl`, #936; `profile_texts_export.rs` beside it is the ignored text-export test of these texts)
 │   ├── schema.rs        # Structured data (JSON-LD/schema.org; the issue texts and table labels: `seo-schema-*` in `locales/<lang>/seo-issues.ftl`; `label_texts_export.rs` beside it is the ignored text-export test of these labels and of the robots.txt labels)
 │   ├── schema_rules.rs  # Feature-specific required/recommended property rules (requirement-status and manual-review texts and the breadcrumb feature name: `seo-schema-rules-*` in `locales/<lang>/seo-issues.ftl`, #936; `schema_rules_texts_export.rs` beside it is the ignored text-export test of these texts)
+│   ├── schema_plausibility.rs # schema.org vocabulary (via `web-checks`), organization `@id`, DACH geo/postal-code and `sameAs` checks of JSON-LD nodes (#1271; texts: `seo-schema-*` in `locales/<lang>/seo-issues.ftl` through `schema::schema_issue_text`)
 │   ├── schema_fit.rs    # Page-intent and URL based primary-schema fit (page-kind and fit-status labels: `seo-schema-fit-*` in `locales/<lang>/seo-issues.ftl`, #936)
 │   ├── schema_parity.rs # Conservative visible-content vs. JSON-LD comparison (status and evidence texts: `seo-schema-parity-*` in `locales/<lang>/seo-issues.ftl`, #936)
 │   ├── social.rs        # Open Graph / Twitter Card
 │   ├── technical.rs     # robots/canonical/hreflang (the issue texts: `seo-technical-*` in `locales/<lang>/seo-issues.ftl`, #936; `issue_texts_export.rs` and `issue_texts_guard.rs` beside it are the ignored text-export test and the guards of that file)
-│   ├── robots.rs        # robots.txt audit (bot-class and policy labels: `seo-robots-*` in `locales/<lang>/seo-issues.ftl`, #936)
+│   ├── robots.rs        # robots.txt audit and `/llms.txt` probe (bot-class and policy labels, and the error, policy and hint finding texts: `seo-robots-*` in `locales/<lang>/seo-issues.ftl`, #936, #1270)
 │   ├── serp.rs          # SERP readiness pass (status labels and signal texts: `seo-serp-*` in `locales/<lang>/seo-issues.ftl`, #936; `serp_texts_export.rs` beside it is the ignored text-export test of these texts)
 │   ├── page_health.rs   # Page-health types, analyze_page_health, URL analysis (HTML validation texts of the SEO view: `page-health-html-validation-*`/`page-health-html-validator-*` in `locales/<lang>/page-health.ftl`, #936)
 │   ├── page_health/     # dom.rs (DOM inspection; HTML validation lives in html_conform), probes.rs

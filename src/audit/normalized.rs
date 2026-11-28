@@ -1586,6 +1586,22 @@ pub fn seo_heading_finding_text(
             "explanation-seo-headings-empty-heading",
             "audit-heading-impact-empty-heading",
         )),
+        "heading_aria_label_only" => Some((
+            "audit-heading-title-heading-aria-label-only",
+            "audit-heading-impact-heading-aria-label-only",
+        )),
+        "heading_accessible_name_mismatch" => Some((
+            "audit-heading-title-heading-accessible-name-mismatch",
+            "audit-heading-impact-heading-accessible-name-mismatch",
+        )),
+        "heading_single_char_spans" => Some((
+            "audit-heading-title-heading-single-char-spans",
+            "audit-heading-impact-heading-single-char-spans",
+        )),
+        "h1_no_title_overlap" => Some((
+            "audit-heading-title-h1-no-title-overlap",
+            "audit-heading-impact-h1-no-title-overlap",
+        )),
         _ => None,
     };
     match keys {

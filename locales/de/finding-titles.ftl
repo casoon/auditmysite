@@ -55,6 +55,26 @@ finding-title-seo-schema-jsonld-missing-type = Strukturierte Daten: Knoten ohne 
 finding-title-seo-schema-jsonld-graph-not-array = Strukturierte Daten: @graph ist keine Liste
 finding-title-seo-schema-jsonld-empty-document = Strukturierte Daten: leerer JSON-LD-Block
 finding-title-seo-schema-rule-missing = { $feature }: Pflichtangabe fehlt
+finding-title-seo-schema-schema-vocab-unknown-type = Strukturierte Daten: unbekannter schema.org-Typ
+finding-title-seo-schema-schema-vocab-unknown-property = Strukturierte Daten: unbekannte schema.org-Eigenschaft
+finding-title-seo-schema-schema-vocab-invalid-domain = Strukturierte Daten: Eigenschaft am falschen Typ
+finding-title-seo-schema-schema-vocab-invalid-range = Strukturierte Daten: Eigenschaftswert vom falschen Typ
+finding-title-seo-schema-schema-org-missing-id = Strukturierte Daten: Organisation ohne @id
+finding-title-seo-schema-schema-geo-range-invalid = Strukturierte Daten: ungültige Geokoordinaten
+finding-title-seo-schema-schema-geo-country-mismatch = Strukturierte Daten: Geokoordinaten außerhalb des Adresslands
+finding-title-seo-schema-schema-geo-address-mismatch = Strukturierte Daten: Geokoordinaten weit von der Postleitzahl entfernt
+finding-title-seo-schema-schema-same-as-self-only = Strukturierte Daten: sameAs verweist nur auf die eigene Domain
+finding-title-seo-schema-schema-same-as-missing-business-profile = Strukturierte Daten: sameAs ohne Unternehmensprofil
+finding-title-seo-schema-schema-same-as-missing-authority = Strukturierte Daten: sameAs ohne Autoritätsprofil
+finding-title-seo-robots-robots-disallow-all = robots.txt sperrt alle Crawler
+finding-title-seo-robots-robots-audited-page-blocked = robots.txt sperrt die geprüfte Seite für Suchmaschinen
+finding-title-seo-robots-robots-search-engine-blocked = robots.txt schränkt Suchmaschinen-Crawler ein
+finding-title-seo-robots-robots-policy-ai-citation-blocked = Betreiberentscheidung: KI-Such-Crawler eingeschränkt
+finding-title-seo-robots-robots-policy-user-fetch-blocked = Betreiberentscheidung: von Nutzern ausgelöste KI-Abrufe eingeschränkt
+finding-title-seo-robots-robots-policy-ai-training-blocked = Betreiberentscheidung: KI-Trainings-Crawler eingeschränkt
+finding-title-seo-robots-robots-policy-archive-blocked = Betreiberentscheidung: Webarchiv-Crawler eingeschränkt
+finding-title-seo-robots-llms-txt-invalid = /llms.txt ohne verwertbaren Inhalt
+finding-title-seo-robots-llms-txt-missing = Keine /llms.txt
 
 ## SEO: page health
 finding-title-seo-page-health-broken-fragment-links = Defekte Sprungmarken
