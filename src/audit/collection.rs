@@ -642,6 +642,7 @@ mod tests {
             ),
             ("seo.robots_txt", crate::seo::robots::counter_cases),
             ("seo.sitemap_noindex", crate::seo::robots::counter_cases),
+            ("seo.llms_txt", crate::seo::robots::counter_cases),
             (
                 "seo.image_efficiency",
                 crate::seo::image_efficiency::counter_cases,

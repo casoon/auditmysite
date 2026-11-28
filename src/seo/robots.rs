@@ -242,25 +242,30 @@ async fn fetch_llms_txt(url: &str) -> Collected<LlmsTxtStatus> {
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|ct| ct.to_ascii_lowercase().contains("text/html"));
             let body = resp.text().await.unwrap_or_default();
-            let trimmed = body.trim();
-            if is_html
-                || trimmed.is_empty()
-                || trimmed.starts_with("<!DOCTYPE")
-                || trimmed.starts_with("<!doctype")
-                || trimmed.starts_with("<html")
-            {
-                Collected::Measured(LlmsTxtStatus::PresentInvalid)
-            } else if trimmed.starts_with('#')
-                || trimmed.contains("http://")
-                || trimmed.contains("https://")
-            {
-                Collected::Measured(LlmsTxtStatus::PresentValid)
-            } else {
-                Collected::Measured(LlmsTxtStatus::PresentInvalid)
-            }
+            Collected::Measured(classify_llms_txt(is_html, &body))
         }
         Ok(_) => Collected::Measured(LlmsTxtStatus::Missing),
         Err(_) => Collected::Failed(reason::HTTP_REQUEST_FAILED),
+    }
+}
+
+/// A `/llms.txt` answered with success: an HTML page (a framework's fallback
+/// route) or an empty body is no guidance file; Markdown starts with a
+/// heading or lists links.
+fn classify_llms_txt(is_html: bool, body: &str) -> LlmsTxtStatus {
+    let trimmed = body.trim();
+    let html_body = trimmed.starts_with("<!DOCTYPE")
+        || trimmed.starts_with("<!doctype")
+        || trimmed.starts_with("<html");
+    if is_html || trimmed.is_empty() || html_body {
+        LlmsTxtStatus::PresentInvalid
+    } else if trimmed.starts_with('#')
+        || trimmed.contains("http://")
+        || trimmed.contains("https://")
+    {
+        LlmsTxtStatus::PresentValid
+    } else {
+        LlmsTxtStatus::PresentInvalid
     }
 }
 
@@ -690,7 +695,8 @@ pub fn localize_policy_label(canonical: &str, en: bool) -> String {
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
-/// Counter-cases of [`ROBOTS_TXT`] and [`SITEMAP_NOINDEX`] (#777).
+/// Counter-cases of [`ROBOTS_TXT`], [`SITEMAP_NOINDEX`] (#777) and [`LLMS_TXT`]
+/// (#1270).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
     use crate::audit::collection::{CollectionLog, CollectionState};
@@ -726,6 +732,37 @@ pub(crate) fn counter_cases() {
         &client,
     ));
     assert_eq!(checked.state(), CollectionState::Failed);
+
+    // An unanswered /llms.txt request is no missing file; a success answer
+    // is judged by its body.
+    let unanswered = block_on(fetch_llms_txt("http://127.0.0.1:9/page"));
+    assert_eq!(unanswered.state(), CollectionState::Failed);
+    for (is_html, body, expected) in [
+        (
+            true,
+            "# Site\n- [Docs](https://example.com/docs)",
+            LlmsTxtStatus::PresentInvalid,
+        ),
+        (
+            false,
+            "<!DOCTYPE html><html></html>",
+            LlmsTxtStatus::PresentInvalid,
+        ),
+        (false, "  \n", LlmsTxtStatus::PresentInvalid),
+        (
+            false,
+            "plain words without links",
+            LlmsTxtStatus::PresentInvalid,
+        ),
+        (false, "# Example\n> Summary", LlmsTxtStatus::PresentValid),
+        (
+            false,
+            "- https://example.com/docs",
+            LlmsTxtStatus::PresentValid,
+        ),
+    ] {
+        assert_eq!(classify_llms_txt(is_html, body), expected, "{body:?}");
+    }
 }
 
 #[cfg(test)]
