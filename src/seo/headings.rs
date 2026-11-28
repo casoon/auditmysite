@@ -104,10 +104,29 @@ pub struct HeadingIssue {
     pub message: String,
     /// Severity: "error", "warning"
     pub severity: Severity,
-    /// Raw values of an own `long_heading` issue, to re-derive `message` in the
-    /// run language (#898). In-memory only; shared-rule issues carry none.
+    /// Raw values of an own heading issue, to re-derive `message` in the run
+    /// language (#898, #406). In-memory only; shared-rule issues carry none.
     #[serde(skip)]
-    pub long_heading: Option<LongHeading>,
+    pub values: Option<HeadingValues>,
+}
+
+/// Raw values of the own heading issues, one variant per issue type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HeadingValues {
+    /// `long_heading`
+    Long(LongHeading),
+    /// `heading_aria_label_only` (#1272)
+    AriaLabelOnly { level: u8 },
+    /// `heading_accessible_name_mismatch` (#1272); both texts are page content.
+    NameMismatch {
+        level: u8,
+        visible: String,
+        name: String,
+    },
+    /// `heading_single_char_spans` (#1272)
+    SingleCharSpans { level: u8, count: u32, percent: u32 },
+    /// `h1_no_title_overlap` (#1272); the excerpt is page content.
+    NoTitleOverlap { excerpt: String },
 }
 
 /// Raw values of a `long_heading` issue.
@@ -123,10 +142,61 @@ impl HeadingIssue {
     /// The message in the requested language; issues from the shared rules or
     /// read back from JSON keep their stored text.
     pub fn localized_message(&self, en: bool) -> String {
-        match &self.long_heading {
-            Some(values) => long_heading_text(values, en),
+        match &self.values {
+            Some(values) => heading_issue_text(values, en),
             None => self.message.clone(),
         }
+    }
+
+    /// An own heading issue whose stored message is the canonical English of
+    /// [`heading_issue_text`].
+    fn own(issue_type: &str, severity: Severity, values: HeadingValues) -> Self {
+        Self {
+            issue_type: issue_type.to_string(),
+            message: heading_issue_text(&values, true),
+            severity,
+            values: Some(values),
+        }
+    }
+}
+
+/// The only source of the own heading-issue wording (#406, #898, #1272).
+pub fn heading_issue_text(values: &HeadingValues, en: bool) -> String {
+    let text = |key: &str, args: &[(&str, FluentValue<'_>)]| crate::i18n::text_args(key, args, en);
+    let level = |level: &u8| ("level", FluentValue::from(level.to_string()));
+    match values {
+        HeadingValues::Long(values) => long_heading_text(values, en),
+        HeadingValues::AriaLabelOnly { level: l } => {
+            text("audit-interpretation-heading-aria-label-only", &[level(l)])
+        }
+        HeadingValues::NameMismatch {
+            level: l,
+            visible,
+            name,
+        } => text(
+            "audit-interpretation-heading-accessible-name-mismatch",
+            &[
+                level(l),
+                ("visible", FluentValue::from(visible.clone())),
+                ("name", FluentValue::from(name.clone())),
+            ],
+        ),
+        HeadingValues::SingleCharSpans {
+            level: l,
+            count,
+            percent,
+        } => text(
+            "audit-interpretation-heading-single-char-spans",
+            &[
+                level(l),
+                ("count", FluentValue::from(count.to_string())),
+                ("percent", FluentValue::from(percent.to_string())),
+            ],
+        ),
+        HeadingValues::NoTitleOverlap { excerpt } => text(
+            "audit-interpretation-h1-no-title-overlap",
+            &[("excerpt", FluentValue::from(excerpt.clone()))],
+        ),
     }
 }
 
@@ -212,7 +282,7 @@ fn check_headings_structure(headings: Vec<HeadingInfo>) -> HeadingStructure {
                 issue_type: "long_heading".to_string(),
                 message: long_heading_text(&values, true),
                 severity: Severity::Medium,
-                long_heading: Some(values),
+                values: Some(HeadingValues::Long(values)),
             });
         }
 
@@ -224,45 +294,39 @@ fn check_headings_structure(headings: Vec<HeadingInfo>) -> HeadingStructure {
                 } else {
                     Severity::Medium
                 };
-                issues.push(HeadingIssue {
-                    issue_type: "heading_aria_label_only".to_string(),
-                    message: format!(
-                        "H{} text exists only in aria-label/aria-labelledby while visible content is aria-hidden — accessible to screen readers, but search engines and AI extractors may see an empty or different heading",
-                        heading.level
-                    ),
+                issues.push(HeadingIssue::own(
+                    "heading_aria_label_only",
                     severity,
-                    long_heading: None,
-                });
+                    HeadingValues::AriaLabelOnly {
+                        level: heading.level,
+                    },
+                ));
             } else if let Some(ref acc) = heading.accessible_name {
                 let norm_vis = normalize_heading_compare(&heading.text);
                 let norm_acc = normalize_heading_compare(acc);
                 if !norm_vis.is_empty() && !norm_acc.is_empty() && norm_vis != norm_acc {
-                    issues.push(HeadingIssue {
-                        issue_type: "heading_accessible_name_mismatch".to_string(),
-                        message: format!(
-                            "H{} visible text ('{}') differs from its accessible name ('{}') — crawlers and assistive tools read different headings",
-                            heading.level,
-                            truncate_url(&heading.text, 40),
-                            truncate_url(acc, 40),
-                        ),
-                        severity: Severity::Medium,
-                        long_heading: None,
-                    });
+                    issues.push(HeadingIssue::own(
+                        "heading_accessible_name_mismatch",
+                        Severity::Medium,
+                        HeadingValues::NameMismatch {
+                            level: heading.level,
+                            visible: truncate_url(&heading.text, 40),
+                            name: truncate_url(acc, 40),
+                        },
+                    ));
                 }
             }
 
             if heading.single_char_span_count >= 5 && heading.single_char_span_ratio >= 0.5 {
-                issues.push(HeadingIssue {
-                    issue_type: "heading_single_char_spans".to_string(),
-                    message: format!(
-                        "H{} text is split across {} single-character elements ({:.0}% of characters) — raw text extraction without layout can produce fragmented letter sequences",
-                        heading.level,
-                        heading.single_char_span_count,
-                        heading.single_char_span_ratio * 100.0,
-                    ),
-                    severity: Severity::Low,
-                    long_heading: None,
-                });
+                issues.push(HeadingIssue::own(
+                    "heading_single_char_spans",
+                    Severity::Low,
+                    HeadingValues::SingleCharSpans {
+                        level: heading.level,
+                        count: heading.single_char_span_count,
+                        percent: (heading.single_char_span_ratio * 100.0).round() as u32,
+                    },
+                ));
             }
         }
     }
@@ -347,15 +411,13 @@ pub(crate) fn check_h1_title_alignment(
     }
 
     if h1_tokens.is_disjoint(&meta_tokens) {
-        structure.issues.push(HeadingIssue {
-            issue_type: "h1_no_title_overlap".to_string(),
-            message: format!(
-                "H1 ('{}') shares no content terms with <title> or meta description — search engines and AI systems may struggle to align the main heading with the page topic",
-                truncate_url(h1_basis, 40),
-            ),
-            severity: Severity::Low,
-            long_heading: None,
-        });
+        structure.issues.push(HeadingIssue::own(
+            "h1_no_title_overlap",
+            Severity::Low,
+            HeadingValues::NoTitleOverlap {
+                excerpt: truncate_url(h1_basis, 40),
+            },
+        ));
     }
 }
 
@@ -392,7 +454,7 @@ pub(crate) fn apply_shared_findings(
                 issue_type: issue_type.to_string(),
                 message: finding.message.clone(),
                 severity,
-                long_heading: None,
+                values: None,
             });
         }
     }

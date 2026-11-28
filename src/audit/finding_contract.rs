@@ -807,11 +807,13 @@ fn collect(
                     "seo.robots",
                     finding.check,
                     finding.severity,
-                    finding.message,
+                    finding.message(true),
                     FindingScoring::none(),
                     L::Site,
                 );
-                match finding.kind {
+                let kind = finding.kind;
+                c = c.text(move |en| finding.message(en));
+                match kind {
                     crate::seo::robots::RobotsFindingKind::Error => {}
                     crate::seo::robots::RobotsFindingKind::Policy => {
                         c = c.policy();
@@ -2162,7 +2164,7 @@ mod tests {
                 issue_type: "missing_h1".into(),
                 message: "No h1".into(),
                 severity: Severity::High,
-                long_heading: None,
+                values: None,
             });
         crate::seo::rescore(&mut seo, Default::default());
         report.discoverability.seo = Some(seo);

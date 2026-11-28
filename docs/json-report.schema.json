@@ -2635,10 +2635,13 @@
           "type": "string"
         },
         "outcome": {
+          "description": "`fail`: a confirmed defect; `review`: heuristic or context-dependent, needs a reader's judgement; `policy`: a deliberate operator setting with observable consequences (such as AI or archive crawlers blocked in robots.txt), no score deduction; `hint`: an optional optimization without defect character, no score deduction (#1269).",
           "type": "string",
           "enum": [
             "fail",
-            "review"
+            "review",
+            "policy",
+            "hint"
           ]
         },
         "applicability": {

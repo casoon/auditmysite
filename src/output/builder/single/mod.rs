@@ -478,7 +478,7 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
                 f.contract.outcome == crate::audit::finding_contract::FindingOutcome::Policy
             })
             .map(|f| crate::output::report_model::PolicyNote {
-                title: f.title.clone(),
+                title: crate::audit::finding_titles::localized_finding_text(&config.locale, f).0,
                 detail: f.description.clone(),
             })
             .collect(),
@@ -559,7 +559,7 @@ mod tests {
                     issue_type: "multiple_h1".to_string(),
                     message: "Multiple H1 headings".to_string(),
                     severity: Severity::Medium,
-                    long_heading: None,
+                    values: None,
                 }],
                 ..Default::default()
             },
@@ -824,7 +824,7 @@ mod tests {
                     issue_type: "empty_heading".to_string(),
                     message: "Leere Überschrift".to_string(),
                     severity: Severity::High,
-                    long_heading: None,
+                    values: None,
                 }],
                 ..Default::default()
             },

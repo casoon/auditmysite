@@ -71,6 +71,7 @@ dash means none exists. Entries are in the order of the changelog.
 | Old | New | report-lint code | Reason |
 | --- | --- | --- | --- |
 | `execution.frames.audited[]` without `gap` (closed object in the 2.2 schemas) | `gap: "dom_unsettled"` on a frame whose DOM did not catch up with its accessibility tree within the retry budget; the audit quality is `partial` (`unsettled_frames:N`, collection gap `frame_dom_unsettled`) (#1180) | - | A frame that keeps rendering was judged on a document older than the rendered one; the report now says so. |
+| `findings[].contract.outcome` is `fail` or `review` (closed enum in the 2.2 schema) | Also `policy` (a deliberate operator setting such as AI or archive crawlers blocked in robots.txt) and `hint` (an optional optimization such as a missing `/llms.txt` or a recommended schema.org property); neither deducts from a score, SARIF reports both as `note` (#1269) | - | Operator decisions and optional hints were indistinguishable from defects. A consumer that switches over `outcome` needs the two new arms. |
 | `findings[]` without `observed_roles` | `findings[].observed_roles`, the tally of AX roles over all occurrences, on `links/name-missing`, `buttons/name-missing`, `names/required-missing` and `forms/label-missing` (#1170) | - | Additive in an open object; the PDF names the element kind from it. |
 
 ### Removed

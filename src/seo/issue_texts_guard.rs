@@ -54,7 +54,7 @@ fn de_and_en_define_the_same_messages() {
     let de: BTreeSet<_> = ids(DE).into_iter().collect();
     let en: BTreeSet<_> = ids(EN).into_iter().collect();
     assert_eq!(de, en);
-    assert_eq!(en.len(), 238);
+    assert_eq!(en.len(), 260);
 }
 
 #[test]
@@ -96,6 +96,15 @@ fn every_key_resolves_in_both_languages_without_errors() {
             "types",
             "robots",
             "url",
+            "bots",
+            "expected",
+            "suggestion",
+            "lat",
+            "lon",
+            "country",
+            "distance",
+            "postal",
+            "domain",
         ] {
             args.set(name, FluentValue::from("x"));
         }
@@ -190,6 +199,20 @@ fn no_input_leaves_a_key_or_a_placeholder_in_a_message() {
             let localized = localize_policy_label(&stored, en);
             assert!(!leaks(&localized), "{stored} (en={en}): {localized}");
             assert_eq!(localized, policy, "{label} (en={en})");
+        }
+        for check in [
+            "robots_disallow_all",
+            "robots_audited_page_blocked",
+            "robots_search_engine_blocked",
+            "robots_policy_ai_citation_blocked",
+            "robots_policy_user_fetch_blocked",
+            "robots_policy_ai_training_blocked",
+            "robots_policy_archive_blocked",
+            "llms_txt_invalid",
+            "llms_txt_missing",
+        ] {
+            let text = super::robots::robots_finding_text(check, &["GPTBot".to_string()], en);
+            assert!(!leaks(&text), "{check} (en={en}): {text}");
         }
         for stored in OTHER_POLICIES {
             assert_eq!(localize_policy_label(stored, en), stored);

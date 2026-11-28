@@ -1078,7 +1078,7 @@ fn small_texts(records: &mut Vec<Value>) {
                 issue_type: "long_heading".to_string(),
                 message: "stored".to_string(),
                 severity: Severity::Medium,
-                long_heading: Some(values),
+                values: Some(crate::seo::HeadingValues::Long(values)),
             };
             push(
                 records,

@@ -52,6 +52,11 @@ pub struct SchemaIssue {
     /// Canonical-English description for language-independent JSON output.
     /// PDF output re-derives localized text via [`schema_issue_text`].
     pub message: String,
+    /// Raw values of a plausibility issue (#1271), named as the arguments of
+    /// its `seo-schema-*` message, to re-derive `message` in the run language
+    /// (#406). In-memory only; the other issues carry none.
+    #[serde(skip)]
+    pub values: Vec<(&'static str, String)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +87,39 @@ pub fn schema_issue_text(issue: &SchemaIssue, en: bool) -> String {
         )
     };
 
+    let plausibility = match issue.issue_type.as_str() {
+        "schema_vocab_unknown_type" if has_value(issue, "suggestion") => {
+            Some("seo-schema-vocab-unknown-type-suggestion")
+        }
+        "schema_vocab_unknown_type" => Some("seo-schema-vocab-unknown-type"),
+        "schema_vocab_unknown_property" if has_value(issue, "suggestion") => {
+            Some("seo-schema-vocab-unknown-property-suggestion")
+        }
+        "schema_vocab_unknown_property" => Some("seo-schema-vocab-unknown-property"),
+        "schema_vocab_invalid_domain" => Some("seo-schema-vocab-invalid-domain"),
+        "schema_vocab_invalid_range" => Some("seo-schema-vocab-invalid-range"),
+        "schema_org_missing_id" => Some("seo-schema-org-missing-id"),
+        "schema_geo_range_invalid" => Some("seo-schema-geo-range-invalid"),
+        "schema_geo_country_mismatch" => Some("seo-schema-geo-country-mismatch"),
+        "schema_geo_address_mismatch" => Some("seo-schema-geo-address-mismatch"),
+        "schema_same_as_self_only" => Some("seo-schema-same-as-self-only"),
+        "schema_same_as_missing_business_profile" => {
+            Some("seo-schema-same-as-missing-business-profile")
+        }
+        "schema_same_as_missing_authority" => Some("seo-schema-same-as-missing-authority"),
+        _ => None,
+    };
+    if let Some(key) = plausibility {
+        let mut args = vec![("type", FluentValue::from(schema_type.to_string()))];
+        args.extend(
+            issue
+                .values
+                .iter()
+                .map(|(name, value)| (*name, FluentValue::from(value.clone()))),
+        );
+        return crate::i18n::text_args(key, &args, en);
+    }
+
     let fixed = match issue.issue_type.as_str() {
         "jsonld_parse_error" => "seo-schema-jsonld-parse-error",
         "jsonld_invalid_root" => "seo-schema-jsonld-invalid-root",
@@ -100,6 +138,10 @@ pub fn schema_issue_text(issue: &SchemaIssue, en: bool) -> String {
         }
     };
     crate::i18n::text(fixed, en)
+}
+
+fn has_value(issue: &SchemaIssue, name: &str) -> bool {
+    issue.values.iter().any(|(n, _)| *n == name)
 }
 
 /// Short localized label for report tables: the `seo-schema-label-*` message
@@ -507,6 +549,7 @@ fn rule_assessment_issues(
                 property,
                 crate::seo::schema_rules::feature_label(assessment.feature, true)
             ),
+            values: Vec::new(),
         })
         .collect()
 }
@@ -560,6 +603,7 @@ fn structural_issue(
         severity: SchemaIssueSeverity::Required,
         issue_type: issue_type.to_string(),
         message,
+        values: Vec::new(),
     }
 }
 

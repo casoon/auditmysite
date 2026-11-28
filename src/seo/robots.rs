@@ -242,25 +242,30 @@ async fn fetch_llms_txt(url: &str) -> Collected<LlmsTxtStatus> {
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|ct| ct.to_ascii_lowercase().contains("text/html"));
             let body = resp.text().await.unwrap_or_default();
-            let trimmed = body.trim();
-            if is_html
-                || trimmed.is_empty()
-                || trimmed.starts_with("<!DOCTYPE")
-                || trimmed.starts_with("<!doctype")
-                || trimmed.starts_with("<html")
-            {
-                Collected::Measured(LlmsTxtStatus::PresentInvalid)
-            } else if trimmed.starts_with('#')
-                || trimmed.contains("http://")
-                || trimmed.contains("https://")
-            {
-                Collected::Measured(LlmsTxtStatus::PresentValid)
-            } else {
-                Collected::Measured(LlmsTxtStatus::PresentInvalid)
-            }
+            Collected::Measured(classify_llms_txt(is_html, &body))
         }
         Ok(_) => Collected::Measured(LlmsTxtStatus::Missing),
         Err(_) => Collected::Failed(reason::HTTP_REQUEST_FAILED),
+    }
+}
+
+/// A `/llms.txt` answered with success: an HTML page (a framework's fallback
+/// route) or an empty body is no guidance file; Markdown starts with a
+/// heading or lists links.
+fn classify_llms_txt(is_html: bool, body: &str) -> LlmsTxtStatus {
+    let trimmed = body.trim();
+    let html_body = trimmed.starts_with("<!DOCTYPE")
+        || trimmed.starts_with("<!doctype")
+        || trimmed.starts_with("<html");
+    if is_html || trimmed.is_empty() || html_body {
+        LlmsTxtStatus::PresentInvalid
+    } else if trimmed.starts_with('#')
+        || trimmed.contains("http://")
+        || trimmed.contains("https://")
+    {
+        LlmsTxtStatus::PresentValid
+    } else {
+        LlmsTxtStatus::PresentInvalid
     }
 }
 
@@ -482,7 +487,44 @@ pub struct RobotsFinding {
     pub check: &'static str,
     pub kind: RobotsFindingKind,
     pub severity: crate::taxonomy::Severity,
-    pub message: String,
+    /// User agents of the restricted groups the message names; empty for
+    /// checks that name none.
+    pub bots: Vec<String>,
+}
+
+impl RobotsFinding {
+    /// The message in the requested language: `en = true` is the canonical
+    /// English of the JSON, the PDF calls it with the run language (#406).
+    pub fn message(&self, en: bool) -> String {
+        robots_finding_text(self.check, &self.bots, en)
+    }
+}
+
+/// The only source of the robots.txt / llms.txt finding wording (#406, #1270):
+/// the `seo-robots-finding-*` message of `check` in
+/// `locales/{en,de}/seo-issues.ftl`, with the restricted user agents as `$bots`.
+pub fn robots_finding_text(check: &str, bots: &[String], en: bool) -> String {
+    let key = match check {
+        "robots_disallow_all" => "seo-robots-finding-robots-disallow-all",
+        "robots_audited_page_blocked" => "seo-robots-finding-robots-audited-page-blocked",
+        "robots_search_engine_blocked" => "seo-robots-finding-robots-search-engine-blocked",
+        "robots_policy_ai_citation_blocked" => {
+            "seo-robots-finding-robots-policy-ai-citation-blocked"
+        }
+        "robots_policy_user_fetch_blocked" => "seo-robots-finding-robots-policy-user-fetch-blocked",
+        "robots_policy_ai_training_blocked" => {
+            "seo-robots-finding-robots-policy-ai-training-blocked"
+        }
+        "robots_policy_archive_blocked" => "seo-robots-finding-robots-policy-archive-blocked",
+        "llms_txt_invalid" => "seo-robots-finding-llms-txt-invalid",
+        "llms_txt_missing" => "seo-robots-finding-llms-txt-missing",
+        other => unreachable!("robots check without a text: {other}"),
+    };
+    crate::i18n::text_args(
+        key,
+        &[("bots", fluent_bundle::FluentValue::from(bots.join(", ")))],
+        en,
+    )
 }
 
 /// Derive contract findings (errors, operator policies, hints) from [`RobotsAudit`].
@@ -492,121 +534,98 @@ pub fn collect_robots_findings(robots: &RobotsAudit) -> Vec<RobotsFinding> {
     if !robots.fetched {
         return out;
     }
+    let finding = |check, kind, severity, bots: Vec<String>| RobotsFinding {
+        check,
+        kind,
+        severity,
+        bots,
+    };
 
     if robots.has_wildcard_disallow_all {
-        out.push(RobotsFinding {
-            check: "robots_disallow_all",
-            kind: RobotsFindingKind::Error,
-            severity: Severity::Critical,
-            message: "robots.txt blocks all crawlers (User-agent: * / Disallow: /) — on production domains this prevents search indexing entirely.".to_string(),
-        });
+        out.push(finding(
+            "robots_disallow_all",
+            RobotsFindingKind::Error,
+            Severity::Critical,
+            Vec::new(),
+        ));
         return out;
     }
 
     if robots.audited_path_blocked_for_search {
-        out.push(RobotsFinding {
-            check: "robots_audited_page_blocked",
-            kind: RobotsFindingKind::Error,
-            severity: Severity::High,
-            message: "The audited page path is disallowed for search-engine crawlers (Googlebot/Bingbot) in robots.txt.".to_string(),
-        });
+        out.push(finding(
+            "robots_audited_page_blocked",
+            RobotsFindingKind::Error,
+            Severity::High,
+            Vec::new(),
+        ));
     }
 
-    if robots.blocks_search_engines {
-        let bots: Vec<&str> = robots
-            .groups
-            .iter()
-            .filter(|g| g.bot_class == BotClass::SearchEngine && !g.disallows.is_empty())
-            .map(|g| g.user_agent.as_str())
-            .collect();
-        out.push(RobotsFinding {
-            check: "robots_search_engine_blocked",
-            kind: RobotsFindingKind::Error,
-            severity: Severity::High,
-            message: format!(
-                "Search-engine crawlers ({}) are restricted in robots.txt — affected paths cannot be crawled or indexed.",
-                bots.join(", ")
-            ),
-        });
-    }
-
-    let collect_bots = |classes: &[BotClass]| -> Vec<&str> {
+    let collect_bots = |classes: &[BotClass]| -> Vec<String> {
         robots
             .groups
             .iter()
             .filter(|g| classes.contains(&g.bot_class) && !g.disallows.is_empty())
-            .map(|g| g.user_agent.as_str())
+            .map(|g| g.user_agent.clone())
             .collect()
     };
 
-    if robots.blocks_ai_citation {
-        let bots = collect_bots(&[BotClass::AiCitation, BotClass::AiMixed]);
-        out.push(RobotsFinding {
-            check: "robots_policy_ai_citation_blocked",
-            kind: RobotsFindingKind::Policy,
-            severity: Severity::Low,
-            message: format!(
-                "Operator policy: AI search/mixed crawlers ({}) are restricted in robots.txt — content will not appear in cited AI answers for those assistants.",
-                bots.join(", ")
-            ),
-        });
+    if robots.blocks_search_engines {
+        out.push(finding(
+            "robots_search_engine_blocked",
+            RobotsFindingKind::Error,
+            Severity::High,
+            collect_bots(&[BotClass::SearchEngine]),
+        ));
     }
 
-    if robots.blocks_user_fetch {
-        let bots = collect_bots(&[BotClass::UserFetch]);
-        out.push(RobotsFinding {
-            check: "robots_policy_user_fetch_blocked",
-            kind: RobotsFindingKind::Policy,
-            severity: Severity::Low,
-            message: format!(
-                "Operator policy: user-triggered AI fetch bots ({}) are restricted in robots.txt — assistants cannot fetch live pages on user request.",
-                bots.join(", ")
-            ),
-        });
-    }
-
-    if robots.blocks_ai_training {
-        let bots = collect_bots(&[BotClass::AiTraining]);
-        out.push(RobotsFinding {
-            check: "robots_policy_ai_training_blocked",
-            kind: RobotsFindingKind::Policy,
-            severity: Severity::Low,
-            message: format!(
-                "Operator policy: AI training crawlers ({}) are restricted in robots.txt — pages are excluded from training runs of those crawlers.",
-                bots.join(", ")
-            ),
-        });
-    }
-
-    if robots.blocks_archive {
-        let bots = collect_bots(&[BotClass::Archive]);
-        out.push(RobotsFinding {
-            check: "robots_policy_archive_blocked",
-            kind: RobotsFindingKind::Policy,
-            severity: Severity::Low,
-            message: format!(
-                "Operator policy: web archive crawlers ({}) are restricted in robots.txt — pages are not archived by the Internet Archive.",
-                bots.join(", ")
-            ),
-        });
+    for (blocked, check, classes) in [
+        (
+            robots.blocks_ai_citation,
+            "robots_policy_ai_citation_blocked",
+            &[BotClass::AiCitation, BotClass::AiMixed][..],
+        ),
+        (
+            robots.blocks_user_fetch,
+            "robots_policy_user_fetch_blocked",
+            &[BotClass::UserFetch][..],
+        ),
+        (
+            robots.blocks_ai_training,
+            "robots_policy_ai_training_blocked",
+            &[BotClass::AiTraining][..],
+        ),
+        (
+            robots.blocks_archive,
+            "robots_policy_archive_blocked",
+            &[BotClass::Archive][..],
+        ),
+    ] {
+        if blocked {
+            out.push(finding(
+                check,
+                RobotsFindingKind::Policy,
+                Severity::Low,
+                collect_bots(classes),
+            ));
+        }
     }
 
     match robots.llms_txt {
         Some(LlmsTxtStatus::PresentInvalid) => {
-            out.push(RobotsFinding {
-                check: "llms_txt_invalid",
-                kind: RobotsFindingKind::Hint,
-                severity: Severity::Low,
-                message: "/llms.txt is reachable but does not contain valid Markdown/plain-text guidance (returned empty or HTML fallback).".to_string(),
-            });
+            out.push(finding(
+                "llms_txt_invalid",
+                RobotsFindingKind::Hint,
+                Severity::Low,
+                Vec::new(),
+            ));
         }
         Some(LlmsTxtStatus::Missing) if !robots.blocks_ai_citation => {
-            out.push(RobotsFinding {
-                check: "llms_txt_missing",
-                kind: RobotsFindingKind::Hint,
-                severity: Severity::Low,
-                message: "No /llms.txt found — optional index file to guide AI assistants to key documentation and pages.".to_string(),
-            });
+            out.push(finding(
+                "llms_txt_missing",
+                RobotsFindingKind::Hint,
+                Severity::Low,
+                Vec::new(),
+            ));
         }
         _ => {}
     }
@@ -676,7 +695,8 @@ pub fn localize_policy_label(canonical: &str, en: bool) -> String {
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
-/// Counter-cases of [`ROBOTS_TXT`] and [`SITEMAP_NOINDEX`] (#777).
+/// Counter-cases of [`ROBOTS_TXT`], [`SITEMAP_NOINDEX`] (#777) and [`LLMS_TXT`]
+/// (#1270).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
     use crate::audit::collection::{CollectionLog, CollectionState};
@@ -712,6 +732,37 @@ pub(crate) fn counter_cases() {
         &client,
     ));
     assert_eq!(checked.state(), CollectionState::Failed);
+
+    // An unanswered /llms.txt request is no missing file; a success answer
+    // is judged by its body.
+    let unanswered = block_on(fetch_llms_txt("http://127.0.0.1:9/page"));
+    assert_eq!(unanswered.state(), CollectionState::Failed);
+    for (is_html, body, expected) in [
+        (
+            true,
+            "# Site\n- [Docs](https://example.com/docs)",
+            LlmsTxtStatus::PresentInvalid,
+        ),
+        (
+            false,
+            "<!DOCTYPE html><html></html>",
+            LlmsTxtStatus::PresentInvalid,
+        ),
+        (false, "  \n", LlmsTxtStatus::PresentInvalid),
+        (
+            false,
+            "plain words without links",
+            LlmsTxtStatus::PresentInvalid,
+        ),
+        (false, "# Example\n> Summary", LlmsTxtStatus::PresentValid),
+        (
+            false,
+            "- https://example.com/docs",
+            LlmsTxtStatus::PresentValid,
+        ),
+    ] {
+        assert_eq!(classify_llms_txt(is_html, body), expected, "{body:?}");
+    }
 }
 
 #[cfg(test)]

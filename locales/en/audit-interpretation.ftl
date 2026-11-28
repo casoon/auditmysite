@@ -261,3 +261,9 @@ audit-interpretation-score-area-images = Images / alternative text
 audit-interpretation-score-area-aria = ARIA
 audit-interpretation-score-area-headings = Heading structure
 audit-interpretation-score-area-landmarks = Landmarks / page structure
+
+## Own heading issues of #1272: `heading_issue_text`
+audit-interpretation-heading-aria-label-only = H{ $level } text exists only in aria-label/aria-labelledby while visible content is aria-hidden — accessible to screen readers, but search engines and AI extractors may see an empty or different heading
+audit-interpretation-heading-accessible-name-mismatch = H{ $level } visible text ('{ $visible }') differs from its accessible name ('{ $name }') — crawlers and assistive tools read different headings
+audit-interpretation-heading-single-char-spans = H{ $level } text is split across { $count } single-character elements ({ $percent }% of characters) — raw text extraction without layout can produce fragmented letter sequences
+audit-interpretation-h1-no-title-overlap = H1 ('{ $excerpt }') shares no content terms with <title> or meta description — search engines and AI systems may struggle to align the main heading with the page topic

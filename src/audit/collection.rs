@@ -425,6 +425,7 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     &crate::seo::schema_parity::VISIBLE_FACTS,
     &crate::seo::robots::ROBOTS_TXT,
     &crate::seo::robots::SITEMAP_NOINDEX,
+    &crate::seo::robots::LLMS_TXT,
     &crate::seo::image_efficiency::IMAGE_EFFICIENCY,
     &crate::seo::page_health::dom::DOM_INSPECTION,
     &crate::seo::page_health::probes::HEADERS,
@@ -641,6 +642,7 @@ mod tests {
             ),
             ("seo.robots_txt", crate::seo::robots::counter_cases),
             ("seo.sitemap_noindex", crate::seo::robots::counter_cases),
+            ("seo.llms_txt", crate::seo::robots::counter_cases),
             (
                 "seo.image_efficiency",
                 crate::seo::image_efficiency::counter_cases,
