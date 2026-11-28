@@ -1,0 +1,56 @@
+name: Coverage
+
+# Line coverage of the unit tests and the mocked integration tests, on demand:
+# `gh workflow run coverage.yml --ref <ref>`. It is a measurement, not a gate:
+# the tests it runs are the ones the gates of ci.yml already run, and nothing
+# reads the number. Until 2.3.0 it was a job of ci.yml and, at 46 minutes, the
+# longest job of every pre-tag QA dispatch, so it set the wait before each tag.
+# The Codecov upload needs a `CODECOV_TOKEN` secret; without one it fails
+# ("Token required") and the figure stays in the job log.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  RUST_BACKTRACE: 1
+
+jobs:
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-name: cargo-coverage
+
+      - name: Install cargo-tarpaulin
+        run: cargo install cargo-tarpaulin --version 0.37.5 --locked
+
+      - name: Measure coverage (unit tests + mocked integration)
+        run: >
+          cargo tarpaulin
+          --no-default-features
+          --tests
+          --timeout 300
+          --exclude-files 'src/output/*' 'src/i18n/*'
+          --out xml
+          --output-dir coverage/
+
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: coverage/cobertura.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false

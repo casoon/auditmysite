@@ -36,15 +36,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/check-v2-readiness.py --version "$GITHUB_REF_NAME"
 
+  # The pre-tag dispatch of ci.yml (docs/guides/development.md, "Order before
+  # a release tag") already ran the full QA on the release candidate. This job
+  # looks for that proof: a successful ci.yml dispatch whose every job passed
+  # (docs.rs sandbox parity and all mutation shards included), started within
+  # the last 72 hours, on a commit whose tree differs from the tag only in
+  # CHANGELOG.md, README.md or CLAUDE.md. Found: `quality-gates` is skipped and
+  # that dispatch is the gate; the job summary links it (the reviewer of
+  # `publish-crate` reads its docs.rs job there). Not found, or any error:
+  # `covered` is false and `quality-gates` runs exactly as before.
+  qa-proof:
+    name: Full QA proof (pre-tag dispatch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      covered: ${{ steps.proof.outputs.covered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Look for a green full QA dispatch on this code
+        id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-mutation-coverage.py --full --max-age-hours 72
+
   # Runs the CI job set (fmt, clippy, tests without and with PDF,
   # dependency-audit, browser integration and detection-corpus tests, ...)
   # against this exact tagged commit before any artifact is built
   # — a `v*` tag pushed
   # straight from a branch that never went through CI must not be able to
-  # produce a release. Only `coverage` is skipped for tags; it is a
-  # measurement, not a gate.
+  # produce a release. Skipped only when `qa-proof` found a green full QA
+  # dispatch on the same code; `!cancelled()` lets it run when `qa-proof`
+  # itself failed (no proof means the gates run).
   quality-gates:
     name: Quality Gates (full CI)
+    needs: [qa-proof]
+    if: ${{ !cancelled() && needs.qa-proof.outputs.covered != 'true' }}
     uses: ./.github/workflows/ci.yml
     # `mutation-coverage` in ci.yml reads the earlier QA runs of this repository.
     permissions:
@@ -53,7 +83,10 @@ jobs:
 
   build:
     name: Build ${{ matrix.target }}
-    needs: [verify-version, quality-gates]
+    needs: [verify-version, qa-proof, quality-gates]
+    # A green gate is required either way: the real `quality-gates` run, or
+    # its skip because `qa-proof` proved the same code green before the tag.
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && (needs.quality-gates.result == 'success' || (needs.quality-gates.result == 'skipped' && needs.qa-proof.outputs.covered == 'true')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # Only this job signs: id-token/attestations let it attach Sigstore build
@@ -156,6 +189,7 @@ jobs:
   release:
     name: Create Release
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -189,11 +223,14 @@ jobs:
   # short-lived crates.io token, so no registry token is stored anywhere, and
   # the crate accepts no other upload. It runs in the `crates-io` environment,
   # whose required reviewer approves it only after reading the
-  # `docs.rs Build (sandbox parity)` job of the quality gates: that job is
-  # continue-on-error, and a published version can never be replaced (#588).
+  # `docs.rs Build (sandbox parity)` job of the quality gates (or, when
+  # `qa-proof` skipped them, of the dispatch its summary links, which only
+  # counts as proof with that job green): that job is continue-on-error, and
+  # a published version can never be replaced (#588).
   publish-crate:
     name: Publish to crates.io
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: crates-io
@@ -221,6 +258,7 @@ jobs:
   image:
     name: Publish container image
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
