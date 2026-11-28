@@ -15,6 +15,7 @@ function el(tagName, { attrs = {}, parent = null, text = "", shadow = null, root
     shadowRoot: shadow,
     childNodes: text ? [{ nodeType: 3, nodeValue: text }] : [],
     getAttribute: (name) => (name === "class" || name === "id" ? null : (attrs[name] ?? null)),
+    querySelectorAll: () => [],
     closest: () => null,
     getRootNode: () => root ?? document,
     checkVisibility: () => true,
