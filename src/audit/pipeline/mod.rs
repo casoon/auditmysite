@@ -409,6 +409,10 @@ pub struct PipelineConfig {
     /// `--privacy-check` and not part of it. The privacy check runs once per
     /// URL (`run_extra_page_checks`), in single and batch mode alike.
     pub modules: ModuleSet,
+    /// Set by [`PipelineConfig::for_viewport`] when the run asked for the
+    /// security module that the per-pass config drops: the library check of
+    /// best practices is a security check and must still run (#1276).
+    pub(crate) security_requested: bool,
     /// Measurement runs per throttle profile (`--perf-runs`, at least 1;
     /// `DEFAULT_PERF_RUNS` by default). The reported vitals are the per-metric
     /// medians; the spread and the stability verdict are stored beside them.
@@ -509,6 +513,7 @@ impl Default for PipelineConfig {
             stability_budget_ms: 1500,
             verbose: false,
             modules: ModuleSet::full(),
+            security_requested: false,
             perf_runs: DEFAULT_PERF_RUNS,
             check_isolate_third_party_impact: false,
             check_ssr_content: false,
@@ -705,6 +710,8 @@ impl PipelineConfig {
                     .without(Module::HtmlConform)
                     .without(Module::Privacy)
                     .without(Module::Stack),
+                security_requested: self.security_requested
+                    || self.modules.contains(Module::Security),
                 perf_runs: 1,
                 ..self.clone()
             },
@@ -713,6 +720,8 @@ impl PipelineConfig {
                     .modules
                     .without(Module::Security)
                     .without(Module::Privacy),
+                security_requested: self.security_requested
+                    || self.modules.contains(Module::Security),
                 ..self.clone()
             },
         }
@@ -2334,6 +2343,22 @@ pub(crate) fn persist_artifacts(
 mod tests {
     use super::assembly::reconcile_image_alt_count;
     use super::*;
+
+    /// The per-pass config drops the security module, but a run that asked for
+    /// security (and no performance) still collects best practices (#1276).
+    #[test]
+    fn security_without_performance_collects_best_practices_in_both_passes() {
+        let cfg = PipelineConfig::default().with_modules(ModuleSet::none().with(Module::Security));
+        for viewport in [Viewport::Desktop, Viewport::Mobile] {
+            assert!(crate::best_practices::module::collects_best_practices(
+                &cfg.for_viewport(viewport)
+            ));
+        }
+        let seo_only = PipelineConfig::default().with_modules(ModuleSet::none().with(Module::Seo));
+        assert!(!crate::best_practices::module::collects_best_practices(
+            &seo_only.for_viewport(Viewport::Mobile)
+        ));
+    }
     use crate::browser::ThrottleProfile;
     use crate::seo::HtmlValidationKind;
     // Nur noch im Test gebraucht: Der Produktivpfad setzt seit der Umstellung

@@ -452,6 +452,7 @@ async fn run_batch(
         }
     }
 
+    let all_urls = urls.clone();
     let (urls, draws) = match args.sample_strategy {
         SampleStrategy::Spread => spread_sample(urls, args.max_pages),
         SampleStrategy::Stratified => stratified_sample(urls, args.max_pages),
@@ -527,7 +528,12 @@ async fn run_batch(
         print_batch_audit_plan(args, total_urls);
     }
 
-    let batch_config = BatchConfig::from(args);
+    let mut batch_config = BatchConfig::from(args);
+    batch_config.performance_skip_urls = auditmysite::cli::url_filter::performance_skip_urls(
+        &all_urls,
+        &urls[..total_urls],
+        args.performance_sample,
+    );
 
     let console = runemark::Console::stderr(runemark::ColorMode::from(args.color));
     let presenter = Arc::new(BatchLifecyclePresenter::new(

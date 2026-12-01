@@ -114,6 +114,18 @@ pub struct Args {
     )]
     pub max_pages: usize,
 
+    /// Batch: measure performance on at most NUM pages per URL template
+    /// (0 = every page, the default).
+    ///
+    /// Pages of one template (`/blog/*`, see --sample-strategy spread) tend
+    /// to share LCP, CLS and TBT; the throttled measurement dominates the run
+    /// time of large sitemaps. With this flag the remaining pages are audited
+    /// without the performance module (no performance score for them), the
+    /// measured ones are spread evenly through each template. Opt-in; outliers
+    /// inside a template are not caught.
+    #[arg(long, default_value = "0", value_name = "NUM")]
+    pub performance_sample: usize,
+
     /// Maximum crawl depth for `--crawl` (BFS levels from seed URL).
     ///
     /// Depth 1 = only links on the seed page. Depth 2 = seed + one level deeper.
@@ -1144,6 +1156,7 @@ mod tests {
             chrome_path: None,
             remote_debugging_port: None,
             max_pages: 0,
+            performance_sample: 0,
             crawl_depth: 2,
             concurrency: None,
             timeout: None,

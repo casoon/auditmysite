@@ -97,6 +97,45 @@ pub fn stratified_sample(urls: Vec<String>, budget: usize) -> (Vec<String>, Vec<
     draw_round_robin(urls, budget, keys, false)
 }
 
+/// URLs left out of the performance measurement when it runs on at most
+/// `per_template` pages per URL template (`--performance-sample`, #1276).
+///
+/// Templates are derived from `all` (the whole input, so the sibling fan-out
+/// that marks a slug position is judged on every page, not only the audited
+/// ones); the draw is made among `audited`. The measured pages are spread
+/// evenly through each template's audited pages in input order.
+/// `per_template == 0` measures every page (empty result).
+pub fn performance_skip_urls(
+    all: &[String],
+    audited: &[String],
+    per_template: usize,
+) -> std::collections::HashSet<String> {
+    use std::collections::{BTreeMap, HashMap, HashSet};
+    if per_template == 0 {
+        return HashSet::new();
+    }
+    let keys = template_keys(all);
+    let key_of: HashMap<&str, &str> = all
+        .iter()
+        .map(String::as_str)
+        .zip(keys.iter().map(String::as_str))
+        .collect();
+    let mut groups: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
+    for url in audited {
+        let key = key_of.get(url.as_str()).copied().unwrap_or(url.as_str());
+        groups.entry(key).or_default().push(url);
+    }
+    let mut skipped: HashSet<String> = audited.iter().cloned().collect();
+    for members in groups.values() {
+        let n = members.len();
+        let take = per_template.min(n);
+        for k in 0..take {
+            skipped.remove(members[k * n / take]);
+        }
+    }
+    skipped
+}
+
 /// More distinct sibling segments than this under one parent make the
 /// segment variable (a slug, an id): the siblings share one template.
 const TEMPLATE_FANOUT: usize = 8;
@@ -636,6 +675,27 @@ mod tests {
         assert!(keys[15..25].iter().all(|k| k == "*"), "{keys:?}");
         // A section index with children below it is never a flat page.
         assert_eq!(keys[25], "blog");
+    }
+
+    #[test]
+    fn performance_sample_measures_n_pages_per_template() {
+        let urls: Vec<String> = (0..20)
+            .map(|i| format!("https://example.com/artikel/post-{i}"))
+            .chain(
+                (0..5)
+                    .map(|i| format!("https://example.com/team/{}", ["a", "b", "c", "d", "e"][i])),
+            )
+            .collect();
+        assert!(performance_skip_urls(&urls, &urls, 0).is_empty());
+        let skip = performance_skip_urls(&urls, &urls, 2);
+        let measured: Vec<_> = urls.iter().filter(|u| !skip.contains(*u)).collect();
+        assert_eq!(
+            measured.iter().filter(|u| u.contains("/artikel/")).count(),
+            2
+        );
+        assert!(measured[0].ends_with("post-0"));
+        // A template smaller than the budget is measured completely.
+        assert!(performance_skip_urls(&urls, &urls, 100).is_empty());
     }
 
     fn template_site() -> Vec<String> {

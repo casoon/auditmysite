@@ -156,6 +156,7 @@ impl From<&Args> for BatchConfig {
             concurrency: args.effective_concurrency(),
             max_urls: args.max_pages,
             pool_config,
+            performance_skip_urls: Default::default(),
         }
     }
 }
@@ -195,6 +196,7 @@ mod tests {
             chrome_path: None,
             remote_debugging_port: None,
             max_pages: 0,
+            performance_sample: 0,
             crawl_depth: 2,
             concurrency: None,
             timeout: None,
