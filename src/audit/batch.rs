@@ -38,6 +38,9 @@ pub struct BatchConfig {
     pub max_urls: usize,
     /// Pool configuration
     pub pool_config: PoolConfig,
+    /// URLs audited without the performance module (#1276, the pages left
+    /// out of a `--performance-sample` draw). Empty = every page is measured.
+    pub performance_skip_urls: HashSet<String>,
 }
 
 /// Error from a single URL audit within a batch.
@@ -106,6 +109,27 @@ pub async fn run_concurrent_batch(
     // Create browser pool
     let pool = Arc::new(BrowserPool::new(config.pool_config.clone()).await?);
     let pipeline_config = Arc::new(config.pipeline.clone());
+    let unmeasured = &config.performance_skip_urls;
+    let no_perf_config = Arc::new({
+        let mut c = config.pipeline.clone();
+        c.modules = c.modules.without(Module::Performance);
+        c
+    });
+    if !unmeasured.is_empty() {
+        info!(
+            "Performance sample: {} of {} pages measured, {} audited without the performance module",
+            total_urls.saturating_sub(unmeasured.len()),
+            total_urls,
+            unmeasured.len()
+        );
+    }
+    let config_for = |url: &str| {
+        if unmeasured.contains(url) {
+            Arc::clone(&no_perf_config)
+        } else {
+            Arc::clone(&pipeline_config)
+        }
+    };
 
     let completed = Arc::new(AtomicUsize::new(0));
 
@@ -143,9 +167,9 @@ pub async fn run_concurrent_batch(
     for (index, url) in url_iter.by_ref().take(config.concurrency) {
         in_flight.push(make_task(
             index,
-            url,
+            url.clone(),
             Arc::clone(&pool),
-            Arc::clone(&pipeline_config),
+            config_for(&url),
             Arc::clone(&completed),
             progress.clone(),
             total_urls,
@@ -170,9 +194,9 @@ pub async fn run_concurrent_batch(
         if let Some((index, url)) = url_iter.next() {
             in_flight.push(make_task(
                 index,
-                url,
+                url.clone(),
                 Arc::clone(&pool),
-                Arc::clone(&pipeline_config),
+                config_for(&url),
                 Arc::clone(&completed),
                 progress.clone(),
                 total_urls,
@@ -191,7 +215,7 @@ pub async fn run_concurrent_batch(
         );
     }
     for (index, url) in deferred {
-        let result = audit_url_with_pool(&pool, &url, &pipeline_config).await;
+        let result = audit_url_with_pool(&pool, &url, &config_for(&url)).await;
         report_progress(&completed, total_urls, &result, progress.as_ref());
         match result.outcome {
             Ok(report) => reports.push((index, report)),
@@ -235,6 +259,35 @@ pub async fn run_concurrent_batch(
         errors.len(),
         total_duration_ms
     );
+
+    // Pages left out of the performance sample (#1276) were audited without
+    // the module: the report says so instead of showing a missing outcome.
+    for (_, report) in reports.iter_mut() {
+        if unmeasured.contains(&report.url) {
+            let execution = &mut report.accessibility.execution;
+            if !execution
+                .scope
+                .requested_modules
+                .iter()
+                .any(|m| m == "performance")
+            {
+                execution
+                    .scope
+                    .requested_modules
+                    .push("performance".to_string());
+            }
+            execution.module_runs.push(super::ModuleRun {
+                module: "performance".to_string(),
+                status: super::ExecutionStatus::Skipped,
+                reason_code: Some("performance_sampled".to_string()),
+                message: Some(
+                    "Not measured: performance was measured on a sample of pages per URL template"
+                        .to_string(),
+                ),
+                ..Default::default()
+            });
+        }
+    }
 
     reports.sort_by_key(|(index, _)| *index);
     errors.sort_by_key(|(index, _, _)| *index);

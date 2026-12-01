@@ -7,6 +7,14 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Added
+
+- **Batch:** `--performance-sample <n>` measures performance on at most `n` pages per URL template and audits the rest without the performance module (#1276). Opt-in; the default still measures every page. A page left out records the performance module as `skipped` with `reason_code` `performance_sampled` and has no performance score, and the batch average covers the measured pages only. On casoon.de (103 URLs) the run took 1541 s instead of 1978 s.
+
+### Fixed
+
+- **Best practices:** a run with the security module but without performance (`--modules security,...`) no longer reports `best_practices` as failed with `requested_module_has_no_run_record` and no longer lowers the audit quality to partial; the library check runs in both viewport passes.
+
 ## [2.3.0] - 2026-11-28
 
 ### Breaking

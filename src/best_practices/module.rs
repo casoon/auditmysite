@@ -18,7 +18,9 @@ pub struct BestPracticesModule;
 /// not depend on performance. Shared by the module gate and the console
 /// collector setup so the two cannot drift apart.
 pub(crate) fn collects_best_practices(cfg: &PipelineConfig) -> bool {
-    cfg.modules.contains(Module::Performance) || cfg.modules.contains(Module::Security)
+    cfg.modules.contains(Module::Performance)
+        || cfg.modules.contains(Module::Security)
+        || cfg.security_requested
 }
 
 #[async_trait]
