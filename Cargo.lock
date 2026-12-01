@@ -3900,9 +3900,9 @@ dependencies = [
 
 [[package]]
 name = "runemark"
-version = "0.10.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37e4025683273b00c14c1d37f0e6ca4b0cc66db8fd0ac09a62e6c236a2891cb3"
+checksum = "ee573394970096afec105cee080782760eeae94a59a76f277aba454e406443c2"
 dependencies = [
  "indicatif",
  "unicode-width",
