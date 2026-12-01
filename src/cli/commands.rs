@@ -31,7 +31,34 @@ pub(crate) async fn handle_command(command: &Command, args: &Args) -> Result<Ver
             args.output.as_deref(),
             &args.lang,
         ),
+        Command::Mcp {
+            results_dir,
+            jobs,
+            keep,
+        } => run_mcp(results_dir.as_deref(), *jobs, *keep)
+            .await
+            .map(|_| Verdict::Pass),
     }
+}
+
+#[cfg(feature = "mcp")]
+async fn run_mcp(results_dir: Option<&std::path::Path>, jobs: usize, keep: usize) -> Result<()> {
+    auditmysite::mcp::serve(auditmysite::mcp::McpOptions {
+        results_dir: results_dir.map(std::path::Path::to_path_buf),
+        jobs,
+        keep,
+    })
+    .await
+    .map_err(|e| auditmysite::error::AuditError::ConfigError(format!("mcp: {e:#}")))
+}
+
+#[cfg(not(feature = "mcp"))]
+async fn run_mcp(_results_dir: Option<&std::path::Path>, _jobs: usize, _keep: usize) -> Result<()> {
+    Err(auditmysite::error::AuditError::ConfigError(
+        "`auditmysite mcp` needs a build with the Cargo feature `mcp` \
+         (cargo install auditmysite --features mcp)"
+            .to_string(),
+    ))
 }
 
 async fn handle_browser_command(action: &BrowserAction, no_sandbox: bool) -> Result<f64> {

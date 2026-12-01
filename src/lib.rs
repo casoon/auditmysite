@@ -105,6 +105,9 @@ pub(crate) mod i18n;
 #[doc(hidden)]
 pub mod interaction;
 pub(crate) mod lint;
+#[cfg(feature = "mcp")]
+#[doc(hidden)]
+pub mod mcp;
 pub(crate) mod mobile;
 pub mod model;
 pub mod output;

@@ -578,6 +578,23 @@ pub enum Command {
         #[arg(value_name = "NEW.json")]
         new: PathBuf,
     },
+    /// Serve audits to agents over the Model Context Protocol (stdio)
+    ///
+    /// Tools: `run_audit`, `get_audit_status`, `get_summary`, `get_pages`,
+    /// `get_findings`. Each audit runs as its own `auditmysite` process and
+    /// leaves its JSON report in the results directory. Needs a build with the
+    /// Cargo feature `mcp` (`cargo install auditmysite --features mcp`).
+    Mcp {
+        /// Directory for job results (default: the user cache directory)
+        #[arg(long, value_name = "DIR")]
+        results_dir: Option<PathBuf>,
+        /// How many audits run at the same time (each starts its own browser)
+        #[arg(long, default_value = "1", value_name = "NUM")]
+        jobs: usize,
+        /// How many finished jobs are kept in the results directory
+        #[arg(long, default_value = "20", value_name = "NUM")]
+        keep: usize,
+    },
 }
 
 /// Maintainer options that only the `auditmysite-dev` binary can set (#912).

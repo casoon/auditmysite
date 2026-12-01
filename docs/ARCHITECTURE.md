@@ -44,7 +44,7 @@ src/
 │   ├── config.rs        # auditmysite.toml config support (re-exports `BudgetConfig` from `audit::budget`)
 │   ├── from_args.rs     # The configuration of the layers below, built from `Args` and the TOML `Config`: `PipelineConfig::from_args_and_config`, `From<&Args>` for `PipelineConfig`, `BatchConfig` and `output::terminal::TerminalOptions` (#934)
 │   ├── app.rs           # Shared by both binaries: logging, signals, exit code, the audit run
-│   ├── commands.rs      # Subcommand handlers (browser, doctor, compare)
+│   ├── commands.rs      # Subcommand handlers (browser, doctor, compare, mcp)
 │   ├── dev_commands.rs  # Maintainer commands of `auditmysite-dev` only (plan, replay, accname-diff, report-lint, --debug-typ, --export-snapshot, #912)
 │   ├── compare_command.rs # `auditmysite compare <OLD.json> <NEW.json>` (#1235): format and exit code of the command; reads, compares and writes via `compare` and `output::compare`, no browser, no network
 │   ├── report_lint.rs   # `report-lint` command logic (library, so the release-gate tests run without the dev binary)
@@ -127,6 +127,10 @@ src/
 │   ├── input.rs         # `Report::parse`: the few fields read from a JSON report; refuses another finding id scheme (id not derived from its rule), a duplicate URL and a non-report
 │   └── tests.rs         # unit tests on `tests/fixtures/compare/`
 │
+├── mcp/                 # `auditmysite mcp` (#1283), Cargo feature `mcp`, off by default; imports nothing from the crate (it starts `auditmysite` processes and reads their JSON)
+│   ├── mod.rs           # rmcp stdio server: tools run_audit, get_audit_status, get_summary, get_pages, get_findings
+│   ├── jobs.rs          # one audit process per job, results as directories (job.json, report.json, stderr.log), bounded concurrency, restart recovery, pruning
+│   └── query.rs         # pure read-only views over the report JSON: summary, pages, findings (filtered, paginated)
 ├── lint/                # Deterministic report-lint (#507, Report Quality Layer)
 │   ├── mod.rs           # LintFinding/LintReport, lint() entry point
 │   ├── checks.rs        # Score/grade/count-sum/metric_context checks

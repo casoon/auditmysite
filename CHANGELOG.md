@@ -9,6 +9,7 @@ and verification for each change is in the
 
 ### Added
 
+- **CLI:** `auditmysite mcp` serves audits to coding agents over the Model Context Protocol (stdio) (#1283). Tools: `run_audit`, `get_audit_status`, `get_summary`, `get_pages`, `get_findings`; findings and pages are paginated and filterable, each audit runs as its own process and leaves its JSON report in a results directory. Behind the new Cargo feature `mcp`, off by default (`cargo install auditmysite --features mcp`); a default build only answers with the feature name.
 - **Batch:** `--performance-sample <n>` measures performance on at most `n` pages per URL template and audits the rest without the performance module (#1276). Opt-in; the default still measures every page. A page left out records the performance module as `skipped` with `reason_code` `performance_sampled` and has no performance score, and the batch average covers the measured pages only. On casoon.de (103 URLs) the run took 1541 s instead of 1978 s.
 
 ### Changed
