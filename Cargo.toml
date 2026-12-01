@@ -108,6 +108,9 @@ csp-parse = "0.1.1"
 stylesheet-parse = "0.1.1"
 style-cascade = "0.4.0"
 
+rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-io"], optional = true }
+schemars = { version = "1", optional = true }
+
 [dev-dependencies]
 tempfile = "3"
 jsonschema = { version = "0.49", default-features = false }
@@ -144,6 +147,9 @@ required-features = ["dev-tools"]
 
 [features]
 default = ["pdf"]
+# `auditmysite mcp`: an MCP server over stdio for agents (#1283). Off by default,
+# so a default install does not carry the SDK.
+mcp = ["dep:rmcp", "dep:schemars"]
 pdf = ["dep:renderreport", "dep:image"]
 # Builds the `auditmysite-dev` maintainer binary (#912). Not a default feature,
 # so a user install never contains it.

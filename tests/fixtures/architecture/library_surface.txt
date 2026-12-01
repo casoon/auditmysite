@@ -21,6 +21,7 @@ best_practices hidden
 browser curated
 cli curated
 compare crate
+mcp hidden
 commerce crate
 content_visibility hidden
 display crate
