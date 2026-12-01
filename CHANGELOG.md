@@ -11,6 +11,10 @@ and verification for each change is in the
 
 - **Batch:** `--performance-sample <n>` measures performance on at most `n` pages per URL template and audits the rest without the performance module (#1276). Opt-in; the default still measures every page. A page left out records the performance module as `skipped` with `reason_code` `performance_sampled` and has no performance score, and the batch average covers the measured pages only. On casoon.de (103 URLs) the run took 1541 s instead of 1978 s.
 
+### Changed
+
+- **Contrast:** the backdrop sampler measures up to 150 elements per pass (was 60) and down to 30000 px of page depth (was 15000), so fewer texts end as `contrast/text-undetermined` (#1207). On casoon.de the finding count falls from 240 to 22 and on dm.de from 98 to 25; `contrast/text-insufficient` is unchanged on seven reference sites and the run takes about one second longer.
+
 ### Fixed
 
 - **Best practices:** a run with the security module but without performance (`--modules security,...`) no longer reports `best_practices` as failed with `requested_module_has_no_run_record` and no longer lowers the audit quality to partial; the library check runs in both viewport passes.

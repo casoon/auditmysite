@@ -1328,13 +1328,13 @@ fn backdrops_or_none(
 
 /// Höchstens so viele Elemente werden je Abzug abgetastet, die größten zuerst
 /// — wie die frühere lokale Kontrastregel (#527).
-const MAX_SAMPLED: usize = 60;
+const MAX_SAMPLED: usize = 150;
 
 /// Bis zu dieser Tiefe (CSS-Pixel ab Dokumentanfang) wird abgetastet. Das
 /// Foto deckt die Kandidaten bis hierhin ab; was tiefer liegt, bleibt
 /// `UNTESTED`. Begrenzt Speicher und Zeit auf sehr langen Seiten — ein
 /// Canvas in Chrome ist ohnehin höchstens 32767 px hoch.
-const MAX_SAMPLE_DEPTH: f32 = 15000.0;
+const MAX_SAMPLE_DEPTH: f32 = 30000.0;
 
 /// Höchstens so viele Pixel je Element gehen in die Stichprobe; größere Kästen
 /// werden auf einem gleichmäßigen Raster ausgedünnt.
@@ -2592,7 +2592,7 @@ mod tests {
             .insert(5, entry(None, [10.0, 900.0, 100.0, 20.0], false));
         styles
             .by_backend
-            .insert(7, entry(None, [10.0, 20000.0, 100.0, 20.0], false));
+            .insert(7, entry(None, [10.0, 35000.0, 100.0, 20.0], false));
         styles
             .by_backend
             .insert(6, entry(None, [10.0, 170.0, 100.0, 20.0], false));
