@@ -157,7 +157,7 @@ jobs:
         # Not strict: since the sandbox moved to rustc 1.100 its auxiliary doc-coverage step fails with
         # `rustdoc: Unrecognized option: 'show-coverage'` (with this pin and the previous one alike),
         # while the HTML docs build. docs.rs itself does not fail a build over that step either.
-        uses: rust-lang/docs.rs/github-actions/build@239a8ccd5ae4677c729303124c08cba6956ff85f
+        uses: rust-lang/docs.rs/github-actions/build@5b8100e80b954039343291a2b4f3251fc0d7b3ec
         with:
           strict: false
 
