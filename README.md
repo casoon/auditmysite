@@ -248,6 +248,10 @@ The site-quality score is a secondary, combined figure over the modules that ran
 
 The full list with every module and option: [Feature scope](docs/reference/features.md).
 
+### ACT rules
+
+Which internal rules implement which [W3C ACT rules](https://act-rules.github.io/rules/), and at what level, is in [ACT coverage](docs/ACT_COVERAGE.md) (machine-readable: [`act-mapping.json`](docs/act-mapping.json)). Only a full mapping of an active ACT rule produces an ACT verdict; heuristic and best-practice checks never do. The implementation request is open at [w3c/wcag-act-rules#482](https://github.com/w3c/wcag-act-rules/issues/482), and the EARL report from the ACT test cases is published at [casoon.github.io/barrierlab/act/earl-auditmysite.json](https://casoon.github.io/barrierlab/act/earl-auditmysite.json). auditmysite is not on the W3C list of ACT implementations; the request is waiting for the W3C.
+
 ## Architecture
 
 <picture>
