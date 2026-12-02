@@ -129,6 +129,15 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             ),
         ),
         (
+            "src/profile/collect.rs",
+            (
+                1,
+                Exempt(
+                    "scroll pass of `auditmysite profile` (#1291), outside the audit report: it only makes lazy images load before the byte measurement; when it fails, the lazy images the page script counted are reported as not loaded (media.lazy_images_not_loaded)",
+                ),
+            ),
+        ),
+        (
             "src/audit/access_block.rs",
             (
                 1,

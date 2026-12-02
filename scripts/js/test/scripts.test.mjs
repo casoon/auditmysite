@@ -284,7 +284,10 @@ test("page_signals collects generators, assets once, feeds, JSON-LD and text len
       if (selector.startsWith('link[rel~="alternate" i]')) return { length: 1 };
       return nodes[selector] ?? [];
     },
-    images: [{ currentSrc: "https://x.test/hero.webp" }, { src: "data:image/gif;base64,R0lG" }],
+    images: [
+      { currentSrc: "https://x.test/hero.webp", complete: true, getAttribute: () => null },
+      { src: "data:image/gif;base64,R0lG", complete: false, getAttribute: (n) => (n === "loading" ? "lazy" : null) },
+    ],
     body: { innerText: "  Hello \n\n world  " },
   };
   const performance = {
@@ -302,6 +305,7 @@ test("page_signals collects generators, assets once, feeds, JSON-LD and text len
     feeds: 1,
     jsonld: ['{"@type":"BlogPosting"}'],
     images: 2,
+    lazy_pending: 1,
     text_chars: 11,
   });
 });

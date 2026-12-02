@@ -30,6 +30,8 @@ struct PageScript {
     feeds: u32,
     jsonld: Vec<String>,
     images: u32,
+    /// `loading="lazy"` images not complete when the page was read.
+    lazy_pending: u32,
     text_chars: u64,
 }
 
@@ -128,7 +130,9 @@ async fn observe(
             .collect();
         // After the page script, so `images` counts the page as served; before
         // the byte measurement, so lazy images are in it.
-        let lazy_images = load_lazy_images(&page).await;
+        // A pass that fails loads none: the pending images count as not loaded.
+        let loaded = load_lazy_images(&page).await.unwrap_or(0);
+        let lazy_images = (script.lazy_pending, loaded.min(script.lazy_pending));
         let bytes = crate::performance::content_weight::analyze_content_weight(&page)
             .await
             .into_value()
@@ -164,9 +168,9 @@ async fn observe(
 }
 
 /// Scrolls the lazy images of the page into view and waits for them, at most
-/// [`LAZY_IMAGE_BUDGET_MS`]: found and loaded. A script that does not answer
-/// counts as none found.
-async fn load_lazy_images(page: &chromiumoxide::Page) -> (u32, u32) {
+/// [`LAZY_IMAGE_BUDGET_MS`]: how many of them loaded, `None` when the script
+/// did not answer.
+async fn load_lazy_images(page: &chromiumoxide::Page) -> Option<u32> {
     use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
     let Ok(params) = EvaluateParams::builder()
         .expression(lazy_images_script())
@@ -174,24 +178,20 @@ async fn load_lazy_images(page: &chromiumoxide::Page) -> (u32, u32) {
         .return_by_value(true)
         .build()
     else {
-        return (0, 0);
+        return None;
     };
     let bound = std::time::Duration::from_millis(LAZY_IMAGE_BUDGET_MS + 1_000);
     let value = match tokio::time::timeout(bound, page.execute(params)).await {
         Ok(Ok(result)) => result.result.result.value.clone().unwrap_or_default(),
         _ => {
             warn!("Profile: loading the lazy images did not answer");
-            return (0, 0);
+            return None;
         }
     };
-    let count = |key: &str| {
-        value
-            .get(key)
-            .and_then(serde_json::Value::as_u64)
-            .and_then(|n| u32::try_from(n).ok())
-            .unwrap_or(0)
-    };
-    (count("candidates"), count("loaded"))
+    value
+        .get("loaded")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|n| u32::try_from(n).ok())
 }
 
 #[cfg(test)]

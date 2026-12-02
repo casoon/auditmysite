@@ -27,6 +27,9 @@
   const jsonld = Array.from(document.querySelectorAll('script[type="application/ld+json" i]'))
     .map((el) => el.textContent || '');
   const text = document.body ? document.body.innerText || '' : '';
+  const lazyPending = Array.from(document.images).filter(
+    (img) => (img.getAttribute('loading') || '').trim().toLowerCase() === 'lazy' && !img.complete
+  ).length;
 
   return {
     generators,
@@ -34,6 +37,7 @@
     feeds,
     jsonld,
     images: document.images.length,
+    lazy_pending: lazyPending,
     text_chars: text.replace(/\s+/g, ' ').trim().length,
   };
 })()
