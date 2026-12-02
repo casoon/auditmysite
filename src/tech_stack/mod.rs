@@ -81,7 +81,7 @@ const DETECT_JS: &str = include_str!("js/detect.js");
 
 /// The detected technologies. A script that did not answer is a failure,
 /// not a page without a recognizable stack (#777).
-async fn detect_technologies(page: &Page) -> Collected<Vec<DetectedTech>> {
+pub(crate) async fn detect_technologies(page: &Page) -> Collected<Vec<DetectedTech>> {
     let val = match crate::audit::collection::evaluate_js_value::<
         serde_json::Map<String, serde_json::Value>,
     >(page, DETECT_JS)

@@ -271,3 +271,101 @@ test("lazy_frames does nothing on a page without a blank lazy frame", async () =
   assert.deepEqual(result, { candidates: 0, loaded: 0, waited_ms: 0 });
   assert.deepEqual(scrolls, []);
 });
+
+test("page_signals collects generators, assets once, feeds, JSON-LD and text length", () => {
+  const nodes = {
+    "script[src]": [{ src: "https://x.test/_astro/a.js" }],
+    "link[href]": [{ href: "https://x.test/style.css" }, { href: "https://x.test/_astro/a.js" }],
+    'meta[name="generator" i]': [{ content: " Astro v7.4.13 " }, { content: "" }],
+    'script[type="application/ld+json" i]': [{ textContent: '{"@type":"BlogPosting"}' }],
+  };
+  const document = {
+    querySelectorAll(selector) {
+      if (selector.startsWith('link[rel~="alternate" i]')) return { length: 1 };
+      return nodes[selector] ?? [];
+    },
+    images: [{ currentSrc: "https://x.test/hero.webp" }, { src: "data:image/gif;base64,R0lG" }],
+    body: { innerText: "  Hello \n\n world  " },
+  };
+  const performance = {
+    getEntriesByType: () => [{ name: "https://x.test/style.css" }, { name: "https://cdn.test/f.woff2" }],
+  };
+  const out = run("src/profile/js/page_signals.js", { document, performance });
+  assert.deepEqual(out, {
+    generators: ["Astro v7.4.13"],
+    assets: [
+      "https://x.test/_astro/a.js",
+      "https://x.test/style.css",
+      "https://x.test/hero.webp",
+      "https://cdn.test/f.woff2",
+    ],
+    feeds: 1,
+    jsonld: ['{"@type":"BlogPosting"}'],
+    images: 2,
+    text_chars: 11,
+  });
+});
+
+/** `load_lazy_images.js` against stub images, its timers driven by hand. */
+async function loadLazyImages(images, { loadsOnScroll }) {
+  const timers = [];
+  const scrolls = [];
+  const stub = images.map((img) => ({
+    complete: img.complete ?? false,
+    getAttribute: (name) => (name === "loading" ? img.loading ?? null : null),
+    scrollIntoView() {
+      scrolls.push(img.id);
+      if (loadsOnScroll.includes(img.id)) this.complete = true;
+    },
+  }));
+  let now = 0;
+  const context = vm.createContext({
+    document: { images: stub },
+    window: { scrollX: 0, scrollY: 80, scrollTo: (o) => scrolls.push(`restore:${o.top}`) },
+    Date: { now: () => now },
+    setTimeout: (fn, ms) => timers.push({ fn, at: now + ms }),
+  });
+  const filled = source("src/profile/js/load_lazy_images.js").replace("__BUDGET_MS__", "4000");
+  let result;
+  vm.runInContext(filled, context).then((r) => {
+    result = JSON.parse(JSON.stringify(r));
+  });
+  for (let i = 0; i < 400 && result === undefined; i++) {
+    const next = timers.sort((a, b) => a.at - b.at).shift();
+    if (next) {
+      now = Math.max(now, next.at);
+      next.fn();
+    }
+    await Promise.resolve();
+  }
+  return { result, scrolls };
+}
+
+test("load_lazy_images scrolls incomplete lazy images into view and restores the scroll", async () => {
+  const { result, scrolls } = await loadLazyImages(
+    [
+      { id: "a", loading: "lazy" },
+      { id: "b", loading: " LAZY " },
+      // Not candidates: eager, already complete.
+      { id: "eager" },
+      { id: "done", loading: "lazy", complete: true },
+    ],
+    { loadsOnScroll: ["a", "b"] },
+  );
+  assert.equal(result.candidates, 2);
+  assert.equal(result.loaded, 2);
+  assert.deepEqual(scrolls, ["a", "b", "restore:80"]);
+});
+
+test("load_lazy_images gives up after its budget on an image that never loads", async () => {
+  const { result } = await loadLazyImages([{ id: "stalled", loading: "lazy" }], { loadsOnScroll: [] });
+  assert.equal(result.candidates, 1);
+  assert.equal(result.loaded, 0);
+  assert.ok(result.waited_ms >= 4000 && result.waited_ms < 4200, `${result.waited_ms}`);
+});
+
+test("load_lazy_images does nothing without an incomplete lazy image", async () => {
+  const { result, scrolls } = await loadLazyImages([{ id: "eager" }], { loadsOnScroll: [] });
+  assert.deepEqual(result, { candidates: 0, loaded: 0, waited_ms: 0 });
+  assert.deepEqual(scrolls, []);
+});

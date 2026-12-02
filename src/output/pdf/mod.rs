@@ -17,6 +17,7 @@ mod en301549;
 mod findings;
 mod helpers;
 mod problem_profile;
+mod profile_report;
 mod root_causes;
 mod sanitize;
 mod score_drivers;
@@ -28,6 +29,7 @@ pub use self::batch_report::{
     generate_batch_typ_with_annotations,
 };
 pub(crate) use self::compare_report::generate_compare_pdf;
+pub(crate) use self::profile_report::generate_profile_pdf;
 
 use crate::output::localized::is_english;
 use renderreport::components::advanced::{

@@ -9,40 +9,18 @@ use crate::compare::{compare, read_report};
 use crate::error::{AuditError, Result};
 use crate::output::compare::{format_compare_json, render_table, view};
 
+const COMMAND: &str = "compare";
+
 fn usage(message: impl std::fmt::Display) -> AuditError {
-    AuditError::ConfigError(format!("compare: {message}"))
+    super::subcommand_output::usage(COMMAND, message)
 }
 
-/// The output format: `--format`, else the extension of `-o`, else a table.
 fn resolve_format(format: Option<OutputFormat>, output: Option<&Path>) -> Result<OutputFormat> {
-    let by_extension = || match output
-        .and_then(|p| p.extension())
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("json") => OutputFormat::Json,
-        Some("pdf") => OutputFormat::Pdf,
-        _ => OutputFormat::Table,
-    };
-    match format.unwrap_or_else(by_extension) {
-        f @ (OutputFormat::Table | OutputFormat::Json | OutputFormat::Pdf) => Ok(f),
-        _ => Err(usage("--format is table, json or pdf")),
-    }
+    super::subcommand_output::resolve_format(COMMAND, format, output)
 }
 
-/// To the file, or to stdout without one.
 fn emit(output: Option<&Path>, bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
-    match output {
-        Some(path) => std::fs::write(path, bytes).map_err(|e| AuditError::FileError {
-            path: path.to_path_buf(),
-            reason: e.to_string(),
-        }),
-        None => std::io::stdout()
-            .write_all(bytes)
-            .map_err(|e| usage(format!("cannot write to stdout: {e}"))),
-    }
+    super::subcommand_output::emit(COMMAND, output, bytes)
 }
 
 fn file_name(path: &Path) -> String {

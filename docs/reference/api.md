@@ -104,6 +104,7 @@ Consumers: S = Studio, B = the two binaries, T(n) = n integration-test targets, 
 | `browser` | curated | stays `pub`; installer and detection internals narrowed | S, B, T(12), D | `BrowserManager`, `BrowserPool`, `BrowserOptions` are the entry |
 | `cli` | curated | only the `model` re-exports are covered; `Args`, `Config`, `doctor`, `report_lint` become uncovered test and binary support | S, B, T(27), D | Studio names `cli::WcagLevel` and `cli::InteractiveMode` |
 | `compare` | crate | `pub(crate)`; `cli::compare_command::run_compare` is the entry of `auditmysite compare` | none | reads two JSON reports and compares them (#1235); the result is JSON (`docs/json-compare.schema.json`), table or PDF, not a library type |
+| `profile` | crate | `pub(crate)`; `cli::profile_command::run_profile` is the entry of `auditmysite profile` | none | describes a site from its sitemap and a browser sample (#1291); the result is JSON (`docs/json-profile.schema.json`), table or PDF, not a library type |
 | `mcp` | hidden | `pub` and `#[doc(hidden)]` only with the Cargo feature `mcp`; `mcp::serve` is the entry of `auditmysite mcp` (#1283) | B | MCP server over stdio; a process boundary, not a library API |
 | `error` | curated | stays `pub` | B, T(3), D | `AuditError`, `Result` appear in every signature |
 | `model` | curated | stays `pub` | via `cli` | shared value types, imports nothing else of the crate |

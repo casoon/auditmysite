@@ -7,7 +7,9 @@ pub mod compare_command;
 pub mod config;
 pub mod doctor;
 mod from_args;
+pub mod profile_command;
 pub mod report_lint;
+mod subcommand_output;
 pub mod url_filter;
 
 pub use args::{

@@ -1045,6 +1045,11 @@ fn report_progress(
     }
 }
 
+/// Most sitemap documents one run follows (index plus children).
+const MAX_SUB_SITEMAPS: usize = 1_000;
+/// Most URL entries one run reads across all sitemap documents.
+const MAX_SITEMAP_URLS: usize = 100_000;
+
 /// Parse a sitemap XML and extract URLs
 ///
 /// Supports both sitemap index files and regular sitemaps.
@@ -1056,13 +1061,97 @@ fn report_progress(
 /// * `Ok(Vec<String>)` - List of URLs from the sitemap
 /// * `Err(AuditError)` - If sitemap parsing fails
 pub async fn parse_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
-    let client = build_browser_client(15).unwrap_or_default();
-    const MAX_SUB_SITEMAPS: usize = 1_000;
-    const MAX_SITEMAP_URLS: usize = 100_000;
-    let mut queue = VecDeque::from([sitemap_url.to_string()]);
-    let mut visited = HashSet::new();
     let mut all_urls = Vec::new();
     let mut seen_urls = HashSet::new();
+    let documents = walk_sitemaps(sitemap_url, |current, content| {
+        for url in extract_loc_urls(content).map_err(|reason| AuditError::SitemapParseFailed {
+            url: current.to_string(),
+            reason,
+        })? {
+            if seen_urls.insert(url.clone()) {
+                all_urls.push(url);
+                if all_urls.len() > MAX_SITEMAP_URLS {
+                    return Err(url_limit_exceeded(sitemap_url));
+                }
+            }
+        }
+        Ok(())
+    })
+    .await?;
+    info!(
+        "Found {} unique URLs across {} sitemap documents",
+        all_urls.len(),
+        documents
+    );
+    Ok(all_urls)
+}
+
+/// One `<url>` entry of a sitemap with what the sitemap says about it
+/// (`auditmysite profile`, #1291).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct SitemapEntry {
+    /// `<loc>` as written.
+    pub loc: String,
+    /// `<lastmod>` as written.
+    pub lastmod: Option<String>,
+    /// The sitemap document the entry is listed in.
+    pub sitemap: String,
+    /// `<image:image>` children (any namespace prefix).
+    pub images: u32,
+    /// `<video:video>` children (any namespace prefix).
+    pub videos: u32,
+    /// Carries a `<news:news>` child (any namespace prefix).
+    pub news: bool,
+}
+
+/// Every `<url>` entry of a sitemap and its child sitemaps, in document order
+/// and with duplicates kept (the caller counts them). Same traversal and
+/// limits as [`parse_sitemap`].
+pub(crate) async fn parse_sitemap_entries(sitemap_url: &str) -> Result<Vec<SitemapEntry>> {
+    let mut entries: Vec<SitemapEntry> = Vec::new();
+    let documents = walk_sitemaps(sitemap_url, |current, content| {
+        for entry in
+            extract_url_entries(content).map_err(|reason| AuditError::SitemapParseFailed {
+                url: current.to_string(),
+                reason,
+            })?
+        {
+            entries.push(SitemapEntry {
+                sitemap: current.to_string(),
+                ..entry
+            });
+            if entries.len() > MAX_SITEMAP_URLS {
+                return Err(url_limit_exceeded(sitemap_url));
+            }
+        }
+        Ok(())
+    })
+    .await?;
+    info!(
+        "Read {} sitemap entries across {} sitemap documents",
+        entries.len(),
+        documents
+    );
+    Ok(entries)
+}
+
+fn url_limit_exceeded(sitemap_url: &str) -> AuditError {
+    AuditError::SitemapParseFailed {
+        url: sitemap_url.to_string(),
+        reason: format!("safety limit exceeded: more than {MAX_SITEMAP_URLS} unique URLs"),
+    }
+}
+
+/// Fetches `sitemap_url` and, for a sitemap index, every child sitemap
+/// (breadth first, cycles skipped), and hands each URL set to `on_urlset`
+/// with its own URL. Returns the number of documents fetched.
+async fn walk_sitemaps(
+    sitemap_url: &str,
+    mut on_urlset: impl FnMut(&str, &str) -> Result<()>,
+) -> Result<usize> {
+    let client = build_browser_client(15).unwrap_or_default();
+    let mut queue = VecDeque::from([sitemap_url.to_string()]);
+    let mut visited = HashSet::new();
 
     while let Some(current) = queue.pop_front() {
         if !visited.insert(current.clone()) {
@@ -1123,29 +1212,9 @@ pub async fn parse_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
             continue;
         }
 
-        for url in extract_loc_urls(&content).map_err(|reason| AuditError::SitemapParseFailed {
-            url: current.clone(),
-            reason,
-        })? {
-            if seen_urls.insert(url.clone()) {
-                all_urls.push(url);
-                if all_urls.len() > MAX_SITEMAP_URLS {
-                    return Err(AuditError::SitemapParseFailed {
-                        url: sitemap_url.to_string(),
-                        reason: format!(
-                            "safety limit exceeded: more than {MAX_SITEMAP_URLS} unique URLs"
-                        ),
-                    });
-                }
-            }
-        }
+        on_urlset(&current, &content)?;
     }
-    info!(
-        "Found {} unique URLs across {} sitemap documents",
-        all_urls.len(),
-        visited.len()
-    );
-    Ok(all_urls)
+    Ok(visited.len())
 }
 
 /// Fetch a sitemap URL and return the entry count WITHOUT recursing into sub-sitemaps.
@@ -1247,6 +1316,87 @@ fn extract_all_loc_values(content: &str) -> Vec<String> {
     urls
 }
 
+/// The `<url>` entries of a URL set. A document without `<url>` elements but
+/// with `<loc>` values (not the protocol's shape, but read by
+/// [`parse_sitemap`]) yields its URLs without metadata, so both readers see
+/// the same URLs; a document that is no sitemap is an error as there.
+fn extract_url_entries(content: &str) -> std::result::Result<Vec<SitemapEntry>, String> {
+    let blocks = url_blocks(content);
+    if blocks.is_empty() {
+        return Ok(extract_loc_urls(content)?
+            .into_iter()
+            .map(|loc| SitemapEntry {
+                loc,
+                ..SitemapEntry::default()
+            })
+            .collect());
+    }
+    Ok(blocks
+        .into_iter()
+        .filter_map(|block| {
+            let loc = extract_all_loc_values(block).into_iter().next()?;
+            Some(SitemapEntry {
+                loc,
+                lastmod: element_text(block, "lastmod"),
+                sitemap: String::new(),
+                images: count_extension_elements(block, "image"),
+                videos: count_extension_elements(block, "video"),
+                news: count_extension_elements(block, "news") > 0,
+            })
+        })
+        .collect())
+}
+
+/// The contents of the `<url>` elements (`<url>` or `<url …>` up to
+/// `</url>`); `<urlset>` is not one.
+fn url_blocks(content: &str) -> Vec<&str> {
+    let mut blocks = Vec::new();
+    let mut from = 0;
+    while let Some(i) = content[from..].find("<url") {
+        let after = from + i + 4;
+        match content.as_bytes().get(after) {
+            Some(b'>' | b' ' | b'\t' | b'\n' | b'\r') => {
+                let Some(end) = content[after..].find("</url>") else {
+                    break;
+                };
+                blocks.push(&content[after..after + end]);
+                from = after + end + 6;
+            }
+            _ => from = after,
+        }
+    }
+    blocks
+}
+
+/// The trimmed text of the first `<name>…</name>`, `None` when absent or empty.
+fn element_text(block: &str, name: &str) -> Option<String> {
+    let open = format!("<{name}>");
+    let start = block.find(&open)? + open.len();
+    let end = block[start..].find(&format!("</{name}>"))?;
+    let text = block[start..start + end].trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// Opening tags `<prefix:local …>` with any namespace prefix, as the image,
+/// video and news extensions write their entries (`<image:image>`).
+fn count_extension_elements(block: &str, local: &str) -> u32 {
+    let mut count = 0;
+    let mut rest = block;
+    while let Some(i) = rest.find('<') {
+        rest = &rest[i + 1..];
+        let name_end = rest
+            .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+            .unwrap_or(rest.len());
+        let name = &rest[..name_end];
+        if let Some((prefix, l)) = name.split_once(':') {
+            if !prefix.is_empty() && l == local {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
 /// Read URLs from a file (one per line)
 ///
 /// # Arguments
@@ -1310,6 +1460,51 @@ mod tests {
             timeout_secs: 480,
         })));
         assert!(!is_pool_timeout(&result(AuditError::PoolExhausted)));
+    }
+
+    #[test]
+    fn url_entries_carry_lastmod_and_extension_counts() {
+        let sitemap = r#"<?xml version="1.0"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:v="http://www.google.com/schemas/sitemap-video/1.1">
+  <url><loc>https://x.test/a/</loc><lastmod> 2026-11-02 </lastmod>
+    <image:image><image:loc>https://x.test/1.jpg</image:loc></image:image>
+    <image:image><image:loc>https://x.test/2.jpg</image:loc></image:image>
+    <v:video><v:content_loc>https://x.test/v.mp4</v:content_loc></v:video>
+  </url>
+  <url>
+    <loc><![CDATA[https://x.test/b/]]></loc>
+    <news:news xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"><news:title>t</news:title></news:news>
+  </url>
+  <url><lastmod>2026-01-01</lastmod></url>
+</urlset>"#;
+        let entries = extract_url_entries(sitemap).unwrap();
+        assert_eq!(
+            entries,
+            vec![
+                SitemapEntry {
+                    loc: "https://x.test/a/".to_string(),
+                    lastmod: Some("2026-11-02".to_string()),
+                    images: 2,
+                    videos: 1,
+                    ..SitemapEntry::default()
+                },
+                SitemapEntry {
+                    loc: "https://x.test/b/".to_string(),
+                    news: true,
+                    ..SitemapEntry::default()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn url_entries_fall_back_to_bare_locs_and_reject_non_sitemaps() {
+        let bare = extract_url_entries("<urlset><loc>https://x.test/</loc></urlset>").unwrap();
+        assert_eq!(bare.len(), 1);
+        assert_eq!(bare[0].loc, "https://x.test/");
+        assert!(extract_url_entries("<html><body>Not found</body></html>").is_err());
     }
 
     #[test]

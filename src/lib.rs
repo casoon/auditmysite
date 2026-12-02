@@ -119,6 +119,7 @@ pub mod patterns;
 pub mod performance;
 #[doc(hidden)]
 pub mod privacy;
+pub(crate) mod profile;
 #[doc(hidden)]
 pub mod registry;
 #[doc(hidden)]

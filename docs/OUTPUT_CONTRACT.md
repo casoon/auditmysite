@@ -184,6 +184,20 @@ Not covered: SARIF `baselineState` and any history of baselines. Cache replays (
 
 **Exit code.** `0` when the new run has no new finding and neither the overall nor the accessibility score is lower; `2` when it is worse (`summary.worse`, `summary.reasons`: `new_findings`, `score_loss`); `3` for a file that cannot be read, is not a report (`report_type` `single` or `batch`, `pages[]`), lists a URL twice, or carries a finding id that is not the id of its rule under this tool's `FINDING_ID_SCHEME` (the report was written with another scheme: it is refused, never read as "everything is new"). The verdict change is reported but does not decide the exit code; `--report-mode` turns the `2` into `0`, as for an audit.
 
+
+## Site profile
+
+`auditmysite profile <URL> [--sitemap URL] [--sample N] [--format table|json|pdf] [-o FILE] [--lang en|de]` describes a site instead of auditing it (#1291): no score, no verdict, no findings. The exit code is `0`, or the error code when the profile cannot be built (no sitemap found, sitemap unreadable, browser not available). Formats and `-o` behave as for `compare`.
+
+**Two sources.** `scope` comes from the sitemap alone: every `<url>` entry of the sitemap and its child sitemaps is read, no page is fetched. `--sitemap` names it; without it the sitemap is looked up for the URL (robots.txt and the usual names). The base path is the URL's directory (`https://make.wordpress.org/core/` → `/core/`); entries outside it count as `outside_base`. `sample`, `stack`, `content` and `media` come from a browser sample of `--sample` pages (default 20), spread across the sections of the URL paths, home page first (`method: cluster_spread`), or the first entries of the sitemap when fewer than two sections show (`first_n`). Every statement from the sample holds for the sample pages only.
+
+**Contract** (`auditmysite.profile/1`, [json-profile.schema.json](json-profile.schema.json)):
+- `scope`: `entries` (read, duplicates included), `urls` (distinct valid URLs under the base path: the size of the site), `duplicates`, `invalid`, `outside_base`, `sections[]` (`key`, `kind` `path` or `dated`, `urls`, `dated`, `newest`), `unclustered`, `languages` (URLs per path prefix), `dated_paths`, `sitemaps[]` (`url`, `kind` from the file name, `urls`), image/video/news entry counts, and `lastmod` (`newest`, `oldest`, `per_year`, `last_30_days`, `last_365_days` relative to `date`).
+- `stack`: `technologies[]` from generator values, asset URLs and response headers (`web_checks::tech`, ruleset `ruleset_version`), each with `pages`, `confidence`, `versions` and up to three `evidence` inputs, one per fingerprint; `classification` (`kind`, `technology`, `confidence`) from the technology seen on most pages, `null` when none classifies the site; `libraries[]`, in-page JS libraries without a fingerprint.
+- `content`: `blog` with the structural `signals` present (`posts_sitemap`, `dated_paths`, `feed`, `article_schema`) and `confidence` `high` (two or more) or `medium` (one); without a signal the field is absent, which is not proof of no blog. `schema_types[]`: top-level JSON-LD types and the sample pages carrying them.
+- `media`: `<img>` elements and visible text per page, and the bytes of the resources the pages loaded as Resource Timing reports them, after a scroll pass that loads the lazy images (at most four seconds per page; `lazy_images_not_loaded` counts the ones that stayed out). Resources from other origins without `Timing-Allow-Origin` count with zero bytes.
+- `estimate` (optional, `estimated: true`): average page bytes of the sample times `scope.urls`, never a measured value.
+
 ## Execution Scope and Audit Quality
 
 The report distinguishes what was requested from what was successfully measured:
@@ -649,6 +663,7 @@ category.
 - Single report: [json-report.schema.json](json-report.schema.json)
 - Batch report: [json-batch-report.schema.json](json-batch-report.schema.json)
 - Comparison (`auditmysite compare --format json`): [json-compare.schema.json](json-compare.schema.json)
+- Site profile (`auditmysite profile --format json`): [json-profile.schema.json](json-profile.schema.json)
 
 These schemas are validated in automated tests and in the local release check.
 

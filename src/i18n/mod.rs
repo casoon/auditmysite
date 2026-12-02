@@ -86,7 +86,8 @@ impl I18n {
         // and of the batch PDF's overview, comparison, causes and technical
         // part (`batch-overview.ftl`, `output::pdf::batch_report::{glance,
         // compare, causes, technical}`) and of the before/after comparison
-        // (`compare.ftl`, `output::compare`) are thirty-two resources of the one
+        // (`compare.ftl`, `output::compare`) and of the site profile
+        // (`profile.ftl`, `output::profile`) are thirty-three resources of the one
         // bundle.
         let sources = match locale {
             "en" => [
@@ -122,6 +123,7 @@ impl I18n {
                 include_str!("../../locales/en/report-builder.ftl"),
                 include_str!("../../locales/en/ux-heuristics.ftl"),
                 include_str!("../../locales/en/compare.ftl"),
+                include_str!("../../locales/en/profile.ftl"),
             ],
             _ => [
                 include_str!("../../locales/de/report.ftl"),
@@ -156,6 +158,7 @@ impl I18n {
                 include_str!("../../locales/de/report-builder.ftl"),
                 include_str!("../../locales/de/ux-heuristics.ftl"),
                 include_str!("../../locales/de/compare.ftl"),
+                include_str!("../../locales/de/profile.ftl"),
             ],
         };
         for ftl in sources {

@@ -578,6 +578,24 @@ pub enum Command {
         #[arg(value_name = "NEW.json")]
         new: PathBuf,
     },
+    /// Describe a website instead of auditing it: size, sections, tooling,
+    /// content types and media share (no score, no verdict, no findings)
+    ///
+    /// The size comes from the sitemap alone (every URL, no page fetched):
+    /// `--sitemap URL`, else the sitemap found for the URL (robots.txt and the
+    /// usual names). Tooling, content types and media share come from a
+    /// browser sample spread across the sections the URL paths show (the
+    /// first URLs of the sitemap when there are none). `--format` is `table`
+    /// (default), `json` or `pdf`; `-o FILE` writes the result to a file
+    /// (`pdf` needs it).
+    Profile {
+        /// The site (home page or base path, e.g. `https://example.com/`)
+        #[arg(value_name = "URL")]
+        url: String,
+        /// Pages loaded in the browser for tooling, content and media
+        #[arg(long, default_value_t = crate::profile::DEFAULT_SAMPLE, value_name = "N")]
+        sample: usize,
+    },
     /// Serve audits to agents over the Model Context Protocol (stdio)
     ///
     /// Tools: `run_audit`, `get_audit_status`, `get_summary`, `get_pages`,
