@@ -1,0 +1,735 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/casoon/auditmysite/docs/json-profile.schema.json",
+  "title": "auditmysite site profile (auditmysite profile --format json)",
+  "description": "Describes a website instead of auditing it: no score, no verdict, no findings. `scope` comes from the sitemap (every URL, no page fetched); `sample`, `stack`, `content` and `media` from the browser sample and hold for the sample pages only; `estimate` is an extrapolation, never a measurement.",
+  "type": "object",
+  "required": [
+    "contract",
+    "tool_version",
+    "date",
+    "url",
+    "sitemap",
+    "scope",
+    "sample",
+    "stack",
+    "content",
+    "media"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "type": "string",
+      "const": "auditmysite.profile/1"
+    },
+    "tool_version": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "Date of the run; the reference for last_30_days and last_365_days."
+    },
+    "url": {
+      "type": "string"
+    },
+    "sitemap": {
+      "type": "string"
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "sample": {
+      "$ref": "#/$defs/sample"
+    },
+    "stack": {
+      "$ref": "#/$defs/stack"
+    },
+    "content": {
+      "$ref": "#/$defs/content"
+    },
+    "media": {
+      "$ref": "#/$defs/media"
+    },
+    "estimate": {
+      "$ref": "#/$defs/estimate"
+    }
+  },
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": [
+        "entries",
+        "urls",
+        "duplicates",
+        "invalid",
+        "outside_base",
+        "base_path",
+        "host",
+        "has_root",
+        "sections",
+        "unclustered",
+        "languages",
+        "dated_paths",
+        "sitemaps",
+        "images",
+        "videos",
+        "news",
+        "urls_with_images",
+        "lastmod"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "<url> entries read, duplicates and invalid ones included."
+        },
+        "urls": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct valid URLs under base_path: the size of the site."
+        },
+        "duplicates": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outside_base": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "base_path": {
+          "type": "string"
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_root": {
+          "type": "boolean"
+        },
+        "sections": {
+          "type": "array",
+          "description": "Sections from the URL paths, largest first.",
+          "items": {
+            "$ref": "#/$defs/section"
+          }
+        },
+        "unclustered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "languages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "URLs per language prefix."
+        },
+        "dated_paths": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sitemaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sitemapFile"
+          }
+        },
+        "images": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "videos": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "news": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "urls_with_images": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastmod": {
+          "$ref": "#/$defs/lastmod"
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": [
+        "key",
+        "kind",
+        "urls",
+        "dated",
+        "newest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "path",
+            "dated"
+          ]
+        },
+        "urls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "newest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      }
+    },
+    "sitemapFile": {
+      "type": "object",
+      "required": [
+        "url",
+        "kind",
+        "urls"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "posts",
+            "pages",
+            "products",
+            "archives",
+            "authors",
+            "images",
+            "videos",
+            "news",
+            "other"
+          ]
+        },
+        "urls": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "lastmod": {
+      "type": "object",
+      "required": [
+        "dated",
+        "invalid",
+        "newest",
+        "oldest",
+        "per_year",
+        "last_30_days",
+        "last_365_days"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "newest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "oldest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "per_year": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^-?[0-9]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "last_30_days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "last_365_days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "required": [
+        "method",
+        "requested",
+        "profiled",
+        "pages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "cluster_spread",
+            "first_n"
+          ]
+        },
+        "requested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "profiled": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/samplePage"
+          }
+        }
+      }
+    },
+    "samplePage": {
+      "type": "object",
+      "required": [
+        "url",
+        "status",
+        "technologies",
+        "libraries",
+        "schema_types",
+        "feeds",
+        "images",
+        "lazy_images",
+        "lazy_images_loaded",
+        "text_chars",
+        "total_bytes",
+        "image_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "profiled",
+            "failed"
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "technologies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "libraries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schema_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "feeds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "images": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lazy_images": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lazy_images_loaded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text_chars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "image_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "stack": {
+      "type": "object",
+      "required": [
+        "ruleset_version",
+        "pages",
+        "technologies",
+        "classification",
+        "libraries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ruleset_version": {
+          "type": "string"
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "technologies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/technology"
+          }
+        },
+        "classification": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/classification"
+            }
+          ]
+        },
+        "libraries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "pages"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "pages": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "technology": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "category",
+        "pages",
+        "confidence",
+        "versions",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "cms",
+            "site_builder",
+            "static_site_generator",
+            "framework",
+            "ecommerce",
+            "hosting",
+            "cdn",
+            "server"
+          ]
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "classification": {
+      "type": "object",
+      "required": [
+        "kind",
+        "technology",
+        "confidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "content_management",
+            "site_builder",
+            "hosted_shop",
+            "statically_generated",
+            "application_framework"
+          ]
+        },
+        "technology": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "required": [
+        "blog",
+        "schema_types"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "blog": {
+          "$ref": "#/$defs/blog"
+        },
+        "schema_types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "pages"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "pages": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "blog": {
+      "type": "object",
+      "required": [
+        "signals",
+        "posts_sitemap_urls",
+        "dated_paths",
+        "feed_pages",
+        "article_pages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "enum": [
+            "high",
+            "medium"
+          ],
+          "description": "Absent: no signal, which is not proof of no blog."
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "posts_sitemap",
+              "dated_paths",
+              "feed",
+              "article_schema"
+            ]
+          }
+        },
+        "posts_sitemap_urls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dated_paths": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "feed_pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "article_pages": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "media": {
+      "type": "object",
+      "required": [
+        "pages",
+        "images_per_page",
+        "lazy_images_not_loaded",
+        "text_chars_per_page",
+        "byte_pages",
+        "total_bytes",
+        "image_bytes",
+        "image_share_percent",
+        "sitemap_images_per_url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "images_per_page": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lazy_images_not_loaded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text_chars_per_page": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "byte_pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "image_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "image_share_percent": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "sitemap_images_per_url": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "estimate": {
+      "type": "object",
+      "required": [
+        "estimated",
+        "basis_pages",
+        "average_page_bytes",
+        "urls",
+        "total_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "estimated": {
+          "const": true
+        },
+        "basis_pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "average_page_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "urls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Average page bytes of the sample times the URL count: an estimate, never a measured value."
+    }
+  }
+}
