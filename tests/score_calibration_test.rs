@@ -56,11 +56,17 @@ const WITH_CRITICAL: &[&str] = &[
 ];
 
 async fn score(manager: &BrowserManager, fixture: &str) -> u32 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join(fixture);
-    let html = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    // A corpus page (shared with barrierlab, #1286) or a fixture of this repository.
+    let html = match fixture.strip_prefix("fixtures/detection_corpus/") {
+        Some(page) => common::detection_corpus::fixture_html(page.trim_end_matches(".html")),
+        None => {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests")
+                .join(fixture);
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+        }
+    };
     let server = serve_html(html);
     let page = manager.new_page().await.expect("New page failed");
     manager

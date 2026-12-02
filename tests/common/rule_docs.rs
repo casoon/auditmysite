@@ -16,7 +16,8 @@
 //! `tests/rule_docs.rs` holds the committed files to this generator.
 
 use crate::common::detection_corpus::{
-    detection_corpus_dir, load_corpus_dir, nonwcag_detection_corpus_dir, ExpectedCase, Verdict,
+    case_html, detection_corpus_dir, load_corpus_dir, nonwcag_detection_corpus_dir, ExpectedCase,
+    Verdict,
 };
 use crate::common::rule_contracts::{load_contracts, Automation, RuleContract};
 use auditmysite::audit::finding_contract::check_title;
@@ -131,6 +132,10 @@ pub struct Example {
     /// Path of the fixture (page, or the case file for a headers-only case),
     /// relative to the repository root.
     pub file: String,
+    /// Where the page lives when it is not in this repository (the shared
+    /// corpus of barrierlab, at the pinned revision).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
     /// The rule's verdict on the page: `violation`, `needs_review`, `pass`
     /// or `absent`.
     pub verdict: &'static str,
@@ -285,16 +290,20 @@ fn example(
             else {
                 continue;
             };
-            let Some(source) = case.source_file.as_deref() else {
-                continue;
+            // The page of a shared case is in barrierlab's corpus.
+            let (mut html_path, shared) = match (case.shared_html, case.source_file.as_deref()) {
+                (Some(_), _) => (PathBuf::from(format!("corpus/{name}.html")), true),
+                (None, Some(source)) => (html_path_of(source), false),
+                (None, None) => continue,
             };
             // The security corpus is a set of response headers (possibly
             // none at all); its cases have no page.
-            let mut html_path = html_path_of(source);
-            let html = match std::fs::read_to_string(&html_path) {
-                Ok(html) => html,
-                Err(_) => {
-                    html_path = source.to_path_buf();
+            let html = match case_html(case) {
+                Some(html) => html,
+                None => {
+                    if let Some(source) = case.source_file.as_deref() {
+                        html_path = source.to_path_buf();
+                    }
                     String::new()
                 }
             };
@@ -322,6 +331,12 @@ fn example(
                             .unwrap_or(&html_path)
                             .to_string_lossy()
                             .replace('\\', "/"),
+                        source_url: shared.then(|| {
+                            format!(
+                                "https://github.com/casoon/barrierlab/blob/{}/corpus/{name}.html",
+                                crate::common::detection_corpus::SHARED_CORPUS_REV
+                            )
+                        }),
                         verdict: verdict_name(*wanted),
                         selector: exp.selector.clone(),
                         response_headers: case.response_headers.clone(),

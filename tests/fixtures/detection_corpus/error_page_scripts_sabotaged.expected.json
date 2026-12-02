@@ -2,10 +2,6 @@
   "case": "error_page_scripts_sabotaged",
   "expectations": [
     {
-      "rule_id": "frames/cross-origin",
-      "verdict": "errored"
-    },
-    {
       "rule_id": "video-caption",
       "verdict": "errored"
     },
@@ -14,19 +10,7 @@
       "verdict": "errored"
     },
     {
-      "rule_id": "auth/paste-blocked",
-      "verdict": "errored"
-    },
-    {
       "rule_id": "modern-attribute-misuse",
-      "verdict": "errored"
-    },
-    {
-      "rule_id": "display/init-missing",
-      "verdict": "errored"
-    },
-    {
-      "rule_id": "display/text-hidden",
       "verdict": "errored"
     },
     {
@@ -38,14 +22,6 @@
       "verdict": "errored"
     },
     {
-      "rule_id": "text-spacing/clipped",
-      "verdict": "errored"
-    },
-    {
-      "rule_id": "focus/obscured-enhanced",
-      "verdict": "errored"
-    },
-    {
       "rule_id": "media-alt",
       "verdict": "errored"
     },
@@ -54,35 +30,7 @@
       "verdict": "errored"
     },
     {
-      "rule_id": "orientation/root-rotated",
-      "verdict": "errored"
-    },
-    {
       "rule_id": "css-overflow-hidden",
-      "verdict": "errored"
-    },
-    {
-      "rule_id": "manual/help",
-      "selector": "html",
-      "verdict": "needs_review"
-    },
-    {
-      "rule_id": "manual/no-timing",
-      "selector": "html",
-      "verdict": "needs_review"
-    },
-    {
-      "rule_id": "manual/timing",
-      "selector": "html",
-      "verdict": "needs_review"
-    },
-    {
-      "rule_id": "manual/re-authenticating",
-      "selector": "html",
-      "verdict": "needs_review"
-    },
-    {
-      "rule_id": "focus/indicator-missing",
       "verdict": "errored"
     }
   ]

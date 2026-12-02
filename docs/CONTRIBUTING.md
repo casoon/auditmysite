@@ -243,8 +243,15 @@ and, if it helps the next person, add one line to the comment above it.
 
 ### 3. Add corpus cases
 
-The detection corpus is `tests/fixtures/detection_corpus/`: for every case an
-HTML page `<case>.html` and the expected outcome `<case>.expected.json`. Chrome
+The detection corpus has two parts (#1286). The **shared corpus** of barrierlab
+(`corpus/` in `casoon/barrierlab`, embedded in the crate `a11y-corpus`, a dev-dependency
+pinned by revision in `Cargo.toml`) holds every case whose rule ids come from `a11y-rules`:
+add or change those cases there, then move the pin. What stays here, in
+`tests/fixtures/detection_corpus/`, is host-specific: a case with auditmysite's own rule
+ids or configuration (page `<case>.html` and `<case>.expected.json`), and, for a shared
+case, an overlay `<case>.expected.json` without a page that adds this host's expectations.
+`load_corpus_dir` merges both; `fixture_html("<case>")` returns a page from either place. For every case an
+HTML page and the expected outcome exist. Chrome
 audits the page with the real pipeline and the result is compared **strictly**:
 every finding the page produces, for any rule, must be declared in the case, so a
 missing declaration fails as a false positive.

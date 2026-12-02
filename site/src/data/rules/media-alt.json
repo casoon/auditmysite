@@ -26,7 +26,8 @@
       "manual_reason": "Whether prerecorded media has a full text alternative or audio description is\na judgement about the content of the media; the DOM can only show that media\n(or a transcript link) exists. The note stands on every page because custom\nplayers are not reliably detectable.",
       "failing": {
         "case": "content_plain_article",
-        "file": "tests/fixtures/detection_corpus/content_plain_article.html",
+        "file": "corpus/content_plain_article.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/content_plain_article.html",
         "verdict": "needs_review",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Opening hours and visiting rules</title>\n    <style>\n        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n    <header>\n        <p>City Library</p>\n        <nav aria-label=\"Main\"><a href=\"/\" aria-current=\"page\">Home</a> <a href=\"/catalogue\">Catalogue</a> <a href=\"/visit\">Visit</a></nav>\n    </header>\n    <main id=\"main\">\n        <h1>Opening hours and visiting rules</h1>\n        <p>The reading room opens at nine and closes at six on weekdays.</p>\n        <h2>Borrowing</h2>\n        <p>Members may borrow up to ten books for three weeks. Renewals are possible twice, online or at the front desk.</p>\n        <h2>Quiet zones</h2>\n        <p>The upper floor is a quiet zone. Phone calls are welcome in the foyer.</p>\n    </main>\n    <footer><p>City Library, 1 Market Square</p></footer>\n</body>\n</html>"
       }

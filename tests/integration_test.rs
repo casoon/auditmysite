@@ -1342,7 +1342,10 @@ async fn test_label_in_name_false_positives() {
 #[tokio::test]
 #[ignore]
 async fn test_target_size_equivalent_link_exception() {
-    let (url, shutdown) = serve_fixture("detection_corpus/target_size_equivalent.html");
+    let fixture = common::fixture_server::serve_html(common::detection_corpus::fixture_html(
+        "target_size_equivalent",
+    ));
+    let (url, shutdown) = (fixture.url.clone(), fixture.shutdown.clone());
 
     let manager = ci_browser().await;
     let page = manager.new_page().await.expect("New page failed");
@@ -2893,9 +2896,7 @@ async fn display_text_sets_stored_choice_and_reduced_motion() {
 async fn frame_pass_reports_widget_findings_but_no_page_level_rules() {
     use auditmysite::audit::frames::FrameSkipReason;
 
-    let corpus = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/detection_corpus/iframe_widget_rules.html");
-    let html = std::fs::read_to_string(corpus).expect("fixture");
+    let html = common::detection_corpus::fixture_html("iframe_widget_rules");
     // A cross-site frame (localhost vs. 127.0.0.1). Site isolation would
     // render it out of process; the audit browser runs without it, so the
     // frame is audited like a same-site one (#720).

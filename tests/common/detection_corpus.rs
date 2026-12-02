@@ -16,6 +16,13 @@
 //!   rules needing real audio/video playback) — documented explicitly
 //!   instead of silently missing from the completeness check (#554).
 //!
+//! The WCAG corpus of this host is the shared corpus of barrierlab (`a11y-corpus`, the
+//! cases whose rule ids come from `a11y-rules`, #1286) plus what stays here: cases with
+//! auditmysite's own rule ids or configuration, and, for a shared case, an overlay file
+//! `<case>.expected.json` without a page that adds the host-specific expectations.
+//! [`load_corpus_dir`] merges both for [`detection_corpus_dir`]; [`fixture_html`] and
+//! [`case_html`] find the page in either place.
+//!
 //! The corpus directory starts empty; population is #556's job. Loaders
 //! here tolerate a missing directory/file (empty result) rather than
 //! erroring, so #554's completeness check can run meaningfully before any
@@ -73,6 +80,9 @@ pub struct ExpectedCase {
     /// exclusion also reaches the screen-reader layer (#703).
     #[serde(default)]
     pub screen_reader_bfsg_verdict: Option<String>,
+    /// The page of a case that comes from the shared corpus.
+    #[serde(skip)]
+    pub shared_html: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -113,6 +123,30 @@ pub fn parse_case(json: &str) -> Result<ExpectedCase, serde_json::Error> {
 /// the path it was loaded from. Returns an empty list if `dir` doesn't
 /// exist yet — the corpus starts empty (#556 populates it incrementally).
 pub fn load_corpus_dir(dir: &Path) -> Vec<ExpectedCase> {
+    let local = load_local_dir(dir);
+    if dir != detection_corpus_dir() {
+        return local;
+    }
+    // The WCAG corpus: the shared cases, each with the host-specific
+    // expectations of its overlay file, and the cases only this host has.
+    let mut cases: Vec<ExpectedCase> = shared_cases();
+    for overlay in local {
+        match cases.iter_mut().find(|c| c.case == overlay.case) {
+            Some(shared) => {
+                shared.expectations.extend(overlay.expectations);
+                shared.source_file = overlay.source_file;
+                if overlay.screen_reader_bfsg_verdict.is_some() {
+                    shared.screen_reader_bfsg_verdict = overlay.screen_reader_bfsg_verdict;
+                }
+                shared.response_headers.extend(overlay.response_headers);
+            }
+            None => cases.push(overlay),
+        }
+    }
+    cases
+}
+
+fn load_local_dir(dir: &Path) -> Vec<ExpectedCase> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -134,6 +168,68 @@ pub fn load_corpus_dir(dir: &Path) -> Vec<ExpectedCase> {
             case
         })
         .collect()
+}
+
+/// The revision of barrierlab the shared corpus is pinned to (`Cargo.toml`).
+pub const SHARED_CORPUS_REV: &str = "4ce809d208617ed1c3409babf62f0b63a90339d2";
+
+/// The cases of the shared corpus (`a11y-corpus`), as this host reads them.
+/// `requires` is not evaluated: this host serves every capability.
+pub fn shared_cases() -> Vec<ExpectedCase> {
+    a11y_corpus::cases()
+        .into_iter()
+        .map(|case| ExpectedCase {
+            case: case.name,
+            source_file: None,
+            expectations: case
+                .expectations
+                .into_iter()
+                .map(|e| Expectation {
+                    rule_id: e.rule_id,
+                    selector: e.selector,
+                    verdict: match e.verdict {
+                        a11y_corpus::Verdict::Violation => Verdict::Violation,
+                        a11y_corpus::Verdict::Pass => Verdict::Pass,
+                        a11y_corpus::Verdict::NeedsReview => Verdict::NeedsReview,
+                        a11y_corpus::Verdict::Absent => Verdict::Absent,
+                        a11y_corpus::Verdict::NotApplicable => Verdict::NotApplicable,
+                        a11y_corpus::Verdict::Errored => Verdict::Errored,
+                    },
+                    occurrences: e.occurrences,
+                })
+                .collect(),
+            response_headers: Default::default(),
+            screen_reader_bfsg_verdict: None,
+            shared_html: Some(case.html),
+        })
+        .collect()
+}
+
+/// The page of a case of the WCAG corpus: the shared one, else the file next
+/// to the case's `expected.json`. `None` for a case without a page (the
+/// security corpus is a set of response headers).
+pub fn case_html(case: &ExpectedCase) -> Option<String> {
+    if let Some(html) = case.shared_html {
+        return Some(html.to_string());
+    }
+    let source = case.source_file.as_deref()?;
+    let name = source.file_name()?.to_string_lossy();
+    std::fs::read_to_string(source.with_file_name(name.replace(".expected.json", ".html"))).ok()
+}
+
+/// The page `<name>.html` of the WCAG corpus: a page that stays in this
+/// repository, else the shared one.
+pub fn fixture_html(name: &str) -> String {
+    let local = detection_corpus_dir().join(format!("{name}.html"));
+    if let Ok(html) = std::fs::read_to_string(&local) {
+        return html;
+    }
+    a11y_corpus::cases()
+        .into_iter()
+        .find(|c| c.name == name)
+        .unwrap_or_else(|| panic!("no corpus page `{name}`, neither here nor in a11y-corpus"))
+        .html
+        .to_string()
 }
 
 /// Load `structurally_deferred.json` from `dir`, or an empty list if it

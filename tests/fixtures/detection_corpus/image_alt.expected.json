@@ -1,20 +1,9 @@
 {
   "case": "image_alt",
   "expectations": [
-    {"rule_id": "images/alt-missing", "verdict": "violation"},
-    {"rule_id": "manual/unusual-words", "verdict": "needs_review"},
-    {"rule_id": "manual/pointer-gestures", "verdict": "absent"},
-    {"rule_id": "manual/motion-actuation", "verdict": "absent"},
-    {"rule_id": "manual/no-timing", "verdict": "absent"},
-    {"rule_id": "manual/timing", "verdict": "absent"},
-    {"rule_id": "manual/interruptions", "verdict": "absent"},
-    {"rule_id": "manual/re-authenticating", "verdict": "absent"},
-    {"rule_id": "zoom/viewport-missing", "verdict": "needs_review"},
-    {"rule_id": "focus-visible", "verdict": "needs_review"},
-    {"rule_id": "landmarks/navigation-missing", "verdict": "needs_review"},
-    {"rule_id": "landmarks/banner-missing", "verdict": "needs_review"},
-    {"rule_id": "landmarks/contentinfo-missing", "verdict": "needs_review"},
-    {"rule_id": "landmarks/main-missing", "verdict": "needs_review"},
-    {"rule_id": "landmarks/content-outside", "verdict": "needs_review"}
+    {
+      "rule_id": "focus-visible",
+      "verdict": "needs_review"
+    }
   ]
 }

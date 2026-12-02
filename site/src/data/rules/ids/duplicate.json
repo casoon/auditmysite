@@ -25,14 +25,16 @@
       "page_level": false,
       "failing": {
         "case": "duplicate_id",
-        "file": "tests/fixtures/detection_corpus/duplicate_id.html",
+        "file": "corpus/duplicate_id.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/duplicate_id.html",
         "verdict": "needs_review",
         "selector": "input#email",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Duplicate id corpus case</title>\n</head>\n<body>\n    <main>\n        <h1>Duplicate id attributes</h1>\n        <!-- Unreferenced duplicate: no WCAG 2.2 criterion since 4.1.1 was removed. -->\n        <div id=\"content-block\">First block</div>\n        <div id=\"content-block\">Second block with the same id</div>\n        <!-- Referenced duplicate: the label's IDREF no longer resolves to one element (4.1.2). -->\n        <form action=\"/subscribe\" method=\"post\">\n            <label for=\"email\">E-mail</label>\n            <input id=\"email\" name=\"email\" type=\"email\">\n            <input id=\"email\" name=\"email-confirm\" type=\"email\" aria-label=\"Confirm e-mail\">\n            <button type=\"submit\">Subscribe</button>\n        </form>\n    </main>\n</body>\n</html>"
       },
       "passing": {
         "case": "duplicate_id",
-        "file": "tests/fixtures/detection_corpus/duplicate_id.html",
+        "file": "corpus/duplicate_id.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/duplicate_id.html",
         "verdict": "pass",
         "selector": "div#content-block",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Duplicate id corpus case</title>\n</head>\n<body>\n    <main>\n        <h1>Duplicate id attributes</h1>\n        <!-- Unreferenced duplicate: no WCAG 2.2 criterion since 4.1.1 was removed. -->\n        <div id=\"content-block\">First block</div>\n        <div id=\"content-block\">Second block with the same id</div>\n        <!-- Referenced duplicate: the label's IDREF no longer resolves to one element (4.1.2). -->\n        <form action=\"/subscribe\" method=\"post\">\n            <label for=\"email\">E-mail</label>\n            <input id=\"email\" name=\"email\" type=\"email\">\n            <input id=\"email\" name=\"email-confirm\" type=\"email\" aria-label=\"Confirm e-mail\">\n            <button type=\"submit\">Subscribe</button>\n        </form>\n    </main>\n</body>\n</html>"

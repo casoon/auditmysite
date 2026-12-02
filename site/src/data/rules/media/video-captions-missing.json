@@ -25,14 +25,16 @@
       "page_level": false,
       "failing": {
         "case": "content_video_dynamic",
-        "file": "tests/fixtures/detection_corpus/content_video_dynamic.html",
+        "file": "corpus/content_video_dynamic.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/content_video_dynamic.html",
         "verdict": "needs_review",
         "selector": "video#featured",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Video added after load</title>\n    <style>\n        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n    <header>\n        <p>City Library</p>\n        <nav aria-label=\"Main\"><a href=\"/\" aria-current=\"page\">Home</a> <a href=\"/catalogue\">Catalogue</a> <a href=\"/visit\">Visit</a></nav>\n    </header>\n    <main id=\"main\">\n        <h1>Featured video</h1>\n        <div id=\"player-slot\"></div>\n        <script>\n            document.getElementById('player-slot').innerHTML =\n                '<video id=\"featured\" controls width=\"320\" height=\"180\" src=\"/featured.mp4\"></video>' +\n                '<video id=\"talk\" controls width=\"320\" height=\"180\" src=\"/talk.mp4\">' +\n                '<track kind=\"subtitles\" src=\"/talk-subtitles\" srclang=\"en\" label=\"English\"></video>';\n        </script>\n    </main>\n    <footer><p>City Library, 1 Market Square</p></footer>\n</body>\n</html>"
       },
       "passing": {
         "case": "content_video_captioned",
-        "file": "tests/fixtures/detection_corpus/content_video_captioned.html",
+        "file": "corpus/content_video_captioned.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/content_video_captioned.html",
         "verdict": "pass",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Library tour video</title>\n    <style>\n        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n    <header>\n        <p>City Library</p>\n        <nav aria-label=\"Main\"><a href=\"/\" aria-current=\"page\">Home</a> <a href=\"/catalogue\">Catalogue</a> <a href=\"/visit\">Visit</a></nav>\n    </header>\n    <main id=\"main\">\n        <h1>Library tour</h1>\n        <video id=\"tour\" controls width=\"320\" height=\"180\" src=\"/tour.mp4\">\n            <track kind=\"captions\" src=\"/tour.en.vtt\" srclang=\"en\" label=\"English\">\n        </video>\n        <video id=\"workshop\" controls width=\"320\" height=\"180\" src=\"/workshop.mp4\">\n            <track kind=\"subtitles\" src=\"/workshop.de.srt\" srclang=\"de\" label=\"Deutsch\">\n            <track kind=\"chapters\" src=\"/workshop.chapters.html\" srclang=\"en\">\n        </video>\n    </main>\n    <footer><p>City Library, 1 Market Square</p></footer>\n</body>\n</html>"
       }

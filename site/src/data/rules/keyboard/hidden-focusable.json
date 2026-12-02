@@ -26,14 +26,16 @@
       "page_level": false,
       "failing": {
         "case": "keyboard_hidden_focusable",
-        "file": "tests/fixtures/detection_corpus/keyboard_hidden_focusable.html",
+        "file": "corpus/keyboard_hidden_focusable.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/keyboard_hidden_focusable.html",
         "verdict": "violation",
         "selector": "a#hf-link",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Focusable under aria-hidden</title>\n    <style>\n        body { font-family: sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }\n        a, button, [role=\"button\"], [tabindex] { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px; box-sizing: border-box; margin: 4px; }\n        .skip { position: absolute; left: -9999px; }\n        .skip:focus { left: 16px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip\" href=\"#main\">Skip to main content</a>\n    <header><p>Example Shop</p></header>\n    <nav aria-label=\"Main\">\n        <a href=\"/\" aria-current=\"page\">Home</a>\n        <a href=\"/products\">Products</a>\n    </nav>\n    <main id=\"main\">\n        <h1>Order your delivery</h1>\n        <!-- violation (4.1.2): a link the Tab key reaches inside an aria-hidden container -->\n        <div aria-hidden=\"true\">\n            <a id=\"hf-link\" href=\"/help\">Delivery help</a>\n        </div>\n    </main>\n    <footer><p>Example Shop footer</p></footer>\n</body>\n</html>"
       },
       "passing": {
         "case": "interaction_hidden_focusable_modal",
-        "file": "tests/fixtures/detection_corpus/interaction_hidden_focusable_modal.html",
+        "file": "corpus/interaction_hidden_focusable_modal.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/interaction_hidden_focusable_modal.html",
         "verdict": "pass",
         "selector": "button#hm-accept",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Hidden focusable behind an open modal</title>\n    <style>\n        body { font-family: sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }\n        .skip { position: absolute; left: -9999px; }\n        .skip:focus { left: 16px; }\n        a, button { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px; box-sizing: border-box; margin: 4px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip\" href=\"#main\">Skip to main content</a>\n    <header><p>Example Shop</p></header>\n    <nav aria-label=\"Main\"><a href=\"/products\" aria-current=\"page\">Products</a></nav>\n    <main id=\"main\">\n        <!-- needs_review: the page behind an open modal dialog is aria-hidden on purpose -->\n        <div id=\"page-behind\" aria-hidden=\"true\">\n            <a id=\"hm-behind\" href=\"/prices\">Prices</a>\n        </div>\n        <div role=\"dialog\" aria-modal=\"true\" aria-label=\"Cookie preferences\">\n            <h1>Cookie preferences</h1>\n            <button id=\"hm-accept\" type=\"button\">Accept</button>\n            <!-- violation: aria-hidden on a control inside the modal itself -->\n            <button id=\"hm-inside\" type=\"button\" aria-hidden=\"true\">Close</button>\n        </div>\n    </main>\n    <footer><p>Imprint</p></footer>\n</body>\n</html>"

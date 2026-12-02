@@ -25,13 +25,15 @@
       "page_level": false,
       "failing": {
         "case": "meta_refresh_present",
-        "file": "tests/fixtures/detection_corpus/meta_refresh_present.html",
+        "file": "corpus/meta_refresh_present.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/meta_refresh_present.html",
         "verdict": "violation",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta http-equiv=\"refresh\" content=\"120\">\n    <title>Meta refresh corpus case</title>\n</head>\n<body>\n    <main>\n        <h1>Page with a short meta-refresh</h1>\n        <p>This page refreshes itself after 120 seconds.</p>\n    </main>\n</body>\n</html>"
       },
       "passing": {
         "case": "visual_meta_refresh_exempt",
-        "file": "tests/fixtures/detection_corpus/visual_meta_refresh_exempt.html",
+        "file": "corpus/visual_meta_refresh_exempt.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/visual_meta_refresh_exempt.html",
         "verdict": "pass",
         "selector": "meta#daily-refresh",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<!-- 72001 s, just over 20 hours: the 20-hour exception of 2.2.1 (\"longer than 20 hours\"). -->\n<meta id=\"daily-refresh\" http-equiv=\"refresh\" content=\"72001\">\n<!-- No leading digits: the browser ignores this declaration. -->\n<meta id=\"broken-refresh\" http-equiv=\"refresh\" content=\"soon; url=/news\">\n<title>Dashboard refreshed once a day</title>\n</head>\n<body>\n<header>\n  <a href=\"#main\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Skip to main content</a>\n  <p>Status board</p>\n  <nav aria-label=\"Main\"><a href=\"#main\" aria-current=\"page\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Overview</a></nav>\n</header>\n<main id=\"main\">\n  <h1>Service status</h1>\n  <p>All systems operational.</p>\n</main>\n<footer><p>Footer text</p></footer>\n</body>\n</html>"

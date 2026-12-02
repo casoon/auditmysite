@@ -1,6 +1,0 @@
-{
-  "case": "empty_link_text",
-  "expectations": [
-    { "rule_id": "links/name-missing", "verdict": "violation" }
-  ]
-}
