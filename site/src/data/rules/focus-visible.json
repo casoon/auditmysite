@@ -27,7 +27,7 @@
       "failing": {
         "case": "no_focus_targets",
         "file": "corpus/no_focus_targets.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/no_focus_targets.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/no_focus_targets.html",
         "verdict": "needs_review",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Page with no focusable elements and an auto-scrolling marquee</title>\n</head>\n<body>\n    <main>\n        <h1>Announcement</h1>\n        <p>This page has no links, buttons, or form fields anywhere.</p>\n        <marquee>Breaking news scrolls here indefinitely</marquee>\n        <p>Just plain text content beneath the marquee.</p>\n    </main>\n</body>\n</html>"
       }

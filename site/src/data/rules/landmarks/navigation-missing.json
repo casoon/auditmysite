@@ -27,14 +27,14 @@
       "failing": {
         "case": "missing_main_landmark",
         "file": "corpus/missing_main_landmark.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/missing_main_landmark.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/missing_main_landmark.html",
         "verdict": "needs_review",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Missing main landmark corpus case</title>\n</head>\n<body>\n    <div>\n        <h1>Page without a main landmark</h1>\n        <p>No main element or role=\"main\" anywhere on this page.</p>\n    </div>\n</body>\n</html>"
       },
       "passing": {
         "case": "structure_responsive_chrome",
         "file": "corpus/structure_responsive_chrome.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/structure_responsive_chrome.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/structure_responsive_chrome.html",
         "verdict": "absent",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Gift cards – Acme Hardware</title>\n    <style>\n        body { font: 16px/1.5 sans-serif; margin: 0 16px; }\n        a { display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; }\n        input, button { min-width: 44px; min-height: 44px; }\n        .mobile-only { display: none; }\n        @media (max-width: 600px) {\n            .desktop-only { display: none; }\n            .mobile-only { display: block; }\n        }\n    </style>\n</head>\n<body>\n    <!-- A responsive template (#783): header, navigation and main heading\n         exist twice, one copy per breakpoint, and CSS shows exactly one of\n         each. In every viewport the page has one banner, one navigation and\n         one h1; the hidden copy is not rendered and not exposed. -->\n    <a href=\"#main\" class=\"skip-link\">Skip to content</a>\n    <header class=\"desktop-only\">\n        <p>Acme Hardware – tools since 1952</p>\n    </header>\n    <header class=\"mobile-only\">\n        <p>Acme</p>\n    </header>\n    <nav class=\"desktop-only\">\n        <ul>\n            <li><a href=\"/\">Home</a></li>\n            <li><a href=\"/shop/\">Shop</a></li>\n            <li><a href=\"/gift-cards/\">Gift cards</a></li>\n        </ul>\n    </nav>\n    <nav class=\"mobile-only\">\n        <ul>\n            <li><a href=\"/\">Home</a></li>\n            <li><a href=\"/menu/\">Menu</a></li>\n        </ul>\n    </nav>\n    <main id=\"main\">\n        <h1 class=\"desktop-only\">Gift cards for every workshop</h1>\n        <h1 class=\"mobile-only\">Gift cards</h1>\n        <p>Choose an amount between 10 and 200 euros.</p>\n        <h2>How to redeem</h2>\n        <p>Show the card at the till or enter its code at checkout.</p>\n    </main>\n    <footer>\n        <p>Acme Hardware, Berlin</p>\n    </footer>\n</body>\n</html>"
       }

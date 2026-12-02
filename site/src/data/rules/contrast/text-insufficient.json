@@ -28,14 +28,14 @@
       "failing": {
         "case": "low_contrast_text",
         "file": "corpus/low_contrast_text.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/low_contrast_text.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/low_contrast_text.html",
         "verdict": "violation",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Low contrast text corpus case</title>\n</head>\n<body>\n    <main>\n        <h1>Low contrast body text</h1>\n        <p style=\"color: #aaaaaa; background-color: #ffffff;\">\n            This paragraph uses light gray text on a white background, well below\n            the 4.5:1 contrast ratio required for normal-size body text.\n        </p>\n    </main>\n</body>\n</html>"
       },
       "passing": {
         "case": "text_fill_color_contrast",
         "file": "corpus/text_fill_color_contrast.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/text_fill_color_contrast.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/text_fill_color_contrast.html",
         "verdict": "pass",
         "selector": "p#fill-dark",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Text fill color contrast corpus case</title>\n    <style>\n        body { background-color: #ffffff; color: #111111; }\n        /* Glyphs are painted with -webkit-text-fill-color, not `color`. */\n        .fill-faint { color: #111111; -webkit-text-fill-color: #aaaaaa; }\n        .fill-dark { color: #aaaaaa; -webkit-text-fill-color: #111111; }\n    </style>\n</head>\n<body>\n    <main>\n        <h1>Text fill color overrides color</h1>\n        <p id=\"fill-faint\" class=\"fill-faint\">\n            This paragraph declares dark text but paints its glyphs light gray\n            through -webkit-text-fill-color, below the required 4.5:1 ratio.\n        </p>\n        <p id=\"fill-dark\" class=\"fill-dark\">\n            This paragraph declares light gray text but paints its glyphs almost\n            black through -webkit-text-fill-color, which passes comfortably.\n        </p>\n    </main>\n</body>\n</html>"

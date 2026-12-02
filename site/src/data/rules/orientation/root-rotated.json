@@ -26,7 +26,7 @@
       "failing": {
         "case": "visual_orientation_script_lock",
         "file": "corpus/visual_orientation_script_lock.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/visual_orientation_script_lock.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/visual_orientation_script_lock.html",
         "verdict": "needs_review",
         "selector": "html",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Page rotated by a script in portrait</title>\n<script>\n  // Script-driven lock: no stylesheet rule, an inline transform set (and\n  // reset) whenever the orientation changes.\n  (function () {\n    var portrait = window.matchMedia('(orientation: portrait)');\n    function apply() {\n      document.documentElement.style.transform = portrait.matches ? 'rotate(-90deg)' : '';\n    }\n    apply();\n    portrait.addEventListener('change', apply);\n  })();\n</script>\n<style>\n  body { color: #111111; background: #ffffff; }\n</style>\n</head>\n<body>\n<header>\n  <a href=\"#main\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Skip to main content</a>\n  <p>Panorama viewer</p>\n  <nav aria-label=\"Main\"><a href=\"#main\" aria-current=\"page\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Overview</a></nav>\n</header>\n<main id=\"main\">\n  <h1>Harbour panorama</h1>\n  <p>Drag to look around the harbour.</p>\n</main>\n<footer><p>Footer text</p></footer>\n</body>\n</html>"
@@ -34,7 +34,7 @@
       "passing": {
         "case": "visual_orientation_hide",
         "file": "corpus/visual_orientation_hide.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/visual_orientation_hide.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/visual_orientation_hide.html",
         "verdict": "pass",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Timetable hidden in portrait behind a rotate hint</title>\n<style>\n  body { color: #111111; background: #ffffff; }\n  .rotate-hint { display: none; }\n  @media (orientation: portrait) {\n    .timetable { display: none; }\n    .rotate-hint { display: block; }\n  }\n</style>\n</head>\n<body>\n<header>\n  <a href=\"#main\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Skip to main content</a>\n  <p>Regional trains</p>\n  <nav aria-label=\"Main\"><a href=\"#main\" aria-current=\"page\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Overview</a></nav>\n</header>\n<main id=\"main\">\n  <h1>Timetable</h1>\n  <p class=\"rotate-hint\">Please turn your device to see the timetable.</p>\n  <div class=\"timetable\">\n    <table>\n      <caption>Departures from Central Station</caption>\n      <tr><th scope=\"col\">Train</th><th scope=\"col\">Time</th></tr>\n      <tr><td>RE 1</td><td>08:15</td></tr>\n    </table>\n  </div>\n</main>\n<footer><p>Footer text</p></footer>\n</body>\n</html>"
       }

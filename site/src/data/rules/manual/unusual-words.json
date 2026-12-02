@@ -27,7 +27,7 @@
       "failing": {
         "case": "interaction_static_text",
         "file": "corpus/interaction_static_text.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/interaction_static_text.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/interaction_static_text.html",
         "verdict": "needs_review",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Club rules</title>\n    <style>\n        body { font-family: sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }\n        a, button, input { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px; box-sizing: border-box; margin: 4px; }\n        .skip { position: absolute; left: -9999px; }\n        .skip:focus { left: 16px; }\n    </style>\n</head>\n<body>\n    <header><p>Example Club</p></header>\n    <main>\n        <h1>Club rules</h1>\n        <p>Members pay their fee by the end of January.</p>\n        <p>Guests are welcome on Sundays.</p>\n        <p>The clubhouse closes at ten in the evening.</p>\n    </main>\n    <footer><p>Example Club footer</p></footer>\n</body>\n</html>"
       }

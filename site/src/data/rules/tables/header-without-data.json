@@ -27,14 +27,14 @@
       "failing": {
         "case": "table_headers_no_data",
         "file": "corpus/table_headers_no_data.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/table_headers_no_data.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/table_headers_no_data.html",
         "verdict": "violation",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Table headers without data cells corpus case</title>\n</head>\n<body>\n    <main>\n        <h1>Table with headers but no data rows</h1>\n        <table aria-label=\"Empty results\">\n            <thead>\n                <tr><th>Name</th><th>Score</th></tr>\n            </thead>\n            <tbody>\n                <tr><th>No results</th><th>—</th></tr>\n            </tbody>\n        </table>\n    </main>\n</body>\n</html>"
       },
       "passing": {
         "case": "table_headers_tbody_ignored",
         "file": "corpus/table_headers_tbody_ignored.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/table_headers_tbody_ignored.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/table_headers_tbody_ignored.html",
         "verdict": "pass",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Data table with thead and tbody corpus case</title>\n    <style>\n        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n        .bar { display: inline-block; width: 4rem; height: .5rem; background: #ddd; }\n        .bar > span { display: block; height: 100%; background: #333; }\n    </style>\n</head>\n<body>\n    <main>\n        <h1>Levers by sector</h1>\n        <!-- #638: Chrome exposes <thead> as rowgroup but marks <tbody> ignored;\n             its rows and cells (some empty, some starting with an aria-hidden\n             child) are still the header cells' data cells. -->\n        <div class=\"scroll\" role=\"region\" aria-label=\"Lever map\" tabindex=\"0\">\n            <table class=\"map\">\n                <caption class=\"sr-only\">Lever map: sectors and the levers that apply</caption>\n                <thead>\n                    <tr><th scope=\"col\">Sector</th><th scope=\"col\" class=\"num\">Share</th><th scope=\"col\">Generate clean</th><th scope=\"col\">Electrify</th></tr>\n                </thead>\n                <tbody>\n                    <tr><th scope=\"row\">Power and heat</th><td class=\"num\"><span class=\"bar\" aria-hidden=\"true\"><span style=\"width:81.8%\"></span></span>33 %</td><td><span aria-hidden=\"true\">●</span><span class=\"sr-only\">applies</span></td><td></td></tr>\n                    <tr><th scope=\"row\">Transport</th><td class=\"num\"><span class=\"bar\" aria-hidden=\"true\"><span style=\"width:40.8%\"></span></span>16 %</td><td></td><td><span aria-hidden=\"true\">●</span><span class=\"sr-only\">applies</span></td></tr>\n                </tbody>\n            </table>\n        </div>\n    </main>\n</body>\n</html>"
       }

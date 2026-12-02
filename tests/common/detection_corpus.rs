@@ -171,7 +171,7 @@ fn load_local_dir(dir: &Path) -> Vec<ExpectedCase> {
 }
 
 /// The revision of barrierlab the shared corpus is pinned to (`Cargo.toml`).
-pub const SHARED_CORPUS_REV: &str = "4ce809d208617ed1c3409babf62f0b63a90339d2";
+pub const SHARED_CORPUS_REV: &str = "f496154b9722cbb12cb875d60604723ca851175c";
 
 /// The cases of the shared corpus (`a11y-corpus`), as this host reads them.
 /// `requires` is not evaluated: this host serves every capability.

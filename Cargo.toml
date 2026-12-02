@@ -114,7 +114,7 @@ schemars = { version = "1", optional = true }
 [dev-dependencies]
 # The shared conformance corpus (#1286): what a rule should report on a page, one source for every host.
 # Not on crates.io (`publish = false`); pinned by revision. A dev-dependency does not reach `cargo publish`.
-a11y-corpus = { git = "https://github.com/casoon/barrierlab", rev = "4ce809d208617ed1c3409babf62f0b63a90339d2" }
+a11y-corpus = { git = "https://github.com/casoon/barrierlab", rev = "f496154b9722cbb12cb875d60604723ca851175c" }
 tempfile = "3"
 jsonschema = { version = "0.49", default-features = false }
 lopdf = "0.47"

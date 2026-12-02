@@ -25,7 +25,7 @@
       "failing": {
         "case": "redundant_role_list_style",
         "file": "corpus/redundant_role_list_style.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/redundant_role_list_style.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/redundant_role_list_style.html",
         "verdict": "needs_review",
         "selector": "ol#numbered-list",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Redundant role and unstyled lists</title>\n    <style>\n        .plain { list-style: none; padding: 0; }\n        button { min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <main>\n        <h1>Lists with explicit roles</h1>\n        <!-- #644: role=\"list\" restores the list semantics WebKit/VoiceOver\n             drops for list-style: none lists. Not redundant. -->\n        <ul role=\"list\" class=\"plain\" id=\"plain-list\">\n            <li>First</li>\n            <li>Second</li>\n        </ul>\n        <!-- Default list style keeps its semantics everywhere: the role only\n             restates the implicit one. -->\n        <ol role=\"list\" id=\"numbered-list\">\n            <li>One</li>\n            <li>Two</li>\n        </ol>\n        <button type=\"button\" role=\"button\" id=\"send-button\">Send</button>\n    </main>\n</body>\n</html>"
@@ -33,7 +33,7 @@
       "passing": {
         "case": "redundant_role_list_style",
         "file": "corpus/redundant_role_list_style.html",
-        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/redundant_role_list_style.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/redundant_role_list_style.html",
         "verdict": "pass",
         "selector": "ul#plain-list",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Redundant role and unstyled lists</title>\n    <style>\n        .plain { list-style: none; padding: 0; }\n        button { min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <main>\n        <h1>Lists with explicit roles</h1>\n        <!-- #644: role=\"list\" restores the list semantics WebKit/VoiceOver\n             drops for list-style: none lists. Not redundant. -->\n        <ul role=\"list\" class=\"plain\" id=\"plain-list\">\n            <li>First</li>\n            <li>Second</li>\n        </ul>\n        <!-- Default list style keeps its semantics everywhere: the role only\n             restates the implicit one. -->\n        <ol role=\"list\" id=\"numbered-list\">\n            <li>One</li>\n            <li>Two</li>\n        </ol>\n        <button type=\"button\" role=\"button\" id=\"send-button\">Send</button>\n    </main>\n</body>\n</html>"
