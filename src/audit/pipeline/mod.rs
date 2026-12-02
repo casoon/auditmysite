@@ -1989,7 +1989,7 @@ async fn run_rules(
             for rule in wcag::shared::SHARED_RULES {
                 wcag_results.rule_outcomes.push(
                     crate::wcag::RuleRun::not_run(rule.id, crate::wcag::NotRun::Errored)
-                        .with_wcag([rule.criterion])
+                        .with_wcag(wcag::shared::criterion_of(rule.id))
                         .in_viewport(viewport_label)
                         .with_reason("shared_dom_unavailable"),
                 );

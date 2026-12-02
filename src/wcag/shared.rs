@@ -25,1144 +25,844 @@ use crate::wcag::types::{RuleRun, Violation, WcagResults};
 use crate::wcag::RuleFilterConfig;
 use crate::wcag::WcagLevel;
 
-/// What auditmysite needs to know about a shared rule beyond its `Meta`.
-///
-/// `a11y_rules::Meta` carries the ids and a *set* of related criteria, but
-/// neither the one criterion a finding is reported under, nor its conformance
-/// level, nor a reference URL.
+/// What auditmysite keeps about a shared rule beyond its `Meta`: the display
+/// name and the reference page. The WCAG criterion and the conformance level
+/// are not stored here; they come from `a11y_rules` ([`criterion_of`],
+/// [`level_of`], #1119).
 pub struct SharedRule {
     /// The shared id, identical on all three surfaces.
     pub id: &'static str,
-    /// The WCAG success criterion the finding is reported under, e.g. `"3.1.1"`.
-    pub criterion: &'static str,
-    pub level: WcagLevel,
     /// Display name of the finding (`Violation::rule_name`).
     pub name: &'static str,
     /// W3C page the finding links to.
     pub help_url: &'static str,
 }
 
+/// The success criterion a shared rule is reported under: the primary
+/// criterion of `a11y_rules`. `None` for a best-practice rule that belongs to
+/// no single criterion.
+pub fn criterion_of(id: &str) -> Option<&'static str> {
+    a11y_rules::primary_wcag_of(id)
+}
+
+/// The conformance level of a shared rule, derived by `a11y_rules` from its
+/// criterion; `None` together with [`criterion_of`].
+pub fn level_of(id: &str) -> Option<WcagLevel> {
+    use a11y_report::WcagLevel as Shared;
+    a11y_rules::wcag_level_of(id).map(|level| match level {
+        Shared::A => WcagLevel::A,
+        Shared::AA => WcagLevel::AA,
+        Shared::AAA => WcagLevel::AAA,
+    })
+}
+
+/// The level from which a shared rule runs. A rule without a criterion is a
+/// best practice and runs at every level.
+pub fn min_level_of(id: &str) -> WcagLevel {
+    level_of(id).unwrap_or(WcagLevel::A)
+}
+
 /// The shared ids auditmysite adopts.
 pub const SHARED_RULES: &[SharedRule] = &[
     SharedRule {
         id: "document/lang-missing",
-        criterion: "3.1.1",
-        level: WcagLevel::A,
         name: "Language of Page",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
     },
     SharedRule {
         id: "document/lang-invalid",
-        criterion: "3.1.1",
-        level: WcagLevel::A,
         name: "Language of Page",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
     },
     SharedRule {
         id: "headings/empty",
-        criterion: "2.4.6",
-        level: WcagLevel::AA,
         name: "Headings and Labels (Empty Heading)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html",
     },
     SharedRule {
         id: "headings/skip-level",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Heading Hierarchy)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "headings/h1-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Missing Main Heading)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "headings/h1-multiple",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Multiple Main Headings)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "ids/duplicate",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Referenced Duplicate ID)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "keyboard/positive-tabindex",
-        criterion: "2.4.3",
-        level: WcagLevel::A,
         name: "Focus Order",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
     },
     SharedRule {
         id: "lists/invalid-structure",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (List Structure)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "lists/empty",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Empty List)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "lists/item-outside-list",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Orphan List Item)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "lists/term-without-definition",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Definition Term)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "tables/header-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Table Headers)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "tables/name-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Table Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "tables/presentational-with-headers",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Presentational Table)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "zoom/viewport-scale-limited",
-        criterion: "1.4.4",
-        level: WcagLevel::AA,
         name: "Resize Text (Viewport Scale)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
     },
     SharedRule {
         id: "zoom/viewport-locked",
-        criterion: "1.4.4",
-        level: WcagLevel::AA,
         name: "Resize Text (Viewport Zoom Locked)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
     },
     SharedRule {
         id: "zoom/viewport-missing",
-        criterion: "1.4.4",
-        level: WcagLevel::AA,
         name: "Resize Text (Viewport Missing)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
     },
     SharedRule {
         id: "document/title-missing",
-        criterion: "2.4.2",
-        level: WcagLevel::A,
         name: "Page Titled",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html",
     },
     SharedRule {
         id: "document/title-empty",
-        criterion: "2.4.2",
-        level: WcagLevel::A,
         name: "Page Titled",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html",
     },
     SharedRule {
         id: "aria/reference-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (ARIA Reference)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/required-attribute-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Required ARIA Attribute)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "keyboard/hidden-focusable",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Focusable in aria-hidden)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "landmarks/main-missing",
-        criterion: "2.4.1",
-        level: WcagLevel::A,
         name: "Bypass Blocks (Main Landmark)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
     },
     SharedRule {
         id: "landmarks/main-duplicate",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Multiple Main Landmarks)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/banner-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Banner Landmark)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/contentinfo-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Contentinfo Landmark)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/navigation-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Navigation Landmark)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "svg/name-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (SVG)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "images/alt-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "images/role-img-name-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (Image Role)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "names/indicator-name-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (Meter and Progress Bar)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "images/alt-suspicious",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (Suspicious Alt Text)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "links/name-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Link Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "links/generic-name",
-        criterion: "2.4.4",
-        level: WcagLevel::A,
         name: "Link Purpose (In Context)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
     },
     SharedRule {
         id: "links/url-name",
-        criterion: "2.4.4",
-        level: WcagLevel::A,
         name: "Link Purpose (In Context)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
     },
     SharedRule {
         id: "links/single-character-name",
-        criterion: "2.4.4",
-        level: WcagLevel::A,
         name: "Link Purpose (In Context)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
     },
     SharedRule {
         id: "links/new-window-unannounced",
-        criterion: "3.2.5",
-        level: WcagLevel::AAA,
         name: "Change on Request (New Window)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/change-on-request.html",
     },
     SharedRule {
         id: "links/purpose-link-only",
-        criterion: "2.4.9",
-        level: WcagLevel::AAA,
         name: "Link Purpose (Link Only)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-link-only.html",
     },
     SharedRule {
         id: "buttons/name-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Button Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "keyboard/skip-link-missing",
-        criterion: "2.4.1",
-        level: WcagLevel::A,
         name: "Bypass Blocks (Skip Link)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
     }, // ── ARIA-Regeln aus #691 (B1) ──
     SharedRule {
         id: "aria/role-invalid",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Invalid ARIA Role)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/role-abstract",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Abstract ARIA Role)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/attribute-unknown",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Unknown ARIA Attribute)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/attribute-value-invalid",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Invalid ARIA Attribute Value)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/owns-conflict",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Conflicting aria-owns)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/tab-selected-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Selected Tab)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/tabpanel-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Tab Panel)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/combobox-popup-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Combobox Popup)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "popover/target-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Popover Target)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "popover/target-invalid",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Popover Target)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "inert/dialog-inert",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Inert Dialog)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/attribute-not-allowed",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (ARIA Attribute Not Allowed)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/attribute-prohibited",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Prohibited ARIA Attribute)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/required-parent-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Required Parent Role)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/required-children-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Required Owned Elements)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "names/required-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Accessible Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "names/symbol-only",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Symbol-Only Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "names/description-duplicates-name",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Accessible Name - Redundant Description",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "dialog/name-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Dialog Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "dialog/modal-unmarked",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Dialog Modal)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "summary/name-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Summary Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "status/live-overridden",
-        criterion: "4.1.3",
-        level: WcagLevel::AA,
         name: "Status Messages",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html",
     },
     SharedRule {
         id: "label-in-name/mismatch",
-        criterion: "2.5.3",
-        level: WcagLevel::A,
         name: "Label in Name",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html",
     },
     SharedRule {
         id: "forms/label-missing",
-        criterion: "3.3.2",
-        level: WcagLevel::A,
         name: "Labels or Instructions (Missing Label)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
     },
     SharedRule {
         id: "forms/placeholder-as-label",
-        criterion: "3.3.2",
-        level: WcagLevel::A,
         name: "Labels or Instructions (Placeholder as Label)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
     },
     SharedRule {
         id: "forms/autocomplete-invalid",
-        criterion: "1.3.5",
-        level: WcagLevel::AA,
         name: "Identify Input Purpose (Invalid Autocomplete)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html",
     },
     SharedRule {
         id: "forms/purpose-missing",
-        criterion: "1.3.5",
-        level: WcagLevel::AA,
         name: "Identify Input Purpose",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html",
     },
     SharedRule {
         id: "forms/error-unidentified",
-        criterion: "3.3.1",
-        level: WcagLevel::A,
         name: "Error Identification",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html",
     },
     SharedRule {
         id: "forms/group-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Form Field Group)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "forms/group-name-missing",
-        criterion: "3.3.2",
-        level: WcagLevel::A,
         name: "Labels or Instructions (Group Name)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
     },
     SharedRule {
         id: "forms/required-unmarked",
-        criterion: "3.3.2",
-        level: WcagLevel::A,
         name: "Labels or Instructions (Required Field)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
     },
     SharedRule {
         id: "forms/instructions-missing",
-        criterion: "3.3.2",
-        level: WcagLevel::A,
         name: "Labels or Instructions (Format Instructions)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
     },
     SharedRule {
         id: "forms/title-only-label",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Title-Only Label)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "forms/no-submit",
-        criterion: "3.2.2",
-        level: WcagLevel::A,
         name: "On Input (Form Without Submit)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/on-input.html",
     },
     SharedRule {
         id: "forms/redundant-entry",
-        criterion: "3.3.7",
-        level: WcagLevel::A,
         name: "Redundant Entry",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html",
     },
     SharedRule {
         id: "context/on-input",
-        criterion: "3.2.2",
-        level: WcagLevel::A,
         name: "On Input",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/on-input.html",
     },
     SharedRule {
         id: "context/on-focus",
-        criterion: "3.2.1",
-        level: WcagLevel::A,
         name: "On Focus",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html",
     },
     SharedRule {
         id: "context/autofocus",
-        criterion: "3.2.1",
-        level: WcagLevel::A,
         name: "On Focus (Autofocus)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html",
     },
     SharedRule {
         id: "auth/captcha",
-        criterion: "3.3.8",
-        level: WcagLevel::AA,
         name: "Accessible Authentication (Minimum)",
         help_url:
             "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html",
     },
     SharedRule {
         id: "landmarks/not-unique",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Landmark Unique)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/not-top-level",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Landmark Not Top Level)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/banner-duplicate",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Multiple Banner Landmarks)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/contentinfo-duplicate",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Multiple Contentinfo Landmarks)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "landmarks/content-outside",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Content Outside Landmarks)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "headings/none",
-        criterion: "2.4.1",
-        level: WcagLevel::A,
         name: "Bypass Blocks (No Headings)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
     },
     SharedRule {
         id: "keyboard/focusable-no-role",
-        criterion: "2.1.1",
-        level: WcagLevel::A,
         name: "Keyboard (Focusable Without Role)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
     },
     SharedRule {
         id: "keyboard/interactive-not-focusable",
-        criterion: "2.1.1",
-        level: WcagLevel::A,
         name: "Keyboard (Interactive Not Focusable)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
     },
     SharedRule {
         id: "dialog/focusable-missing",
-        criterion: "2.4.3",
-        level: WcagLevel::A,
         name: "Focus Order (Dialog Without Focusable Element)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
     },
     SharedRule {
         id: "patterns/accordion-controls-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Accordion Controls)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "keyboard/click-handler-not-focusable",
-        criterion: "2.1.1",
-        level: WcagLevel::A,
         name: "Keyboard",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
     },
     SharedRule {
         id: "links/used-as-button",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "navigation/location-missing",
-        criterion: "2.4.8",
-        level: WcagLevel::AAA,
         name: "Location",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/location.html",
     },
     SharedRule {
         id: "images/area-alt-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (Area)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "images/input-alt-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (Image Button)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "objects/alt-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Non-text Content (Object)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "images/server-side-map",
-        criterion: "2.1.1",
-        level: WcagLevel::A,
         name: "Keyboard (Server-side Image Map)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
     },
     SharedRule {
         id: "media/audio-autoplay",
-        criterion: "1.4.2",
-        level: WcagLevel::A,
         name: "Audio Control",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html",
     },
     SharedRule {
         id: "media/audio-autoplay-measured",
-        criterion: "1.4.2",
-        level: WcagLevel::A,
         name: "Audio Control (Measured Playback)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html",
     },
     SharedRule {
         id: "media/video-captions-missing",
-        criterion: "1.2.2",
-        level: WcagLevel::A,
         name: "Captions (Prerecorded)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html",
     },
     SharedRule {
         id: "frames/name-missing",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Frame title",
         help_url: "https://www.w3.org/WAI/WCAG22/Techniques/html/H64",
     },
     SharedRule {
         id: "tables/header-without-data",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Header Without Data)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "tables/data-undetermined",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Header Without Data)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "tables/headers-attr-invalid",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Info and Relationships (Headers Attribute)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "document/lang-mismatch",
-        criterion: "3.1.1",
-        level: WcagLevel::A,
         name: "Language of Page (lang/xml:lang Mismatch)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
     },
     SharedRule {
         id: "language/part-unmarked",
-        criterion: "3.1.2",
-        level: WcagLevel::AA,
         name: "Language of Parts",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html",
     },
     SharedRule {
         id: "language/part-undetermined",
-        criterion: "3.1.2",
-        level: WcagLevel::AA,
         name: "Language of Parts",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html",
     },
     SharedRule {
         id: "language/part-invalid",
-        criterion: "3.1.2",
-        level: WcagLevel::AA,
         name: "Language of Parts (Invalid Code)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html",
     },
     SharedRule {
         id: "language/abbreviation-unexpanded",
-        criterion: "3.1.4",
-        level: WcagLevel::AAA,
         name: "Abbreviations",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/abbreviations.html",
     },
     SharedRule {
         id: "timing/meta-refresh",
-        criterion: "2.2.1",
-        level: WcagLevel::A,
         name: "Timing Adjustable",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html",
     },
     SharedRule {
         id: "timing/meta-refresh-enhanced",
-        criterion: "2.2.4",
-        level: WcagLevel::AAA,
         name: "Interruptions (Meta Refresh)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/interruptions.html",
     },
     SharedRule {
         id: "headings/section-without-heading",
-        criterion: "2.4.10",
-        level: WcagLevel::AAA,
         name: "Section Headings",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/section-headings.html",
     },
     SharedRule {
         id: "aria/role-redundant",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/presentation-conflict",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Presentational Conflict)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "aria/presentational-children-focusable",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Focusable Presentational Child)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "names/title-only",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Title Only)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "patterns/tooltip-unreferenced",
-        criterion: "1.4.13",
-        level: WcagLevel::AA,
         name: "Content on Hover or Focus",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html",
     },
     SharedRule {
         id: "lists/role-redundant",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "color/link-indistinct",
-        criterion: "1.4.1",
-        level: WcagLevel::A,
         name: "Use of Color",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html",
     },
     SharedRule {
         id: "keyboard/scrollable-region-not-focusable",
-        criterion: "2.1.1",
-        level: WcagLevel::A,
         name: "Keyboard",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
     },
     SharedRule {
         id: "contrast/text-insufficient",
-        criterion: "1.4.3",
-        level: WcagLevel::AA,
         name: "Contrast (Minimum)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
     },
     SharedRule {
         id: "contrast/text-undetermined",
-        criterion: "1.4.3",
-        level: WcagLevel::AA,
         name: "Contrast (Minimum)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
     },
     SharedRule {
         id: "contrast/text-enhanced",
-        criterion: "1.4.6",
-        level: WcagLevel::AAA,
         name: "Contrast (Enhanced)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/contrast-enhanced.html",
     },
     SharedRule {
         id: "focus/outline-removed",
-        criterion: "2.4.7",
-        level: WcagLevel::AA,
         name: "Focus Visible (CSS outline suppression)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
     },
     SharedRule {
         id: "motion/reduced-motion-ignored",
-        criterion: "2.3.3",
-        level: WcagLevel::AAA,
         name: "Animation from Interactions",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",
     },
     SharedRule {
         id: "orientation/content-hidden",
-        criterion: "1.3.4",
-        level: WcagLevel::AA,
         name: "Orientation",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html",
     },
     SharedRule {
         id: "orientation/locked",
-        criterion: "1.3.4",
-        level: WcagLevel::AA,
         name: "Orientation (Locked by Rotation)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html",
     },
     SharedRule {
         id: "text/justified",
-        criterion: "1.4.8",
-        level: WcagLevel::AAA,
         name: "Visual Presentation (Justified Text)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html",
     },
     SharedRule {
         id: "text/line-height-tight",
-        criterion: "1.4.8",
-        level: WcagLevel::AAA,
         name: "Visual Presentation (Line Height)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html",
     },
     SharedRule {
         id: "display/toggle-missing",
-        criterion: "2.2.2",
-        level: WcagLevel::A,
         name: "Display modes: toggle",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
     },
     SharedRule {
         id: "viz/text-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Display modes: text layer",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "viz/caption-missing",
-        criterion: "1.1.1",
-        level: WcagLevel::A,
         name: "Display modes: caption",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
     },
     SharedRule {
         id: "viz/static-missing",
-        criterion: "2.2.2",
-        level: WcagLevel::A,
         name: "Display modes: still image",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
     },
     SharedRule {
         id: "viz/table-missing",
-        criterion: "1.3.1",
-        level: WcagLevel::A,
         name: "Display modes: values as table",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
         id: "targets/size",
-        criterion: "2.5.8",
-        level: WcagLevel::AA,
         name: "Target Size (Minimum)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
     },
     SharedRule {
         id: "targets/size-enhanced",
-        criterion: "2.5.5",
-        level: WcagLevel::AAA,
         name: "Target Size (Enhanced)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html",
     },
     SharedRule {
         id: "order/visual-mismatch",
-        criterion: "1.3.2",
-        level: WcagLevel::A,
         name: "Meaningful Sequence",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html",
     },
     SharedRule {
         id: "motion/infinite-animation",
-        criterion: "2.2.2",
-        level: WcagLevel::A,
         name: "Pause, Stop, Hide",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
     },
     SharedRule {
         id: "keyboard/pointer-only",
-        criterion: "2.1.1",
-        level: WcagLevel::A,
         name: "Keyboard",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
     },
     SharedRule {
         id: "manual/pointer-gestures",
-        criterion: "2.5.1",
-        level: WcagLevel::A,
         name: "Pointer Gestures",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html",
     },
     SharedRule {
         id: "manual/pointer-cancellation",
-        criterion: "2.5.2",
-        level: WcagLevel::A,
         name: "Pointer Cancellation",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation.html",
     },
     SharedRule {
         id: "manual/timing",
-        criterion: "2.2.1",
-        level: WcagLevel::A,
         name: "Timing Adjustable",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html",
     },
     SharedRule {
         id: "manual/motion-actuation",
-        criterion: "2.5.4",
-        level: WcagLevel::A,
         name: "Motion Actuation",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/motion-actuation.html",
     },
     SharedRule {
         id: "manual/no-timing",
-        criterion: "2.2.3",
-        level: WcagLevel::AAA,
         name: "No Timing",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/no-timing.html",
     },
     SharedRule {
         id: "manual/interruptions",
-        criterion: "2.2.4",
-        level: WcagLevel::AAA,
         name: "Interruptions",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/interruptions.html",
     },
     SharedRule {
         id: "manual/re-authenticating",
-        criterion: "2.2.5",
-        level: WcagLevel::AAA,
         name: "Re-authenticating",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/re-authenticating.html",
     },
     SharedRule {
         id: "manual/unusual-words",
-        criterion: "3.1.3",
-        level: WcagLevel::AAA,
         name: "Unusual Words",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/unusual-words.html",
     },
     SharedRule {
         id: "manual/help",
-        criterion: "3.3.5",
-        level: WcagLevel::AAA,
         name: "Help",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/help.html",
     },
     SharedRule {
         id: "contrast/control-insufficient",
-        criterion: "1.4.11",
-        level: WcagLevel::AA,
         name: "Non-text Contrast",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html",
     },
     SharedRule {
         id: "contrast/control-undetermined",
-        criterion: "1.4.11",
-        level: WcagLevel::AA,
         name: "Non-text Contrast",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html",
     },
     SharedRule {
         id: "frames/cross-origin",
-        criterion: "4.1.2",
-        level: WcagLevel::A,
         name: "Name, Role, Value (Frame Not Tested)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
     },
     SharedRule {
         id: "orientation/root-rotated",
-        criterion: "1.3.4",
-        level: WcagLevel::AA,
         name: "Orientation",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html",
     },
     SharedRule {
         id: "text-spacing/clipped",
-        criterion: "1.4.12",
-        level: WcagLevel::AA,
         name: "Text Spacing",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
     },
     SharedRule {
         id: "text-spacing/letter-important",
-        criterion: "1.4.12",
-        level: WcagLevel::AA,
         name: "Text Spacing (Letter Spacing !important)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
     },
     SharedRule {
         id: "text-spacing/word-important",
-        criterion: "1.4.12",
-        level: WcagLevel::AA,
         name: "Text Spacing (Word Spacing !important)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
     },
     SharedRule {
         id: "text-spacing/line-height-important",
-        criterion: "1.4.12",
-        level: WcagLevel::AA,
         name: "Text Spacing (Line Height !important)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
     },
     SharedRule {
         id: "focus/obscured",
-        criterion: "2.4.11",
-        level: WcagLevel::AA,
         name: "Focus Not Obscured (Minimum)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html",
     },
     SharedRule {
         id: "focus/obscured-enhanced",
-        criterion: "2.4.12",
-        level: WcagLevel::AAA,
         name: "Focus Not Obscured (Enhanced)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-enhanced.html",
     },
     SharedRule {
         id: "auth/paste-blocked",
-        criterion: "3.3.8",
-        level: WcagLevel::AA,
         name: "Accessible Authentication (Minimum)",
         help_url:
             "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html",
     },
     SharedRule {
         id: "focus/indicator-missing",
-        criterion: "2.4.7",
-        level: WcagLevel::AA,
         name: "Focus Visible",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
     },
@@ -1176,7 +876,7 @@ pub const SHARED_RULES: &[SharedRule] = &[
 /// `navigation/location-missing` gehört nicht in einen AA-Bericht. Der
 /// Vermerk sagt, warum sie fehlt, statt sie wie bestanden aussehen zu lassen.
 pub fn retain_up_to_level(results: &mut WcagResults, level: WcagLevel) {
-    let above = |id: &str| shared_rule(id).is_some_and(|r| r.level > level);
+    let above = |id: &str| shared_rule(id).is_some() && min_level_of(id) > level;
     let finding_above = |v: &Violation| v.rule_id.as_deref().is_some_and(above);
     for list in [
         &mut results.violations,
@@ -1187,9 +887,9 @@ pub fn retain_up_to_level(results: &mut WcagResults, level: WcagLevel) {
         list.retain(|v| !finding_above(v));
     }
     for outcome in &mut results.rule_outcomes {
-        if let Some(rule) = shared_rule(&outcome.rule_id).filter(|r| r.level > level) {
+        if let Some(rule) = shared_rule(&outcome.rule_id).filter(|r| min_level_of(r.id) > level) {
             *outcome = RuleRun::not_run(rule.id, NotRun::Disabled)
-                .with_wcag([rule.criterion])
+                .with_wcag(criterion_of(rule.id))
                 .with_reason("above_wcag_level");
         }
     }
@@ -1281,7 +981,7 @@ pub const LEGACY_RULE_IDS: &[(&str, &str)] = &[
 pub fn probe_selection(level: WcagLevel, filter: &RuleFilterConfig) -> ProbeSelection {
     let wanted = |ids: &[&str]| {
         ids.iter().any(|id| {
-            shared_rule(id).is_some_and(|r| r.level <= level) && filter_allows(filter, id)
+            shared_rule(id).is_some() && min_level_of(id) <= level && filter_allows(filter, id)
         })
     };
     ProbeSelection {
@@ -1370,7 +1070,7 @@ pub fn retain_allowed(results: &mut WcagResults, filter: &RuleFilterConfig) {
     for outcome in &mut results.rule_outcomes {
         if let Some(rule) = shared_rule(&outcome.rule_id).filter(|r| off(r.id)) {
             *outcome = RuleRun::not_run(rule.id, NotRun::Disabled)
-                .with_wcag([rule.criterion])
+                .with_wcag(criterion_of(rule.id))
                 .with_reason("disabled_by_rule_filter");
         }
     }
@@ -1581,9 +1281,9 @@ fn to_violation(
         .to_string();
 
     let mut violation = Violation::new(
-        rule.criterion,
+        criterion_of(rule.id).unwrap_or_default(),
         rule.name,
-        rule.level,
+        min_level_of(rule.id),
         finding.severity,
         finding.message.clone(),
         node_id,
@@ -1741,7 +1441,7 @@ fn run_shared_rules_inner(
             // am Vermerk nicht mitfuehrt.
             Some(rule) => results
                 .rule_outcomes
-                .push(run.clone().with_wcag([rule.criterion])),
+                .push(run.clone().with_wcag(criterion_of(rule.id))),
         }
     }
 

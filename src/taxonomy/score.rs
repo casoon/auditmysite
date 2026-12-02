@@ -204,14 +204,6 @@ static CRITERION_IMPACT: &[(&str, ScoreImpact)] = &[
         },
     ),
     (
-        "1.4.13",
-        ScoreImpact {
-            base_penalty: 2.0,
-            max_penalty: 6.0,
-            occurrence_scaling: Scaling::Logarithmic,
-        },
-    ),
-    (
         "2.1.1",
         ScoreImpact {
             base_penalty: 5.0,

@@ -2505,11 +2505,7 @@ mod tests {
     /// `wcag_criterion: "aria-prohibited-attr"`).
     #[test]
     fn slug_page_rules_normalize_to_their_criterion() {
-        for slug in [
-            "aria/attribute-prohibited",
-            "keyboard/hidden-focusable",
-            "frames/cross-origin",
-        ] {
+        for slug in ["aria/attribute-prohibited", "keyboard/hidden-focusable"] {
             assert_eq!(wcag_criterion_of(slug), "4.1.2", "{slug}");
         }
     }

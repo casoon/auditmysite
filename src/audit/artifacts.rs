@@ -231,7 +231,9 @@ fn rule_set_lines() -> Vec<String> {
     for rule in crate::wcag::shared::SHARED_RULES {
         lines.push(format!(
             "shared|{}|{}|{:?}",
-            rule.id, rule.criterion, rule.level
+            rule.id,
+            crate::wcag::shared::criterion_of(rule.id).unwrap_or("-"),
+            crate::wcag::shared::level_of(rule.id)
         ));
     }
     for rule in TREE_RULES {
