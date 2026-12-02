@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "a11y-corpus"
+version = "0.0.0"
+source = "git+https://github.com/casoon/barrierlab?rev=4ce809d208617ed1c3409babf62f0b63a90339d2#4ce809d208617ed1c3409babf62f0b63a90339d2"
+dependencies = [
+ "include_dir",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "a11y-dom"
 version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -292,6 +302,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 name = "auditmysite"
 version = "2.3.0"
 dependencies = [
+ "a11y-corpus",
  "a11y-dom",
  "a11y-perception",
  "a11y-report",
@@ -2321,6 +2332,25 @@ name = "imagesize"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09e54e57b4c48b40f7aec75635392b12b3421fa26fe8b4332e63138ed278459c"
+
+[[package]]
+name = "include_dir"
+version = "0.7.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "923d117408f1e49d914f1a379a309cffe4f18c05cf4e3d12e613a15fc81bd0dd"
+dependencies = [
+ "include_dir_macros",
+]
+
+[[package]]
+name = "include_dir_macros"
+version = "0.7.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7cab85a7ed0bd5f0e76d93846e0147172bed2e2d3f859bcc33a8d9699cad1a75"
+dependencies = [
+ "proc-macro2",
+ "quote",
+]
 
 [[package]]
 name = "indexmap"

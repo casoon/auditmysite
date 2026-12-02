@@ -28,7 +28,7 @@ use auditmysite::cli::{Args, WcagLevel};
 use auditmysite::{audit_page, BrowserManager, BrowserOptions, PipelineConfig};
 use clap::Parser;
 use common::corpus_diff::{diff_case, observe_wcag, render_report, Mismatch, MismatchKind};
-use common::detection_corpus::{detection_corpus_dir, load_corpus_dir};
+use common::detection_corpus::{case_html, detection_corpus_dir, fixture_html, load_corpus_dir};
 use common::fixture_server::serve_html;
 use common::rule_contracts::wcag_diff_rules;
 
@@ -86,14 +86,8 @@ async fn detection_corpus_matches_real_audit_run() {
     let mut diffs = Vec::new();
 
     for case in &cases {
-        let html_path = corpus_dir.join(format!("{}.html", case.case));
-        let html = std::fs::read_to_string(&html_path).unwrap_or_else(|e| {
-            panic!(
-                "cannot read fixture HTML {} for case '{}': {e}",
-                html_path.display(),
-                case.case
-            )
-        });
+        let html =
+            case_html(case).unwrap_or_else(|| panic!("case '{}' has no fixture HTML", case.case));
 
         let fixture = serve_html(html);
         let page = manager.new_page().await.expect("New page failed");
@@ -202,8 +196,7 @@ async fn detection_corpus_matches_real_audit_run() {
 #[tokio::test]
 #[ignore = "needs real Chrome; run manually with `cargo test -- --ignored`"]
 async fn dark_scheme_contrast_findings_carry_the_color_scheme_attribute() {
-    let html = std::fs::read_to_string(detection_corpus_dir().join("contrast_dark_scheme.html"))
-        .expect("fixture HTML");
+    let html = fixture_html("contrast_dark_scheme");
     let fixture = serve_html(html);
     let manager = ci_browser().await;
     let page = manager.new_page().await.expect("New page failed");

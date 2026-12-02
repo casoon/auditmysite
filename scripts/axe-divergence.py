@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Divergence between auditmysite's accessibility score and axe-core.
 
-Runs auditmysite and axe-core over every fixture page (detection corpus + WCAG
+Runs auditmysite and axe-core over every fixture page (detection corpus incl. the shared one + WCAG
 fixtures) and records, per page, the auditmysite score next to axe's violations
 by impact. The goal is not agreement -- the rule sets differ on purpose -- but
 a visible signal when a scoring change moves auditmysite away from an outside
@@ -29,7 +29,15 @@ import threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FIXTURE_DIRS = [REPO / "tests/fixtures/detection_corpus", REPO / "tests/wcag_fixtures"]
+# The pages of the detection corpus are the shared conformance corpus of barrierlab
+# (#1286) plus the pages that stay here: a barrierlab checkout next to this one, or
+# BARRIERLAB_CORPUS. Baseline keys stay `detection_corpus/<page>.html` for both.
+CORPUS = Path(os.environ.get("BARRIERLAB_CORPUS", REPO.parent / "barrierlab" / "corpus"))
+FIXTURE_DIRS = [
+    (REPO / "tests/fixtures/detection_corpus", "detection_corpus"),
+    (CORPUS, "detection_corpus"),
+    (REPO / "tests/wcag_fixtures", "wcag_fixtures"),
+]
 BASELINE = REPO / "tests/fixtures/axe_divergence_baseline.json"
 BINARY = REPO / "target/release/auditmysite"
 # Same scope as the auditmysite default (WCAG 2.2 A/AA), no best-practice rules.
@@ -108,14 +116,16 @@ def run() -> dict:
         sys.exit(f"missing {BINARY} — run: cargo build --release")
     pages = {}
     with tempfile.TemporaryDirectory() as tmp:
-        for root in FIXTURE_DIRS:
+        for root, label in FIXTURE_DIRS:
+            if not root.is_dir():
+                sys.exit(f"missing {root}: check out casoon/barrierlab next to this repository or set BARRIERLAB_CORPUS")
             server, port = serve(root)
             try:
                 files = sorted(p.name for p in root.glob("*.html"))
                 urls = {f: f"http://127.0.0.1:{port}/{f}" for f in files}
                 axe = axe_results(list(urls.values()))
                 for name, url in urls.items():
-                    key = f"{root.name}/{name}"
+                    key = f"{label}/{name}"
                     pages[key] = {
                         "auditmysite_score": auditmysite_score(url, Path(tmp) / f"{name}.json"),
                         "axe": axe.get(url),

@@ -215,10 +215,7 @@ fn pages_carry_no_empty_sections() {
 /// expectation names, not left out (#1013).
 #[test]
 fn an_oversized_fixture_page_is_cut_to_the_named_element() {
-    let page = std::fs::read_to_string(
-        repo_root().join("tests/fixtures/detection_corpus/forms_hidden.html"),
-    )
-    .unwrap();
+    let page = common::detection_corpus::fixture_html("forms_hidden");
     assert!(page.len() > 6000, "the fixture must exceed the cap");
 
     let button = excerpt_of(&page, Some("button#sr-empty-button")).unwrap();

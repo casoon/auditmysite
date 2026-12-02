@@ -27,14 +27,16 @@
       "page_level": false,
       "failing": {
         "case": "keyboard_interactive_not_focusable",
-        "file": "tests/fixtures/detection_corpus/keyboard_interactive_not_focusable.html",
+        "file": "corpus/keyboard_interactive_not_focusable.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/keyboard_interactive_not_focusable.html",
         "verdict": "needs_review",
         "selector": "span#inf-button",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Interactive role without focus</title>\n    <style>\n        body { font-family: sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }\n        a, button, [role=\"button\"], [tabindex] { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px; box-sizing: border-box; margin: 4px; }\n        .skip { position: absolute; left: -9999px; }\n        .skip:focus { left: 16px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip\" href=\"#main\">Skip to main content</a>\n    <header><p>Example Shop</p></header>\n    <nav aria-label=\"Main\">\n        <a href=\"/\" aria-current=\"page\">Home</a>\n        <a href=\"/products\">Products</a>\n    </nav>\n    <main id=\"main\">\n        <h1>Order your delivery</h1>\n        <!-- needs_review (2.1.1): role button, but no tabindex and not natively focusable -->\n        <span id=\"inf-button\" role=\"button\">Save for later</span>\n    </main>\n    <footer><p>Example Shop footer</p></footer>\n</body>\n</html>"
       },
       "passing": {
         "case": "interaction_click_anchor",
-        "file": "tests/fixtures/detection_corpus/interaction_click_anchor.html",
+        "file": "corpus/interaction_click_anchor.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/4ce809d208617ed1c3409babf62f0b63a90339d2/corpus/interaction_click_anchor.html",
         "verdict": "absent",
         "selector": "a#ch-anchor",
         "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Placeholder link with a click handler</title>\n    <style>\n        body { font-family: sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }\n        a, button { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px; box-sizing: border-box; margin: 4px; }\n        .skip { position: absolute; left: -9999px; }\n        .skip:focus { left: 16px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip\" href=\"#main\">Skip to main content</a>\n    <header><p>Example Travel</p></header>\n    <nav aria-label=\"Main\">\n        <a href=\"/\" aria-current=\"page\">Home</a>\n        <a href=\"/trips\">Trips</a>\n    </nav>\n    <main id=\"main\">\n        <h1>Your saved trips</h1>\n        <!-- violation (2.1.1): an a element without href is a placeholder, not a link\n             (HTML §4.5.1, HTML-AAM: role generic), and not focusable -->\n        <a id=\"ch-anchor\" onclick=\"this.textContent = 'Saved'\">Save trip</a>\n    </main>\n    <footer><p>Example Travel footer</p></footer>\n</body>\n</html>"

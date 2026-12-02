@@ -47,7 +47,7 @@ const headers = (e: Example) =>
         {nested ? <h4>{heading}</h4> : <h3>{heading}</h3>}
         <p>
           {verdictText[example.verdict]} Corpus case{' '}
-          <a href={`${repoUrl}/blob/main/${example.file}`}>
+          <a href={example.source_url ?? `${repoUrl}/blob/main/${example.file}`}>
             <code>{example.case}</code>
           </a>
           {example.selector && (

@@ -1,6 +1,0 @@
-{
-  "case": "visual_text_spacing_ok",
-  "expectations": [
-    { "rule_id": "text-spacing/clipped", "verdict": "absent" }
-  ]
-}

@@ -68,16 +68,20 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+# The shared conformance corpus of barrierlab (the pages of the detection corpus,
+# #1286): a barrierlab checkout next to this one, or BARRIERLAB_CORPUS.
+CORPUS = Path(os.environ.get("BARRIERLAB_CORPUS", REPO.parent / "barrierlab" / "corpus"))
 PA11Y = "10.0.0"
 AXE_CLI = "4.14.0"
 LIGHTHOUSE = "13.6.0"
 LOCAL_PAGES = [
     "tests/fixtures/perfect.html",
     "tests/fixtures/many_violations.html",
-    "tests/fixtures/detection_corpus/forms_embedded.html",
+    "corpus/forms_embedded.html",  # served from CORPUS
 ]
 PUBLIC_PAGES = [
     "https://example.com/",
@@ -439,6 +443,12 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def translate_path(self, path):
+        url_path = urllib.parse.urlparse(path).path
+        if url_path.startswith("/corpus/"):
+            return str(CORPUS / urllib.parse.unquote(url_path[len("/corpus/"):]))
+        return super().translate_path(path)
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -460,6 +470,8 @@ def main() -> int:
     if opts.chrome is None:
         opts.chrome = cmd_out([opts.binary, "browser", "path"]).splitlines()[-1].strip()
 
+    if not (CORPUS / "forms_embedded.html").exists():
+        sys.exit(f"missing the shared corpus at {CORPUS}: check out casoon/barrierlab next to this repository or set BARRIERLAB_CORPUS")
     tmp = tempfile.TemporaryDirectory()
     workdir = Path(tmp.name)
     tools_dir = Path(opts.tools_dir) if opts.tools_dir else workdir / "tools"

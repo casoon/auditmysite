@@ -42,7 +42,7 @@ The sidecar models what a screen reader would typically announce, node by node, 
 
 2026-11-23, auditmysite 2.1.0 (release build, commit `b888ebd`), pa11y 10.0.0 (axe-core 4.13.0 inside), Lighthouse 13.6.0 (axe-core 4.14.0 inside), Node 24.22.1, Google Chrome 158.0.8127.37 for every tool. Apple M4 Pro, 14 cores, 48 GB RAM, macOS 27.2. The machine was not idle: the one-minute load average at the start of a run was between 5.9 and 23.5 (median 9.4). A second run directly before agreed within 8 % on every median.
 
-Pages: three repository fixtures from a local static server (`tests/fixtures/perfect.html`, `tests/fixtures/many_violations.html`, `tests/fixtures/detection_corpus/forms_embedded.html`) and three live pages (example.com, gov.uk, w3.org/WAI). Five runs per page for the accessibility-only scopes, three for the full ones.
+Pages: three repository fixtures from a local static server (`tests/fixtures/perfect.html`, `tests/fixtures/many_violations.html`, `forms_embedded.html` of the shared corpus (`corpus/` in `casoon/barrierlab`, #1286)) and three live pages (example.com, gov.uk, w3.org/WAI). Five runs per page for the accessibility-only scopes, three for the full ones.
 
 | Tool and scope | Median s/page | Factor | Range s | Peak memory, process tree, MB (median / max) | Of that without the browser, MB (median) |
 |---|---|---|---|---|---|

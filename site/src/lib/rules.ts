@@ -10,6 +10,8 @@ export type Domain = 'wcag' | 'security' | 'schema' | 'libraries';
 export interface Example {
   case: string;
   file: string;
+  /** Where the page lives when it is not in this repository (the shared corpus). */
+  source_url?: string;
   verdict: 'violation' | 'needs_review' | 'pass' | 'absent';
   selector?: string;
   response_headers?: Record<string, string>;

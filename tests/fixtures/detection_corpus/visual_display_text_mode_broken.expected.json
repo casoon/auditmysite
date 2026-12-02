@@ -34,30 +34,6 @@
       "selector": "svg#icon4",
       "verdict": "violation",
       "occurrences": 1
-    },
-    {
-      "rule_id": "display/text-hidden",
-      "verdict": "pass"
-    },
-    {
-      "rule_id": "display/init-missing",
-      "verdict": "pass"
-    },
-    {
-      "rule_id": "display/toggle-missing",
-      "verdict": "pass"
-    },
-    {
-      "rule_id": "manual/help",
-      "verdict": "needs_review"
-    },
-    {
-      "rule_id": "manual/no-timing",
-      "verdict": "needs_review"
-    },
-    {
-      "rule_id": "manual/timing",
-      "verdict": "needs_review"
     }
   ]
 }

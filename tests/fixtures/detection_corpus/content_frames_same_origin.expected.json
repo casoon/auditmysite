@@ -1,6 +1,0 @@
-{
-  "case": "content_frames_same_origin",
-  "expectations": [
-    {"rule_id": "frames/cross-origin", "verdict": "absent"}
-  ]
-}
