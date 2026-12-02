@@ -16,7 +16,7 @@ mod common;
 use auditmysite::taxonomy::{
     criterion_for_rule, is_convention_rule, RuleLookup, Source, BEST_PRACTICE_DECISIONS,
 };
-use auditmysite::wcag::shared::SHARED_RULES;
+use auditmysite::wcag::shared::{criterion_of, SHARED_RULES};
 use common::rule_docs::repo_root;
 use common::rule_inventory::{canonical_rule_ids, own_best_practice_rule_ids};
 use std::collections::BTreeSet;
@@ -135,15 +135,13 @@ fn convention_rule_is_unchanged_for_every_rule_id() {
     }
 }
 
-/// The criterion the finding reports: the shared rule's own, else the
-/// taxonomy entry's.
+/// The criterion the finding reports: the shared rule's own (`a11y-rules`,
+/// none for its eight rules without one), else the taxonomy entry's.
 fn criterion(id: &str) -> String {
-    SHARED_RULES
-        .iter()
-        .find(|r| r.id == id)
-        .map(|r| r.criterion.to_string())
-        .or_else(|| criterion_for_rule(id))
-        .unwrap_or_else(|| "-".into())
+    if SHARED_RULES.iter().any(|r| r.id == id) {
+        return criterion_of(id).map_or_else(|| "-".into(), str::to_string);
+    }
+    criterion_for_rule(id).unwrap_or_else(|| "-".into())
 }
 
 fn render() -> String {
@@ -153,7 +151,7 @@ fn render() -> String {
          Do not edit; regenerate with \
          `UPDATE_BEST_PRACTICE_DOCS=1 cargo test --test best_practice_decisions`. -->\n\n\
          A best-practice rule is anchored to the nearest WCAG success criterion without proving \
-         a breach of it. This page lists every such rule with what it reports today. It is the \
+         a breach of it, or to none (`-`) where `a11y-rules` names no criterion. This page lists every such rule with what it reports today. It is the \
          single source behind `is_convention_rule` (#919).\n\n\
          - **Outcome:** `fail` is a confirmed violation and counts in the score; `review` is a \
          hint that needs a person. `fail + review` means both occur depending on the case.\n\

@@ -14,6 +14,7 @@ and verification for each change is in the
 
 ### Changed
 
+- **Accessibility:** the WCAG criterion and level of a shared rule now come from `a11y-rules` 0.31.4 instead of auditmysite's own table (Refs #1119). Eight best-practice rules that a11y-rules declares without a primary criterion (`landmarks/not-top-level`, `landmarks/banner-duplicate`, `landmarks/contentinfo-duplicate`, `landmarks/content-outside`, `aria/role-redundant`, `lists/role-redundant`, `patterns/tooltip-unreferenced`, `frames/cross-origin`) are reported without one: `wcag_criterion` is empty (was 1.3.1, 4.1.2 or 1.4.13), their taxonomy entries carry no criterion, and they run at every conformance level. They are review findings, so scores do not change. As `patterns/tooltip-unreferenced` no longer shows 1.4.13 as automated, the automated A/AA criteria count is 29 (was 30) and 1.4.13 is listed for manual review. Cached results are misses, as the rule set changed.
 - **Contrast:** the backdrop sampler measures up to 150 elements per pass (was 60) and down to 30000 px of page depth (was 15000), so fewer texts end as `contrast/text-undetermined` (#1207). On casoon.de the finding count falls from 240 to 22 and on dm.de from 98 to 25; `contrast/text-insufficient` is unchanged on seven reference sites and the run takes about one second longer.
 
 ### Fixed

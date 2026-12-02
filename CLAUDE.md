@@ -44,9 +44,11 @@ Before every change, clarify which side the code belongs to:
   the short rule hint for barrierlab's own surfaces and is not read here. The feature `de` of
   `a11y-rules` stays on nonetheless: it also compiles the German *finding* messages, which
   `wcag::shared::run_shared_rules` collects for the PDF (`localized_texts`); without it a German
-  report would show English finding texts. Criterion and level of a shared rule: `Meta.wcag` is
-  only a set of related criteria and has no level, so `SHARED_RULES` names the reported criterion
-  and level; `tests/rule_metadata_source.rs` fails when they or the taxonomy drift from `Meta`
+  report would show English finding texts. Criterion and level of a shared rule come from
+  `a11y_rules::primary_wcag_of` / `wcag_level_of` (`wcag::shared::criterion_of`, `level_of`); no
+  criterion or level of a shared rule is written here, and `SHARED_RULES` keeps id, name and
+  `help_url` only. A rule without a primary criterion is a best practice and is reported without
+  one; `tests/rule_metadata_source.rs` fails when the taxonomy drifts from `a11y-rules`
   (`docs/reference/shared-rule-criteria.md`).
 - **Development loop:** for simultaneous work on both sides, use `[patch.crates-io]` with
   `path = "../barrierlab/crates/<crate>"` in `.cargo/config.toml` (gitignored). Never commit

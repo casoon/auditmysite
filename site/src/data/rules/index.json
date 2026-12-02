@@ -197,32 +197,8 @@
       "level": "A"
     },
     {
-      "id": "landmarks/banner-duplicate",
-      "title": "Multiple banner landmarks",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "1.3.1",
-      "level": "A"
-    },
-    {
       "id": "landmarks/banner-missing",
       "title": "Check that the page has a banner landmark",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "1.3.1",
-      "level": "A"
-    },
-    {
-      "id": "landmarks/content-outside",
-      "title": "Content outside a landmark region",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "1.3.1",
-      "level": "A"
-    },
-    {
-      "id": "landmarks/contentinfo-duplicate",
-      "title": "Multiple contentinfo landmarks",
       "domain": "wcag",
       "outcome": "hint-only",
       "criterion": "1.3.1",
@@ -247,14 +223,6 @@
     {
       "id": "landmarks/navigation-missing",
       "title": "Check that the page has a navigation landmark",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "1.3.1",
-      "level": "A"
-    },
-    {
-      "id": "landmarks/not-top-level",
-      "title": "Landmark is nested",
       "domain": "wcag",
       "outcome": "hint-only",
       "criterion": "1.3.1",
@@ -546,14 +514,6 @@
       "domain": "wcag",
       "outcome": "automatic",
       "criterion": "1.4.12",
-      "level": "AA"
-    },
-    {
-      "id": "patterns/tooltip-unreferenced",
-      "title": "Tooltip not referenced by its trigger",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "1.4.13",
       "level": "AA"
     },
     {
@@ -1221,14 +1181,6 @@
       "level": "A"
     },
     {
-      "id": "aria/role-redundant",
-      "title": "Redundant ARIA role",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "4.1.2",
-      "level": "A"
-    },
-    {
       "id": "aria/tab-selected-missing",
       "title": "No tab marked as selected",
       "domain": "wcag",
@@ -1265,14 +1217,6 @@
       "title": "Dialog without an accessible name",
       "domain": "wcag",
       "outcome": "automatic",
-      "criterion": "4.1.2",
-      "level": "A"
-    },
-    {
-      "id": "frames/cross-origin",
-      "title": "Cross-origin iframe: review manually",
-      "domain": "wcag",
-      "outcome": "manual",
       "criterion": "4.1.2",
       "level": "A"
     },
@@ -1319,14 +1263,6 @@
     {
       "id": "links/used-as-button",
       "title": "Link used as a button substitute without a matching role",
-      "domain": "wcag",
-      "outcome": "hint-only",
-      "criterion": "4.1.2",
-      "level": "A"
-    },
-    {
-      "id": "lists/role-redundant",
-      "title": "Redundant ARIA role",
       "domain": "wcag",
       "outcome": "hint-only",
       "criterion": "4.1.2",
@@ -1413,8 +1349,56 @@
       "level": "AA"
     },
     {
+      "id": "aria/role-redundant",
+      "title": "Redundant ARIA role",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "frames/cross-origin",
+      "title": "Cross-origin iframe: review manually",
+      "domain": "wcag",
+      "outcome": "manual"
+    },
+    {
       "id": "headings/h1-missing",
       "title": "Check that the page has a main heading (h1)",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "landmarks/banner-duplicate",
+      "title": "Multiple banner landmarks",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "landmarks/content-outside",
+      "title": "Content outside a landmark region",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "landmarks/contentinfo-duplicate",
+      "title": "Multiple contentinfo landmarks",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "landmarks/not-top-level",
+      "title": "Landmark is nested",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "lists/role-redundant",
+      "title": "Redundant ARIA role",
+      "domain": "wcag",
+      "outcome": "hint-only"
+    },
+    {
+      "id": "patterns/tooltip-unreferenced",
+      "title": "Tooltip not referenced by its trigger",
       "domain": "wcag",
       "outcome": "hint-only"
     },

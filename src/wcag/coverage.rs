@@ -169,6 +169,10 @@ const MANUAL_REVIEW_CRITERIA_RAW: &[(&str, &str, &str)] = &[
     ("1.3.3", "A", "Sensory Characteristics"),
     ("1.4.2", "A", "Audio Control"),
     ("1.4.5", "AA", "Images of Text"),
+    // `patterns/tooltip-unreferenced` is a best practice without a success
+    // criterion (a11y-rules names none, #1119): it no longer shows 1.4.13 as
+    // automated. Dismissible, hoverable and persistent content needs a reader.
+    ("1.4.13", "AA", "Content on Hover or Focus"),
     ("2.1.2", "A", "No Keyboard Trap"),
     ("2.1.4", "A", "Character Key Shortcuts"),
     ("2.2.2", "A", "Pause, Stop, Hide"),

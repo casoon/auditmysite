@@ -5,8 +5,6 @@
   "title": "Cross-origin iframe: review manually",
   "outcome": "manual",
   "area": "Accessibility, Technical Robustness",
-  "criterion": "4.1.2",
-  "level": "A",
   "axe_id": "frame-tested",
   "severity": "medium",
   "user_impact": "Embedded content (maps, videos, consent widgets) may be inaccessible to screen reader users.",

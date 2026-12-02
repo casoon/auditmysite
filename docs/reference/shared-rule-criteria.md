@@ -1,14 +1,25 @@
 ---
 title: "Criteria of the shared rules"
-description: "Which single WCAG criterion and level each shared rule reports a finding under, and where that choice is checked."
+description: "Which single WCAG criterion and level each shared rule reports a finding under, where it comes from and where it is checked."
 ---
 
-`a11y_rules::Meta.wcag` lists the *related* criteria of a rule (a set, no order, no level).
-A finding carries one criterion, and the taxonomy scores by it, so `SHARED_RULES`
-(`src/wcag/shared.rs`) names the one criterion and the level a finding is reported under.
-`tests/rule_metadata_source.rs` (#1119) checks, for every shared id, that this criterion is
-one of the criteria in `Meta.wcag` and that the taxonomy entry (`src/taxonomy/rules.rs`)
-says the same criterion and level.
+The criterion and the level of a shared rule are not written in auditmysite. They come from
+`a11y-rules` (#1119): `primary_wcag_of(id)` names the one criterion a finding is reported under
+and `wcag_level_of(id)` its conformance level, derived from the criterion; `Meta.wcag` stays the
+set of related criteria. `wcag::shared::criterion_of`, `level_of` and `min_level_of` read them,
+and `SHARED_RULES` keeps only the id, the display name and the reference page.
+`tests/rule_metadata_source.rs` checks, for every shared id, that the criterion is one of the
+criteria in `Meta.wcag`, that a level exists exactly when a criterion does, and that the
+taxonomy entry (`src/taxonomy/rules.rs`) says the same criterion and level.
+
+A rule without a primary criterion is a best practice: it is reported without a criterion
+(`wcag_criterion` is empty), runs at every conformance level, and its taxonomy entry carries no
+criterion. These are the eight best-practice rules of `a11y-rules`: `landmarks/not-top-level`,
+`landmarks/banner-duplicate`, `landmarks/contentinfo-duplicate`, `landmarks/content-outside`,
+`aria/role-redundant`, `lists/role-redundant`, `patterns/tooltip-unreferenced` and
+`frames/cross-origin`. They are review findings, so they never cost score points. With
+`patterns/tooltip-unreferenced` no longer reported under 1.4.13, that criterion counts as manual
+review.
 
 The picks that are not self-evident:
 
@@ -21,10 +32,9 @@ The picks that are not self-evident:
 | `zoom/viewport-*` | 1.4.4 | 1.4.4 | All viewport findings sit together under 1.4.4. |
 | `headings/h1-missing` | 1.3.1 | 1.3.1, 2.4.1, 2.4.6 | The finding names 1.3.1 but is a best practice; the taxonomy entry carries no criterion on purpose (#779). |
 
-Every shared rule is reported under a criterion `Meta.wcag` lists (the maintainer adopted
-barrierlab's criteria for `frames/name-missing`, now 4.1.2, and `images/server-side-map`, now
-2.1.1). The only exceptions are rules whose `Meta.wcag` is empty; the test pins those, so a
-criterion added in barrierlab fails the test until it is compared.
+The picks above are `a11y-rules`' own (`primary_wcag`); `frames/name-missing` is 4.1.2 and
+`images/server-side-map` 2.1.1. `headings/h1-missing` is the one rule whose taxonomy entry has
+no criterion although `a11y-rules` names 1.3.1 (#779); the test pins it.
 
 Differences in behaviour from the auditmysite rules the shared rules replaced (for example
 multiple `h1` is a `REVIEW`, a missing navigation/banner/contentinfo landmark is a `REVIEW`,

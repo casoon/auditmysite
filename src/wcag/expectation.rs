@@ -84,8 +84,8 @@ pub fn expected_rules(
 /// Lowest level at which the registered rule runs; `None` for an id no
 /// registration knows.
 pub fn registered_min_level(rule_id: &str) -> Option<WcagLevel> {
-    if let Some(rule) = SHARED_RULES.iter().find(|r| r.id == rule_id) {
-        return Some(rule.level);
+    if SHARED_RULES.iter().any(|r| r.id == rule_id) {
+        return Some(crate::wcag::shared::min_level_of(rule_id));
     }
     if let Some(rule) = TREE_RULES.iter().find(|r| r.axe_id == rule_id) {
         return Some(rule.min_level);

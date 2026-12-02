@@ -192,8 +192,9 @@ pub fn canonical_rule_ids() -> BTreeSet<String> {
 }
 
 /// The WCAG success criterion each canonical rule id reports
-/// (`Violation::rule`): the `id` of its `RuleMetadata`, the `criterion` of its
-/// `SharedRule`. A rule whose criterion is only passed at run time
+/// (`Violation::rule`): the `id` of its `RuleMetadata`, the primary criterion
+/// `a11y-rules` names for a shared rule (none for a best-practice rule, #1119).
+/// A rule whose criterion is only passed at run time
 /// (`iframe_rules.rs`' composite check) is absent.
 pub fn canonical_rule_criteria() -> std::collections::BTreeMap<String, String> {
     let mut criteria = std::collections::BTreeMap::new();
@@ -202,9 +203,10 @@ pub fn canonical_rule_criteria() -> std::collections::BTreeMap<String, String> {
             criteria.insert(axe_id, id);
         }
     }
-    let shared = std::fs::read_to_string(shared_rules_file()).expect("cannot read shared.rs");
-    for (id, criterion) in struct_field_pairs(&shared, "SharedRule {", "id", "criterion") {
-        criteria.insert(id, criterion);
+    for rule in auditmysite::wcag::shared::SHARED_RULES {
+        if let Some(criterion) = auditmysite::wcag::shared::criterion_of(rule.id) {
+            criteria.insert(rule.id.to_string(), criterion.to_string());
+        }
     }
     criteria
 }

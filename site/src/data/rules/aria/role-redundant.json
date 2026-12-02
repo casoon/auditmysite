@@ -5,8 +5,6 @@
   "title": "Redundant ARIA role",
   "outcome": "hint-only",
   "area": "Accessibility, Technical Robustness",
-  "criterion": "4.1.2",
-  "level": "A",
   "axe_id": "redundant-role",
   "severity": "low",
   "user_impact": "No immediate user harm, but an unnecessary risk of inconsistency in future changes.",

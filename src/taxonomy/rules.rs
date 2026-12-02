@@ -1392,8 +1392,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::VisualPresentation,
         issue_class: IssueClass::Weak,
         severity: Severity::Medium,
-        external_ref: Some("WCAG 1.4.13"),
-        external_level: Some("AA"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("content-on-hover-focus"),
         score_impact: ScoreImpact {
             base_penalty: 2.0,
@@ -1873,8 +1874,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::TechnicalRobustness,
         issue_class: IssueClass::Informational,
         severity: Severity::Medium,
-        external_ref: Some("WCAG 4.1.2"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("frame-tested"),
         score_impact: ScoreImpact {
             base_penalty: 0.0,
@@ -2026,8 +2028,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::StructureSemantics,
         issue_class: IssueClass::Invalid,
         severity: Severity::Medium,
-        external_ref: Some("WCAG 1.3.1"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("landmarks/not-top-level"),
         score_impact: ScoreImpact {
             base_penalty: 1.0,
@@ -2042,8 +2045,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::StructureSemantics,
         issue_class: IssueClass::Invalid,
         severity: Severity::Medium,
-        external_ref: Some("WCAG 1.3.1"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("landmark-no-duplicate-banner"),
         score_impact: ScoreImpact {
             base_penalty: 1.0,
@@ -2058,8 +2062,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::StructureSemantics,
         issue_class: IssueClass::Invalid,
         severity: Severity::Medium,
-        external_ref: Some("WCAG 1.3.1"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("landmark-no-duplicate-contentinfo"),
         score_impact: ScoreImpact {
             base_penalty: 1.0,
@@ -2672,8 +2677,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::TechnicalRobustness,
         issue_class: IssueClass::Invalid,
         severity: Severity::Low,
-        external_ref: Some("WCAG 4.1.2"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("redundant-role"),
         score_impact: ScoreImpact {
             base_penalty: 0.3,
@@ -2720,8 +2726,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::TechnicalRobustness,
         issue_class: IssueClass::Invalid,
         severity: Severity::Low,
-        external_ref: Some("WCAG 4.1.2"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("redundant-role"),
         score_impact: ScoreImpact {
             base_penalty: 0.3,
@@ -2752,8 +2759,9 @@ pub static RULES: &[Rule] = &[
         subcategory: Subcategory::StructureSemantics,
         issue_class: IssueClass::Missing,
         severity: Severity::Medium,
-        external_ref: Some("WCAG 1.3.1"),
-        external_level: Some("A"),
+        // Best practice, no success criterion: a11y-rules reports no primary criterion (#1119).
+        external_ref: None,
+        external_level: None,
         axe_id: Some("region"),
         score_impact: ScoreImpact {
             base_penalty: 1.5,
@@ -2960,7 +2968,7 @@ mod tests {
     }
 
     /// Jede geteilte Kennung hat einen eigenen Eintrag mit dem
-    /// Kriterium, das `SHARED_RULES` führt — ohne ihn fiele sie in einen
+    /// Kriterium von `a11y-rules` — ohne ihn fiele sie in einen
     /// Sammelbucket und verschmölze mit fremden Befunden.
     #[test]
     fn test_shared_rules_have_their_own_taxonomy_entry() {
@@ -2968,11 +2976,11 @@ mod tests {
             let rule = RuleLookup::by_id(shared.id)
                 .unwrap_or_else(|| panic!("{} has no taxonomy rule", shared.id));
             // Best practice without a success criterion: the register claims
-            // none, although `SHARED_RULES` carries 1.3.1 for the output (#779).
+            // none, although `a11y-rules` names 1.3.1 as its primary one (#779).
             let expected = if shared.id == "headings/h1-missing" {
                 None
             } else {
-                Some(format!("WCAG {}", shared.criterion))
+                crate::wcag::shared::criterion_of(shared.id).map(|c| format!("WCAG {c}"))
             };
             assert_eq!(
                 rule.external_ref,

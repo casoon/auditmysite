@@ -5,8 +5,6 @@
   "title": "Tooltip not referenced by its trigger",
   "outcome": "hint-only",
   "area": "Accessibility, Visual Presentation",
-  "criterion": "1.4.13",
-  "level": "AA",
   "axe_id": "content-on-hover-focus",
   "severity": "medium",
   "user_impact": "Screen reader users are never told the tooltip text, because nothing points to it.",
