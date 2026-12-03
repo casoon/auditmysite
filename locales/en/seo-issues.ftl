@@ -62,6 +62,7 @@ seo-technical-form-password-autocomplete =
        *[other] fields
     } have autocomplete disabled or misconfigured
 seo-technical-www-no-redirect = Both { $primary } and { $alternative } serve content (HTTP 200). Add a 301 redirect from the alternative to the primary to prevent duplicate content.{ $note }
+seo-technical-www-no-redirect-status = { $alternative } answers with HTTP { $status } instead of redirecting to { $primary }. Visitors, links and bookmarks that use this variant do not reach the site. Redirect it with 301 to { $primary }.
 seo-technical-www-note-canonical-ok = {" "}Canonical tag is set correctly, but a 301 is still recommended — canonicals are hints, not directives.
 seo-technical-www-note-canonical-other = {" "}Additionally, canonical does not point to the primary domain.
 seo-technical-www-note-canonical-none = {" "}No canonical tag found.

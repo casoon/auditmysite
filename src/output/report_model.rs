@@ -963,8 +963,8 @@ pub struct PageHealthPresentation {
     pub html_issues: Vec<(String, u32, String, String)>,
     /// (canonical status `executed`/`failed`/`skipped`, localized detail)
     pub html_validator: Option<(String, String)>,
-    /// (www_status_label, non_www_label, is_consolidated)
-    pub www_status: Option<(String, String, bool)>,
+    /// (other host variant, its HTTP status, redirects to the audited host)
+    pub www_status: Option<(String, u16, bool)>,
     /// (status, is_soft_404)
     pub soft_404: Option<(u16, bool)>,
     pub has_any_issue: bool,

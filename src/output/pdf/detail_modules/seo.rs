@@ -357,15 +357,12 @@ pub(in crate::output::pdf) fn render_page_health(
         builder = builder.add_component(html_validator_callout(status, detail, &validator_title));
     }
 
-    // www consolidation
-    if let Some((www_label, non_www_label, is_ok)) = &ph.www_status {
+    // www consolidation: the other host variant and its answer
+    if let Some((alternative, status, is_ok)) = &ph.www_status {
         let icon = if *is_ok { "✓" } else { "✗" };
         builder = builder.add_component(
-            Callout::info(format!(
-                "www: {} | non-www: {} {}",
-                www_label, non_www_label, icon
-            ))
-            .with_title(i18n.t("pdf-ph-www-title")),
+            Callout::info(format!("{alternative}: HTTP {status} {icon}"))
+                .with_title(i18n.t("pdf-ph-www-title")),
         );
     }
 

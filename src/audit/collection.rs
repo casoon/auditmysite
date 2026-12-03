@@ -222,11 +222,7 @@ pub mod reason {
 /// not qualify the audit (`audit_quality`, decision, batch counts): the page
 /// was measured in full. A lost *page* measurement (headers, links, scripts)
 /// is no side check. See `docs/OUTPUT_CONTRACT.md`.
-pub const SIDE_CHECKS: &[&str] = &[
-    "seo.www_redirect",
-    "seo.page_health.www_consolidation",
-    "security.certificate",
-];
+pub const SIDE_CHECKS: &[&str] = &["seo.www_redirect", "security.certificate"];
 
 /// Whether `collector` is a side check (see [`SIDE_CHECKS`]).
 pub fn is_side_check(collector: &str) -> bool {
@@ -432,7 +428,6 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     &crate::seo::page_health::probes::REDIRECT_CHAIN,
     &crate::seo::page_health::probes::CUSTOM_404,
     &crate::seo::page_health::probes::RESOURCE_CACHE,
-    &crate::seo::page_health::probes::WWW_CONSOLIDATION,
     &crate::seo::page_health::probes::URL_CANONICALIZATION,
     &crate::mobile::MOBILE,
     &crate::patterns::help_mechanisms::HELP_MECHANISMS,
@@ -655,7 +650,6 @@ mod tests {
             ("seo.page_health.redirect_chain", probes::transport_failure),
             ("seo.page_health.custom_404", probes::transport_failure),
             ("seo.page_health.resource_cache", probes::valid_empty),
-            ("seo.page_health.www_consolidation", probes::not_applicable),
             (
                 "seo.page_health.url_canonicalization",
                 probes::partial_result,

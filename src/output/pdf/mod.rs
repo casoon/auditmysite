@@ -376,9 +376,7 @@ fn side_check_unanswered_text(source: &str, i18n: &I18n) -> String {
         .split(',')
         .map(|id| {
             i18n.t(match id {
-                "seo.www_redirect" | "seo.page_health.www_consolidation" => {
-                    "pdf-frame-side-check-www"
-                }
+                "seo.www_redirect" => "pdf-frame-side-check-www",
                 "security.certificate" => "pdf-frame-side-check-certificate",
                 _ => "pdf-frame-side-check-other",
             })

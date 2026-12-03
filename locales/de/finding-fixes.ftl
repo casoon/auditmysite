@@ -47,7 +47,6 @@ finding-fix-seo-page-health-url-too-deep = Die URL-Struktur auf höchstens fünf
 finding-fix-seo-page-health-dynamic-url = Für indexierbare Inhalte URLs ohne Parameter verwenden oder per Canonical-Link auf die Fassung ohne Parameter verweisen.
 finding-fix-seo-page-health-multiple-redirects = Links und Weiterleitungen direkt auf die Ziel-URL richten, damit eine Anfrage höchstens eine Weiterleitung braucht.
 finding-fix-seo-page-health-redirect = Direkt auf die Ziel-URL verlinken statt auf die weiterleitende, in Navigation, Sitemap und Canonical-Links gleichermaßen.
-finding-fix-seo-page-health-www-not-consolidated = Eine Host-Variante (mit oder ohne www) per 301 auf die andere weiterleiten und diese in Canonical-Links verwenden.
 finding-fix-seo-page-health-trailing-slash-inconsistent = Eine URL-Form festlegen, mit oder ohne abschließenden Schrägstrich, und die andere per 301 weiterleiten.
 finding-fix-seo-page-health-http-not-redirected-to-https = Jede http://-Anfrage per 301 auf dieselbe https://-URL weiterleiten.
 

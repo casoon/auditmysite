@@ -35,7 +35,7 @@ pub use meta::{
 };
 pub use page_health::{
     analyze_page_health, collect_issues, HtmlValidationIssue, HtmlValidationKind,
-    PageHealthAnalysis, UrlCanonicalizationCheck, WwwConsolidation,
+    PageHealthAnalysis, UrlCanonicalizationCheck,
 };
 pub use profile::{build_content_profile, SeoContentProfile};
 pub use robots::{audit_robots_txt, infer_robots_policy, BotClass, RobotsAudit, RobotsGroup};
@@ -606,7 +606,6 @@ mod score_tests {
         use crate::taxonomy::Severity::*;
         let many: Vec<SeoIssue> = [
             "redirect",
-            "www_not_consolidated",
             "trailing_slash_inconsistent",
             "hreflang_invalid",
             "jsonld_invalid",

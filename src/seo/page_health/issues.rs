@@ -527,17 +527,6 @@ pub fn collect_issues(a: &PageHealthAnalysis, en: bool) -> Vec<SeoIssue> {
         );
     }
 
-    if let Some(ref www) = a.www_consolidation {
-        if !www.is_consolidated {
-            add(
-                "www_not_consolidated",
-                Severity::Medium,
-                "page-health-www-not-consolidated",
-                &[],
-            );
-        }
-    }
-
     if let Some(ref canon) = a.url_canonicalization {
         if canon.trailing_slash_inconsistent == Some(true) {
             add(

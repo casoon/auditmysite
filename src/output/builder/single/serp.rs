@@ -38,6 +38,7 @@ pub(super) fn build_serp_presentation(
 pub(super) fn build_page_health_presentation(
     i18n: &I18n,
     ph: &crate::seo::PageHealthAnalysis,
+    www: Option<&crate::seo::technical::WwwRedirectCheck>,
 ) -> PageHealthPresentation {
     let locale = i18n.locale();
     let en = is_english(i18n);
@@ -106,16 +107,12 @@ pub(super) fn build_page_health_presentation(
         },
     ));
 
-    let www_status = ph.www_consolidation.as_ref().map(|w| {
-        let www_label = w
-            .www_status
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| "—".to_string());
-        let non_www_label = w
-            .non_www_status
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| "—".to_string());
-        (www_label, non_www_label, w.is_consolidated)
+    let www_status = www.map(|w| {
+        (
+            w.alternative.clone(),
+            w.alternative_status,
+            w.redirects_to_primary,
+        )
     });
 
     let soft_404 = ph.soft_404_status.map(|s| (s, ph.is_soft_404));

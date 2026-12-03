@@ -980,12 +980,6 @@ mod tests {
                         "alternate_host_unreachable",
                     ),
                     record_of(
-                        "seo.page_health.www_consolidation",
-                        "seo",
-                        CollectionState::Failed,
-                        "alternate_host_unreachable",
-                    ),
-                    record_of(
                         "security.certificate",
                         "security",
                         CollectionState::Failed,

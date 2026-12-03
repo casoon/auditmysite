@@ -68,8 +68,6 @@ pub struct PageHealthAnalysis {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redirect_chain: Vec<RedirectHop>,
 
-    /// www ↔ non-www redirect configuration
-    pub www_consolidation: Option<WwwConsolidation>,
     /// Trailing-slash and http→https redirect consistency (#542)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url_canonicalization: Option<UrlCanonicalizationCheck>,
@@ -274,23 +272,6 @@ pub struct ContentTypeFinding {
     pub expected: String,
     /// Actual Content-Type header value, if any
     pub actual: Option<String>,
-}
-
-/// www ↔ non-www redirect configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WwwConsolidation {
-    /// HTTP status of the www variant
-    pub www_status: Option<u16>,
-    /// HTTP status of the non-www variant
-    pub non_www_status: Option<u16>,
-    /// www redirects to non-www
-    pub www_redirects_to_non_www: bool,
-    /// non-www redirects to www
-    pub non_www_redirects_to_www: bool,
-    /// Canonical variant: "www", "non-www", or "inconsistent"
-    pub canonical_variant: String,
-    /// True when one variant properly redirects to the other
-    pub is_consolidated: bool,
 }
 
 /// Trailing-slash and http→https redirect consistency (#542).
@@ -792,14 +773,6 @@ mod tests {
             url_path_depth: 8,
             url_has_query_params: true,
             redirect_count: 3,
-            www_consolidation: Some(WwwConsolidation {
-                www_status: None,
-                non_www_status: None,
-                www_redirects_to_non_www: false,
-                non_www_redirects_to_www: false,
-                canonical_variant: "inconsistent".to_string(),
-                is_consolidated: false,
-            }),
             url_canonicalization: Some(UrlCanonicalizationCheck {
                 trailing_slash_variant_status: Some(200),
                 trailing_slash_inconsistent: Some(true),

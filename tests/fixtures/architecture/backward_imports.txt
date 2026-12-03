@@ -53,7 +53,7 @@ src/seo/mod.rs 4
 src/seo/module.rs 3
 src/seo/page_health.rs 1
 src/seo/page_health/dom.rs 2
-src/seo/page_health/probes.rs 4
+src/seo/page_health/probes.rs 3
 src/seo/robots.rs 2
 src/seo/schema.rs 7
 src/seo/schema_parity.rs 6

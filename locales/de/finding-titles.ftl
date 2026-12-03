@@ -121,7 +121,6 @@ finding-title-seo-page-health-sync-head-scripts = Blockierende Skripte im Head
 finding-title-seo-page-health-trailing-slash-inconsistent = Uneinheitlicher Schrägstrich am URL-Ende
 finding-title-seo-page-health-url-too-deep = URL zu tief verschachtelt
 finding-title-seo-page-health-url-too-long = URL zu lang
-finding-title-seo-page-health-www-not-consolidated = www-Variante nicht zusammengeführt
 
 ## Security headers
 finding-title-security-headers-missing-https = HTTPS fehlt

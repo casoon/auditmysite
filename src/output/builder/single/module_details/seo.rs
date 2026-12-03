@@ -518,10 +518,9 @@ pub(super) fn build_seo_details(
             tracking_summary: tracking_summary_rows(normalized, s, i18n),
             tracking_summary_text: build_tracking_summary_text(i18n, &s.technical),
             profile,
-            page_health: s
-                .page_health
-                .as_ref()
-                .map(|p| build_page_health_presentation(i18n, p)),
+            page_health: s.page_health.as_ref().map(|p| {
+                build_page_health_presentation(i18n, p, s.technical.www_redirect.as_ref())
+            }),
             // Re-derive SERP signals in the report locale; `s.serp` is canonical
             // English for JSON, the PDF localizes here (#406).
             serp: s.serp.as_ref().map(|_| {
