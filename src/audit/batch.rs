@@ -635,16 +635,17 @@ fn collect_internal_link_targets(reports: &[AuditReport]) -> HashSet<String> {
 /// The one source for the batch orphan-page list (and its 2.4.5 count) and the
 /// URL matrix's inbound links (#1039).
 pub(crate) fn inbound_link_counts(reports: &[AuditReport]) -> Vec<usize> {
+    let keys = PageKeys::of(reports);
     let mut sources_by_target: HashMap<String, HashSet<String>> = HashMap::new();
     for report in reports {
-        let (Some(source), Ok(base)) = (normalize_url(&report.url), Url::parse(&report.url)) else {
+        let (Some(source), Some(base)) = (normalize_url(&report.url), document_url(report)) else {
             continue;
         };
         let Some(seo) = &report.discoverability.seo else {
             continue;
         };
         for target in &seo.technical.internal_link_targets {
-            if let Some(normalized) = resolve_link_target(&base, target) {
+            if let Some(normalized) = resolve_link_target(&base, target).map(|u| keys.page(u)) {
                 if normalized != source {
                     sources_by_target
                         .entry(normalized)
@@ -662,6 +663,57 @@ pub(crate) fn inbound_link_counts(reports: &[AuditReport]) -> Vec<usize> {
                 .map_or(0, HashSet::len)
         })
         .collect()
+}
+
+/// The audited pages by the URL the batch requested, also under the URL their
+/// navigation ended at. A sitemap that lists `http://` URLs, or paths that
+/// redirect, is audited under those URLs, while links and the fetched
+/// homepage point where the redirect leads; without this mapping every page
+/// of such a sitemap was unreachable from the homepage, the homepage included.
+struct PageKeys(HashMap<String, String>);
+
+impl PageKeys {
+    fn of(reports: &[AuditReport]) -> Self {
+        let mut keys = HashMap::new();
+        let requested = |r: &AuditReport| normalize_url(&r.url);
+        for report in reports {
+            let ended = report
+                .accessibility
+                .execution
+                .navigation
+                .final_url
+                .as_deref()
+                .and_then(normalize_url);
+            if let (Some(requested), Some(ended)) = (requested(report), ended) {
+                keys.entry(ended).or_insert(requested);
+            }
+        }
+        // A requested URL always stands for its own page, even when another
+        // page redirects to it.
+        for url in reports.iter().filter_map(requested) {
+            keys.insert(url.clone(), url);
+        }
+        Self(keys)
+    }
+
+    /// The requested URL of the audited page a normalized URL stands for, or
+    /// the URL itself.
+    fn page(&self, url: String) -> String {
+        self.0.get(&url).cloned().unwrap_or(url)
+    }
+}
+
+/// The URL a page's relative links resolve against: the document the
+/// navigation ended at, else the requested one.
+fn document_url(report: &AuditReport) -> Option<Url> {
+    report
+        .accessibility
+        .execution
+        .navigation
+        .final_url
+        .as_deref()
+        .and_then(|u| Url::parse(u).ok())
+        .or_else(|| Url::parse(&report.url).ok())
 }
 
 /// Resolve one raw internal-link-target string (as extracted from a page —
@@ -716,7 +768,8 @@ async fn fetch_homepage_links(url: &str, reports: &[AuditReport]) -> Option<Craw
     let client = build_browser_client(15).ok()?;
     let response = client.get(url).send().await.ok()?.error_for_status().ok()?;
     let final_url = response.url().to_string();
-    let start = normalize_url(&final_url)?;
+    let keys = PageKeys::of(reports);
+    let start = keys.page(normalize_url(&final_url)?);
     if reports
         .iter()
         .any(|r| normalize_url(&r.url).as_deref() == Some(start.as_str()))
@@ -733,7 +786,11 @@ async fn fetch_homepage_links(url: &str, reports: &[AuditReport]) -> Option<Craw
     Some(CrawlStart {
         url: start,
         source: "fetched_homepage",
-        links: internal.iter().filter_map(|l| normalize_url(l)).collect(),
+        links: internal
+            .iter()
+            .filter_map(|l| normalize_url(l))
+            .map(|l| keys.page(l))
+            .collect(),
     })
 }
 
@@ -804,12 +861,13 @@ fn compute_crawl_depths(start: &CrawlStart, reports: &[AuditReport]) -> HashMap<
         .filter_map(|r| normalize_url(&r.url))
         .collect();
 
+    let keys = PageKeys::of(reports);
     let mut adjacency: HashMap<String, Vec<String>> = HashMap::new();
     for report in reports {
         let Some(source) = normalize_url(&report.url) else {
             continue;
         };
-        let Some(base) = Url::parse(&report.url).ok() else {
+        let Some(base) = document_url(report) else {
             continue;
         };
         let Some(seo) = &report.discoverability.seo else {
@@ -817,7 +875,7 @@ fn compute_crawl_depths(start: &CrawlStart, reports: &[AuditReport]) -> HashMap<
         };
         let neighbors = adjacency.entry(source).or_default();
         for target in &seo.technical.internal_link_targets {
-            if let Some(normalized) = resolve_link_target(&base, target) {
+            if let Some(normalized) = resolve_link_target(&base, target).map(|u| keys.page(u)) {
                 if audited_urls.contains(&normalized) {
                     neighbors.push(normalized);
                 }
@@ -1924,6 +1982,38 @@ mod tests {
         );
         // The audited spelling is untouched: a reader joins by normalising.
         assert_eq!(reports[1].url, "https://example.com/a/");
+    }
+
+    /// A sitemap of `http://` URLs that redirect to `https://`
+    /// (tele-media-gmbh.de): the pages are audited under the requested URL,
+    /// links and the homepage point at the final one. Every page must still
+    /// be reachable, the homepage at depth 0.
+    #[test]
+    fn crawl_depths_follow_redirected_sitemap_urls() {
+        let redirected = |url: &str, targets: &[&str]| {
+            let mut report = report_with_links(url, targets);
+            report.accessibility.execution.navigation.final_url =
+                Some(url.replace("http://", "https://"));
+            report
+        };
+        let reports = vec![
+            redirected("http://example.com/", &["https://example.com/a", "/b"]),
+            redirected("http://example.com/a", &["https://example.com/"]),
+            redirected("http://example.com/b", &[]),
+        ];
+        let keys = PageKeys::of(&reports);
+        let start = CrawlStart {
+            url: keys.page("https://example.com/".to_string()),
+            source: "audited_homepage",
+            links: Vec::new(),
+        };
+        let sitemap_urls: Vec<String> = reports.iter().map(|r| r.url.clone()).collect();
+        let diag = build_crawl_depth_diagnostics(&start, &sitemap_urls, &reports);
+        assert!(diag.unreachable_pages.is_empty(), "{diag:?}");
+        assert_eq!(diag.depth_histogram.get(&0), Some(&1));
+        assert_eq!(diag.depth_histogram.get(&1), Some(&2));
+        // The homepage is linked from /a under its final URL.
+        assert_eq!(inbound_link_counts(&reports), vec![1, 1, 1]);
     }
 
     #[test]
