@@ -323,3 +323,5 @@ through 1.4.0 Business Source License 1.1. See [NOTICE](NOTICE).
 - Browser automation via [chromiumoxide](https://github.com/mattsse/chromiumoxide)
 - PDF reports via [renderreport](https://github.com/casoon/renderreport)
 - WCAG 2.2 reference material from [W3C](https://www.w3.org/TR/WCAG22/)
+
+Built and maintained by [Jörn Seidel](https://www.casoon.de/joern-seidel/) ([CASOON](https://www.casoon.de/)). The project is discussed in an article on Insights (in German): [Webseiten-Check: Manuell vs. automatisiert – wo der Unterschied liegt](https://insights.casoon.de/artikel/webseiten-check-manuell-vs-automatisiert/).
