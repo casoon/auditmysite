@@ -62,6 +62,7 @@ seo-technical-form-password-autocomplete =
        *[other] Passwortfelder
     } haben autocomplete deaktiviert oder fehlkonfiguriert
 seo-technical-www-no-redirect = Sowohl { $primary } als auch { $alternative } liefern Inhalt (HTTP 200). Richte eine 301-Weiterleitung von der Alternative auf die primäre Variante ein, um Duplicate Content zu vermeiden.{ $note }
+seo-technical-www-no-redirect-status = { $alternative } antwortet mit HTTP { $status }, statt auf { $primary } weiterzuleiten. Besucher, Links und Lesezeichen mit dieser Variante erreichen die Website nicht. Leite sie per 301 auf { $primary } weiter.
 seo-technical-www-note-canonical-ok = {" "}Canonical-Tag ist korrekt gesetzt, ein 301 wird dennoch empfohlen — Canonicals sind Hinweise, keine Direktiven.
 seo-technical-www-note-canonical-other = {" "}Zusätzlich zeigt das Canonical nicht auf die primäre Domain.
 seo-technical-www-note-canonical-none = {" "}Kein Canonical-Tag gefunden.

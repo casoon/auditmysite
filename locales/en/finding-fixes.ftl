@@ -47,7 +47,6 @@ finding-fix-seo-page-health-url-too-deep = Flatten the URL structure to at most 
 finding-fix-seo-page-health-dynamic-url = Use URLs without parameters for indexable content, or point a canonical link to the version without parameters.
 finding-fix-seo-page-health-multiple-redirects = Point links and redirects straight at the final URL so a request needs at most one redirect.
 finding-fix-seo-page-health-redirect = Link straight to the final URL instead of the redirecting one, in the navigation, the sitemap and canonical links alike.
-finding-fix-seo-page-health-www-not-consolidated = Redirect one host variant (with or without www) with 301 to the other and use that one in canonical links.
 finding-fix-seo-page-health-trailing-slash-inconsistent = Settle on one URL form, with or without a trailing slash, and redirect the other with 301.
 finding-fix-seo-page-health-http-not-redirected-to-https = Redirect every http:// request with 301 to the same https:// URL.
 

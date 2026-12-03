@@ -109,8 +109,6 @@ fn export_confidence_notes(records: &mut Vec<Value>, lang: &str, i18n: &I18n) {
     // unknown id, repeated ids, and a mix.
     for source in [
         "seo.www_redirect",
-        "seo.page_health.www_consolidation",
-        "seo.www_redirect,seo.page_health.www_consolidation",
         "security.certificate",
         "other.check",
         "other.check,another.check",

@@ -7,7 +7,7 @@
 use super::issues::cache_reason_text;
 use super::{
     collect_issues, ContentTypeFinding, Custom404Check, PageHealthAnalysis, ResourceCacheAudit,
-    ResourceCacheFinding, UrlCanonicalizationCheck, WwwConsolidation,
+    ResourceCacheFinding, UrlCanonicalizationCheck,
 };
 use serde_json::json;
 
@@ -384,28 +384,6 @@ pub(super) fn scenarios() -> Vec<(String, PageHealthAnalysis)> {
 
     push(
         &mut v,
-        "www=None".to_string(),
-        Box::new(|a| a.www_consolidation = None),
-    );
-    for consolidated in [false, true] {
-        push(
-            &mut v,
-            format!("www is_consolidated={consolidated}"),
-            Box::new(move |a| {
-                a.www_consolidation = Some(WwwConsolidation {
-                    www_status: None,
-                    non_www_status: None,
-                    www_redirects_to_non_www: false,
-                    non_www_redirects_to_www: false,
-                    canonical_variant: "inconsistent".to_string(),
-                    is_consolidated: consolidated,
-                });
-            }),
-        );
-    }
-
-    push(
-        &mut v,
         "canonicalization=None".to_string(),
         Box::new(|a| a.url_canonicalization = None),
     );
@@ -505,14 +483,6 @@ pub(super) fn scenarios() -> Vec<(String, PageHealthAnalysis)> {
             a.redirect_count = 3;
             a.charset_header = Some("iso-8859-1".to_string());
             a.declared_charset = Some("UTF-8".to_string());
-            a.www_consolidation = Some(WwwConsolidation {
-                www_status: None,
-                non_www_status: None,
-                www_redirects_to_non_www: false,
-                non_www_redirects_to_www: false,
-                canonical_variant: "inconsistent".to_string(),
-                is_consolidated: false,
-            });
             a.url_canonicalization = Some(UrlCanonicalizationCheck {
                 trailing_slash_variant_status: Some(200),
                 trailing_slash_inconsistent: Some(true),

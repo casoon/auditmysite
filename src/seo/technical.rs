@@ -124,9 +124,11 @@ pub struct WwwRedirectCheck {
     pub primary: String,
     /// The alternative variant (www ↔ non-www)
     pub alternative: String,
-    /// HTTP status code returned by the alternative
+    /// HTTP status of the alternative's last answer: the redirect to the
+    /// primary host, or the answer that does not lead there (redirects that
+    /// stay on the alternative host are followed)
     pub alternative_status: u16,
-    /// Does the alternative redirect (301/302/308) to the primary?
+    /// Does the alternative redirect (301/302/307/308) to the primary host?
     pub redirects_to_primary: bool,
     /// Does the page canonical point to the primary domain? None if no canonical.
     pub canonical_matches_primary: Option<bool>,
@@ -728,7 +730,20 @@ pub fn collect_technical_issues(t: &TechnicalSeo, en: bool) -> Vec<SeoIssue> {
     }
 
     if let Some(ref check) = t.www_redirect {
-        if !check.redirects_to_primary && check.alternative_status == 200 {
+        if !check.redirects_to_primary && check.alternative_status != 200 {
+            push_issue(
+                &mut issues,
+                "www_no_redirect",
+                Severity::Medium,
+                "seo-technical-www-no-redirect-status",
+                &[
+                    ("primary", txt(&check.primary)),
+                    ("alternative", txt(&check.alternative)),
+                    ("status", num(check.alternative_status)),
+                ],
+                en,
+            );
+        } else if !check.redirects_to_primary {
             let canonical_note = canonical::www_note_key(check.canonical_matches_primary);
             push_issue(
                 &mut issues,
@@ -804,40 +819,21 @@ async fn check_www_redirect(
         return (Collected::Failed(reason::HTTP_REQUEST_FAILED), None);
     };
 
-    let response = match client.head(&alternative).send().await {
-        Ok(r) => r,
-        Err(e) => {
-            // The alternative host not answering is no measured status.
-            tracing::debug!("www-redirect check failed for {}: {}", alternative, e);
-            return (
-                Collected::Failed(reason::ALTERNATE_HOST_UNREACHABLE),
-                Some(WwwAlternateUnanswered {
-                    primary,
-                    alternative,
-                }),
-            );
-        }
-    };
-
-    let status = response.status().as_u16();
-    let redirects_to_primary = if matches!(status, 301 | 302 | 307 | 308) {
-        response
-            .headers()
-            .get(reqwest::header::LOCATION)
-            .and_then(|v| v.to_str().ok())
-            .map(|loc| {
-                // Location may be absolute or relative; check if it resolves to primary host
-                if let Ok(loc_url) = url::Url::parse(loc) {
-                    loc_url.host_str() == Some(&primary_host)
-                } else {
-                    // relative redirect — stays on same host
-                    false
-                }
-            })
-            .unwrap_or(false)
-    } else {
-        false
-    };
+    let (status, redirects_to_primary) =
+        match follow_alternative(&client, &alternative, &primary_host).await {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                // The alternative host not answering is no measured status.
+                tracing::debug!("www-redirect check failed for {}: {}", alternative, e);
+                return (
+                    Collected::Failed(reason::ALTERNATE_HOST_UNREACHABLE),
+                    Some(WwwAlternateUnanswered {
+                        primary,
+                        alternative,
+                    }),
+                );
+            }
+        };
 
     (
         Collected::Measured(WwwRedirectCheck {
@@ -849,6 +845,67 @@ async fn check_www_redirect(
         }),
         None,
     )
+}
+
+/// Redirects followed on the alternative host before its answer is judged.
+const MAX_ALTERNATE_HOPS: usize = 5;
+
+/// Where one answer of the alternative host leads.
+#[derive(Debug, PartialEq, Eq)]
+enum AlternateHop {
+    /// A redirect onto the primary host.
+    Primary,
+    /// A redirect that stays on the alternative host (another path or scheme).
+    Follow(url::Url),
+    /// Any other answer: content, an error, or a redirect elsewhere.
+    Final,
+}
+
+fn alternate_hop(
+    current: &url::Url,
+    status: u16,
+    location: Option<&str>,
+    primary_host: &str,
+) -> AlternateHop {
+    if !matches!(status, 301 | 302 | 307 | 308) {
+        return AlternateHop::Final;
+    }
+    let Some(target) = location.and_then(|loc| current.join(loc).ok()) else {
+        return AlternateHop::Final;
+    };
+    match target.host_str() {
+        Some(host) if host == primary_host => AlternateHop::Primary,
+        Some(host) if Some(host) == current.host_str() => AlternateHop::Follow(target),
+        _ => AlternateHop::Final,
+    }
+}
+
+/// The alternative's last status and whether it leads to the primary host.
+/// A server that refuses `HEAD` (405, 501) is asked again with `GET`.
+async fn follow_alternative(
+    client: &reqwest::Client,
+    alternative: &str,
+    primary_host: &str,
+) -> std::result::Result<(u16, bool), reqwest::Error> {
+    let mut current = url::Url::parse(alternative).expect("alternate_host builds a valid URL");
+    let mut status = 0;
+    for _ in 0..=MAX_ALTERNATE_HOPS {
+        let mut response = client.head(current.clone()).send().await?;
+        if matches!(response.status().as_u16(), 405 | 501) {
+            response = client.get(current.clone()).send().await?;
+        }
+        status = response.status().as_u16();
+        let location = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|v| v.to_str().ok());
+        match alternate_hop(&current, status, location, primary_host) {
+            AlternateHop::Primary => return Ok((status, true)),
+            AlternateHop::Follow(next) => current = next,
+            AlternateHop::Final => return Ok((status, false)),
+        }
+    }
+    Ok((status, false))
 }
 
 /// `x-default` present, and no own-language self reference, over the page's
@@ -2244,6 +2301,67 @@ pub(crate) mod counter_cases {
         assert!(types(&technical).is_empty());
     }
 
+    /// #939: a redirect counts when it lands on the primary host; redirects on
+    /// the alternative host are followed, relative ones included, and a
+    /// redirect to a third host is a final answer.
+    pub(crate) fn alternate_hops() {
+        let alt = url::Url::parse("https://www.example.com/page").unwrap();
+        let hop = |status, location| alternate_hop(&alt, status, location, "example.com");
+        assert_eq!(
+            hop(301, Some("https://example.com/page")),
+            AlternateHop::Primary
+        );
+        assert_eq!(
+            hop(308, Some("/page/")),
+            AlternateHop::Follow(url::Url::parse("https://www.example.com/page/").unwrap())
+        );
+        assert_eq!(
+            hop(302, Some("https://other.example/")),
+            AlternateHop::Final
+        );
+        assert_eq!(hop(301, None), AlternateHop::Final);
+        assert_eq!(hop(200, None), AlternateHop::Final);
+        assert_eq!(hop(404, Some("https://example.com/")), AlternateHop::Final);
+    }
+
+    /// #939: a variant that answers without leading to the primary host is
+    /// one `www_no_redirect` finding; 200 reads as duplicate content, any
+    /// other status names it.
+    pub(crate) fn no_redirect_issue_by_status() {
+        let issue = |status, redirects_to_primary| {
+            let technical = TechnicalSeo {
+                www_redirect: Some(WwwRedirectCheck {
+                    primary: "https://example.com/".to_string(),
+                    alternative: "https://www.example.com/".to_string(),
+                    alternative_status: status,
+                    redirects_to_primary,
+                    canonical_matches_primary: Some(true),
+                }),
+                ..TechnicalSeo::default()
+            };
+            collect_technical_issues(&technical, true)
+                .into_iter()
+                .filter(|i| i.issue_type.starts_with("www_"))
+                .map(|i| (i.issue_type, i.message))
+                .collect::<Vec<_>>()
+        };
+        assert!(issue(301, true).is_empty());
+        let duplicate = issue(200, false);
+        assert_eq!(duplicate.len(), 1);
+        assert!(duplicate[0].1.contains("HTTP 200"), "{}", duplicate[0].1);
+        for status in [404, 503, 302] {
+            let other = issue(status, false);
+            assert_eq!(other.len(), 1);
+            assert_eq!(other[0].0, "www_no_redirect");
+            assert!(
+                other[0].1.contains(&format!("HTTP {status}")),
+                "{}",
+                other[0].1
+            );
+            assert!(!other[0].1.contains("duplicate"), "{}", other[0].1);
+        }
+    }
+
     /// Unread browser state stays unset instead of reading "none".
     pub(crate) fn browser_state() {
         let cookies: Collected<Vec<CookieInventoryItem>> =
@@ -2272,6 +2390,8 @@ pub(crate) mod counter_cases {
         alternate_host_variants();
         unanswered_alternate_host();
         unanswered_issue_follows_the_record();
+        alternate_hops();
+        no_redirect_issue_by_status();
         browser_state();
     }
 }

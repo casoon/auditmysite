@@ -1,5 +1,5 @@
-//! HTTP probes: redirects, custom 404, resource caching, content types,
-//! www/non-www consolidation and URL canonicalization.
+//! HTTP probes: redirects, custom 404, resource caching, content types
+//! and URL canonicalization (the www variant is `technical::check_www_redirect`).
 
 use tracing::debug;
 
@@ -7,7 +7,7 @@ use crate::audit::collection::{reason, Collected, CollectionLog, CollectionMetho
 
 use super::{
     ContentTypeFinding, Custom404Check, PageHealthAnalysis, RedirectHop, ResourceCacheAudit,
-    ResourceCacheFinding, UrlCanonicalizationCheck, WwwConsolidation,
+    ResourceCacheFinding, UrlCanonicalizationCheck,
 };
 
 const fn http_probe(id: &'static str) -> CollectorSpec {
@@ -24,8 +24,6 @@ pub(crate) static HEADERS: CollectorSpec = http_probe("seo.page_health.headers")
 pub(crate) static REDIRECT_CHAIN: CollectorSpec = http_probe("seo.page_health.redirect_chain");
 pub(crate) static CUSTOM_404: CollectorSpec = http_probe("seo.page_health.custom_404");
 pub(crate) static RESOURCE_CACHE: CollectorSpec = http_probe("seo.page_health.resource_cache");
-pub(crate) static WWW_CONSOLIDATION: CollectorSpec =
-    http_probe("seo.page_health.www_consolidation");
 pub(crate) static URL_CANONICALIZATION: CollectorSpec =
     http_probe("seo.page_health.url_canonicalization");
 
@@ -50,14 +48,12 @@ pub(super) async fn run_http_probes(url: &str, a: &mut PageHealthAnalysis, log: 
     let cache_probe_urls = a.resource_cache_probe_urls.clone();
     let (
         custom_404_result,
-        www_result,
         url_canonicalization_result,
         header_result,
         redirect_chain,
         resource_cache,
     ) = tokio::join!(
         probe_custom_404(&probe_url),
-        check_www_consolidation(url),
         check_url_canonicalization(url),
         probe_headers(url),
         follow_redirect_chain(url),
@@ -67,7 +63,6 @@ pub(super) async fn run_http_probes(url: &str, a: &mut PageHealthAnalysis, log: 
     apply_http_probes(
         a,
         log.record(&CUSTOM_404, custom_404_result),
-        log.record(&WWW_CONSOLIDATION, www_result),
         log.record(&URL_CANONICALIZATION, url_canonicalization_result),
         log.record(&HEADERS, header_result),
         log.record(&REDIRECT_CHAIN, redirect_chain),
@@ -78,11 +73,10 @@ pub(super) async fn run_http_probes(url: &str, a: &mut PageHealthAnalysis, log: 
 
 /// Fold the probe results into `a`. A probe that did not measure leaves its
 /// fields unset (`None`): a failed request is no evidence of a missing
-/// header, redirect or consolidation (#777).
+/// header or redirect (#777).
 pub(super) fn apply_http_probes(
     a: &mut PageHealthAnalysis,
     custom_404_result: Collected<Custom404Check>,
-    www_result: Collected<WwwConsolidation>,
     url_canonicalization_result: Collected<UrlCanonicalizationCheck>,
     header_result: Collected<HeaderProbe>,
     redirect_chain: Collected<Vec<(u16, String)>>,
@@ -99,9 +93,6 @@ pub(super) fn apply_http_probes(
         }
         a.custom_404 = Some(check);
     }
-
-    // www consolidation
-    a.www_consolidation = www_result.into_value();
 
     // Trailing-slash and http→https consistency (#542)
     a.url_canonicalization = url_canonicalization_result.into_value();
@@ -508,95 +499,6 @@ fn cache_policy_reason(headers: &reqwest::header::HeaderMap) -> String {
     "short or missing max-age/s-maxage".to_string()
 }
 
-/// Check www ↔ non-www redirect configuration.
-async fn check_www_consolidation(url: &str) -> Collected<WwwConsolidation> {
-    const NOT_APEX_OR_WWW: &str = "host_is_not_apex_or_www";
-    let Some(host) = url::Url::parse(url)
-        .ok()
-        .and_then(|parsed| parsed.host_str().map(str::to_string))
-    else {
-        return Collected::NotApplicable(NOT_APEX_OR_WWW);
-    };
-    let host = host.as_str();
-
-    // Skip IPs, localhost, and subdomains that aren't www
-    if host == "localhost" || host.parse::<std::net::IpAddr>().is_ok() {
-        return Collected::NotApplicable(NOT_APEX_OR_WWW);
-    }
-
-    let (www_url, non_www_url) = if let Some(non_www_host) = host.strip_prefix("www.") {
-        let non_www = url.replacen(host, non_www_host, 1);
-        (url.to_string(), non_www)
-    } else {
-        // Only handle apex domains (e.g. example.com), skip subdomains like api.example.com
-        let parts: Vec<&str> = host.split('.').collect();
-        if parts.len() != 2 {
-            return Collected::NotApplicable(NOT_APEX_OR_WWW);
-        }
-        let www_host = format!("www.{}", host);
-        let www = url.replacen(host, &www_host, 1);
-        (www, url.to_string())
-    };
-
-    let Ok(client) = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(8))
-        .user_agent("auditmysite-probe/1.0")
-        .build()
-    else {
-        return Collected::Failed(reason::HTTP_REQUEST_FAILED);
-    };
-
-    let (www_resp, non_www_resp) = tokio::join!(
-        client.head(&www_url).send(),
-        client.head(&non_www_url).send()
-    );
-    // Consolidation compares both variants: without both answers there is
-    // nothing to compare, and "not consolidated" would be invented.
-    let (Ok(www_resp), Ok(non_www_resp)) = (www_resp, non_www_resp) else {
-        return Collected::Failed(reason::ALTERNATE_HOST_UNREACHABLE);
-    };
-
-    let www_status = Some(www_resp.status().as_u16());
-    let non_www_status = Some(non_www_resp.status().as_u16());
-
-    let location = |resp: &reqwest::Response| {
-        resp.headers()
-            .get("location")
-            .and_then(|v| v.to_str().ok().map(String::from))
-            .unwrap_or_default()
-    };
-    let www_location = location(&www_resp);
-    let non_www_location = location(&non_www_resp);
-
-    let www_redirects = matches!(www_status, Some(301) | Some(302) | Some(307) | Some(308))
-        && !www_location.contains("www.");
-    let non_www_redirects = matches!(
-        non_www_status,
-        Some(301) | Some(302) | Some(307) | Some(308)
-    ) && non_www_location.contains("www.");
-
-    let is_consolidated = www_redirects || non_www_redirects;
-    let canonical_variant = if www_redirects {
-        "non-www".to_string()
-    } else if non_www_redirects {
-        "www".to_string()
-    } else if is_consolidated {
-        "consistent".to_string()
-    } else {
-        "inconsistent".to_string()
-    };
-
-    Collected::Measured(WwwConsolidation {
-        www_status,
-        non_www_status,
-        www_redirects_to_non_www: www_redirects,
-        non_www_redirects_to_www: non_www_redirects,
-        canonical_variant,
-        is_consolidated,
-    })
-}
-
 /// Check trailing-slash and http→https redirect consistency (#542).
 async fn check_url_canonicalization(url: &str) -> Collected<UrlCanonicalizationCheck> {
     const LOCAL_HOST: &str = "host_is_local_or_ip";
@@ -733,7 +635,6 @@ pub(crate) mod counter_cases {
 
     fn applied(
         headers: Collected<HeaderProbe>,
-        www: Collected<WwwConsolidation>,
         canonical: Collected<UrlCanonicalizationCheck>,
     ) -> PageHealthAnalysis {
         let mut a = PageHealthAnalysis {
@@ -744,7 +645,6 @@ pub(crate) mod counter_cases {
         apply_http_probes(
             &mut a,
             Collected::Failed(reason::HTTP_REQUEST_FAILED),
-            www,
             canonical,
             headers,
             Collected::Failed(reason::HTTP_REQUEST_FAILED),
@@ -753,10 +653,9 @@ pub(crate) mod counter_cases {
         a
     }
 
-    const PROBE_ISSUES: [&str; 4] = [
+    const PROBE_ISSUES: [&str; 3] = [
         "http1_only",
         "missing_compression",
-        "www_not_consolidated",
         "http_not_redirected_to_https",
     ];
 
@@ -767,7 +666,7 @@ pub(crate) mod counter_cases {
     /// Every probe failing: none of the transport issues appears, and the
     /// fields stay unset instead of reading "no".
     pub(crate) fn transport_failure() {
-        let a = applied(failed(), failed(), failed());
+        let a = applied(failed(), failed());
         let issues = issue_types(&a);
         for issue in PROBE_ISSUES {
             assert!(
@@ -777,7 +676,6 @@ pub(crate) mod counter_cases {
         }
         assert_eq!(a.uses_http2, None);
         assert_eq!(a.has_compression, None);
-        assert!(a.www_consolidation.is_none());
         assert!(a.url_canonicalization.is_none());
         assert_eq!(a.redirect_count, 0);
         assert_eq!(a.resource_cache.checked_resources, 0);
@@ -792,14 +690,6 @@ pub(crate) mod counter_cases {
                 cache_control: None,
                 server_timing_count: 0,
                 charset_header: None,
-            }),
-            Collected::Measured(WwwConsolidation {
-                www_status: Some(200),
-                non_www_status: Some(200),
-                www_redirects_to_non_www: false,
-                non_www_redirects_to_www: false,
-                canonical_variant: "inconsistent".into(),
-                is_consolidated: false,
             }),
             Collected::Measured(UrlCanonicalizationCheck {
                 trailing_slash_variant_status: None,
@@ -820,7 +710,6 @@ pub(crate) mod counter_cases {
     /// A partial canonicalization check reports only what it measured.
     pub(crate) fn partial_result() {
         let a = applied(
-            failed(),
             failed(),
             Collected::Partial {
                 value: UrlCanonicalizationCheck {
@@ -855,18 +744,6 @@ pub(crate) mod counter_cases {
 
     /// Non-applicable hosts are no failure.
     pub(crate) fn not_applicable() {
-        for url in [
-            "http://localhost:8080/",
-            "https://127.0.0.1/",
-            "https://api.example.com/",
-        ] {
-            let www = tokio_test_block_on(check_www_consolidation(url));
-            assert_eq!(
-                www.state(),
-                crate::audit::collection::CollectionState::NotApplicable,
-                "{url}"
-            );
-        }
         let canonical = tokio_test_block_on(check_url_canonicalization("http://localhost/"));
         assert_eq!(
             canonical.state(),

@@ -121,7 +121,6 @@ finding-title-seo-page-health-sync-head-scripts = Blocking scripts in the head
 finding-title-seo-page-health-trailing-slash-inconsistent = Inconsistent trailing slash
 finding-title-seo-page-health-url-too-deep = URL nested too deeply
 finding-title-seo-page-health-url-too-long = URL too long
-finding-title-seo-page-health-www-not-consolidated = www variant not consolidated
 
 ## Security headers
 finding-title-security-headers-missing-https = HTTPS missing

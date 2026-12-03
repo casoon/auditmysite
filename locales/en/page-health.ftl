@@ -96,7 +96,6 @@ page-health-url-too-deep = URL path depth { $depth } exceeds the recommendation 
 page-health-dynamic-url = URL contains query parameters (dynamic URL)
 page-health-multiple-redirects = { $count } HTTP redirects before the final page — each hop costs ~100–300 ms
 page-health-redirect = Page redirects to: { $url }
-page-health-www-not-consolidated = www and non-www versions are not consolidated (no 301 redirect)
 page-health-trailing-slash-inconsistent = URL is reachable with and without a trailing slash as two separate 200 responses — duplicate-content risk without a canonical redirect
 page-health-http-not-redirected-to-https = http:// version does not redirect to https:// (status: { $status })
 
