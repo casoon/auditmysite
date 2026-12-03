@@ -124,30 +124,37 @@ impl PipelineConfig {
     }
 }
 
+impl Args {
+    /// The browser of a run from these arguments. `focus_emulation` hides the
+    /// tabs, which only parallel pages in one window need.
+    pub(crate) fn browser_options(&self, focus_emulation: bool) -> BrowserOptions {
+        BrowserOptions {
+            focus_emulation,
+            session: self.session,
+            accept_language: self.effective_accept_language(),
+            chrome_path: self.chrome_path.clone(),
+            no_sandbox: self.no_sandbox,
+            disable_images: self.disable_images,
+            timeout_secs: self.effective_timeout(),
+            verbose: self.verbose,
+            user_agent_override: (self.request_mode == RequestMode::Bot).then(|| {
+                concat!(
+                    "auditmysite/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (+https://github.com/casoon/auditmysite)"
+                )
+                .to_string()
+            }),
+            ..BrowserOptions::default()
+        }
+    }
+}
+
 impl From<&Args> for BatchConfig {
     fn from(args: &Args) -> Self {
         let pool_config = PoolConfig {
             max_pages: args.effective_concurrency(),
-            browser_options: BrowserOptions {
-                // Parallel pages share one window; only then are tabs hidden.
-                focus_emulation: args.effective_concurrency() > 1,
-                session: args.session,
-                accept_language: args.effective_accept_language(),
-                chrome_path: args.chrome_path.clone(),
-                no_sandbox: args.no_sandbox,
-                disable_images: args.disable_images,
-                timeout_secs: args.effective_timeout(),
-                verbose: args.verbose,
-                user_agent_override: (args.request_mode == RequestMode::Bot).then(|| {
-                    concat!(
-                        "auditmysite/",
-                        env!("CARGO_PKG_VERSION"),
-                        " (+https://github.com/casoon/auditmysite)"
-                    )
-                    .to_string()
-                }),
-                ..BrowserOptions::default()
-            },
+            browser_options: args.browser_options(args.effective_concurrency() > 1),
             acquire_timeout_secs: pool_acquire_timeout_secs(args.effective_timeout()),
         };
 

@@ -11,6 +11,7 @@ mod localized;
 pub mod module;
 #[cfg(feature = "pdf")]
 mod pdf;
+pub(crate) mod profile;
 pub mod renderer;
 pub mod report_model;
 pub mod sarif;
@@ -28,6 +29,8 @@ pub use json::{
 };
 #[cfg(feature = "pdf")]
 pub(crate) use pdf::generate_compare_pdf;
+#[cfg(feature = "pdf")]
+pub(crate) use pdf::generate_profile_pdf;
 #[cfg(feature = "pdf")]
 pub use pdf::{
     generate_batch_pdf, generate_batch_pdf_with_annotations, generate_batch_typ,

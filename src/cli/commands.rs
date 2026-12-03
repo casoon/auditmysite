@@ -1,6 +1,6 @@
 //! CLI subcommand handlers.
 //!
-//! Handles the browser, doctor and compare subcommands. No mode-runner or audit logic
+//! Handles the browser, doctor, compare and profile subcommands. No mode-runner or audit logic
 //! here. The maintainer commands live in
 //! the `auditmysite-dev` binary (`dev_commands.rs`, #912).
 
@@ -31,6 +31,9 @@ pub(crate) async fn handle_command(command: &Command, args: &Args) -> Result<Ver
             args.output.as_deref(),
             &args.lang,
         ),
+        Command::Profile { url, sample } => {
+            run_profile(url, *sample, args).await.map(|_| Verdict::Pass)
+        }
         Command::Mcp {
             results_dir,
             jobs,
@@ -39,6 +42,24 @@ pub(crate) async fn handle_command(command: &Command, args: &Args) -> Result<Ver
             .await
             .map(|_| Verdict::Pass),
     }
+}
+
+/// `auditmysite profile`: the sitemap from `--sitemap`, else the one found
+/// for the URL; without one there is nothing to profile.
+async fn run_profile(url: &str, sample: usize, args: &Args) -> Result<()> {
+    let sitemap = match &args.sitemap {
+        Some(sitemap) => sitemap.clone(),
+        None => crate::sitemap_suggest::discover_populated_sitemap(url)
+            .await?
+            .map(|(sitemap, _)| sitemap)
+            .ok_or_else(|| {
+                auditmysite::error::AuditError::ConfigError(format!(
+                    "profile: no sitemap found for {url} (robots.txt, /sitemap.xml and the usual \
+                     names); pass one with --sitemap"
+                ))
+            })?,
+    };
+    auditmysite::cli::profile_command::run_profile(url, &sitemap, sample, args).await
 }
 
 #[cfg(feature = "mcp")]

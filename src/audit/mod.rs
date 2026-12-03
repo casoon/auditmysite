@@ -54,7 +54,9 @@ pub use batch::{
     count_sitemap_entries_shallow, parse_sitemap, read_url_file, run_concurrent_batch,
     BatchAuditError, BatchConfig, BatchResult, ProgressCallback,
 };
-pub(crate) use batch::{inbound_link_counts, pool_acquire_timeout_secs};
+pub(crate) use batch::{
+    inbound_link_counts, parse_sitemap_entries, pool_acquire_timeout_secs, SitemapEntry,
+};
 pub use budget::{evaluate_budgets, BudgetSeverity, BudgetViolation};
 pub use catalog::AuditCatalog;
 pub use crawl::{analyze_crawl_links, crawl_site, CrawlNode, CrawlResult};
