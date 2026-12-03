@@ -26,6 +26,8 @@ export default defineConfig({
         { label: 'docs.rs', href: 'https://docs.rs/auditmysite' },
         { label: 'GitHub Releases', href: 'https://github.com/casoon/auditmysite/releases' },
       ],
+      // Public accessibility rankings built with auditmysite.
+      nav: [{ label: 'Rankings', href: 'https://rankinglab.casoon.dev/' }],
       docsGroups: {
         'getting-started': 'Getting started',
         guides: 'Guides',
