@@ -745,6 +745,9 @@ pub struct ModuleBlob {
     pub mobile: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub privacy: Option<serde_json::Value>,
+    /// Geometry and pixel checks per viewport, not scored (`visual-audit`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tech_stack: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1124,7 +1124,7 @@ fn shared_rule(id: &str) -> Option<&'static SharedRule> {
 /// Element, das im Accessibility-Tree gar nicht vorkommt (ignoriert,
 /// präsentational), würde dort als „Geisterelement" zu einer Warnung
 /// herabgestuft — obwohl der Befund aus dem DOM sicher belegt ist.
-fn selector_for(node: a11y_dom::ArenaNode<'_>) -> String {
+pub(crate) fn selector_for(node: a11y_dom::ArenaNode<'_>) -> String {
     let mut sel = node.local_name().to_string();
     if let Some(id) = node.attr("id").filter(|v| !v.trim().is_empty()) {
         sel.push('#');

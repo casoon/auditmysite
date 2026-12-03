@@ -171,6 +171,7 @@ pub struct AuditContext<'a> {
     #[cfg(feature = "experimental")]
     pub raw_journey: Option<&'a crate::page_flow::JourneyAnalysis>,
     pub raw_privacy: Option<&'a crate::privacy::PrivacyAnalysis>,
+    pub raw_visual: Option<&'a crate::visual::VisualAudit>,
     #[cfg(feature = "experimental")]
     pub raw_source_quality: Option<&'a crate::source_quality::SourceQualityAnalysis>,
     #[cfg(feature = "experimental")]
@@ -2130,6 +2131,7 @@ pub(crate) fn normalize<'a>(report: &'a AuditReport) -> AuditContext<'a> {
         #[cfg(feature = "experimental")]
         raw_journey: report.journey.as_ref(),
         raw_privacy: report.experience.privacy.as_ref(),
+        raw_visual: report.experience.visual.as_ref(),
         #[cfg(feature = "experimental")]
         raw_source_quality: report.discoverability.source_quality.as_ref(),
         #[cfg(feature = "experimental")]

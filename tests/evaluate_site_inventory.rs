@@ -158,7 +158,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
         (
             "src/accessibility/dom_document.rs",
             (
-                4,
+                3,
                 Exempt(
                     "DOM capture of the accessibility pass; a failure aborts the page audit with AXTreeExtractionFailed instead of producing a value",
                 ),

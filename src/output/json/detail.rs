@@ -360,6 +360,7 @@ pub(super) fn build_detail(ctx: &AuditContext<'_>, detail_ctx: DetailContext) ->
                 "first_visit_capture",
             )
         }),
+        visual: ctx.raw_visual.and_then(|m| serde_json::to_value(m).ok()),
         tech_stack,
         patterns,
         best_practices: ctx

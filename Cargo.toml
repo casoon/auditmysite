@@ -107,6 +107,13 @@ a11y-rules = "0.31.4"
 csp-parse = "0.1.1"
 stylesheet-parse = "0.1.1"
 style-cascade = "0.4.0"
+# Visual audit suite (screenshot decode, backdrop sampling, geometry rules).
+# TEMPORARY: not on crates.io yet, so these are path entries into ../barrierlab,
+# together with the `[patch.crates-io]` block at the end of this file. After the
+# 0.1.0 release, switch them to registry versions (`pixel-diff = "0.1.0"` etc.)
+# and delete the patch block (pre-push blocks a lockfile with sourceless barrierlab crates).
+pixel-diff = { version = "0.1.0", path = "../barrierlab/crates/pixel-diff", features = ["png"] }
+visual-audit = { version = "0.1.0", path = "../barrierlab/crates/visual-audit" }
 
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-io"], optional = true }
 schemars = { version = "1", optional = true }
@@ -164,3 +171,10 @@ experimental = []
 # Enables the heavy PDF smoke tests (Typst rendering). Run separately:
 #   cargo test --features pdf_test -- --test-threads=1
 pdf_test = ["pdf"]
+
+# TEMPORARY (see the visual-audit comment above): `visual-audit` hands out
+# `a11y_dom::Backdrop` and `a11y_report::Report`; these must be the same crates
+# the registry-based a11y-rules/web-checks use. Remove after the barrierlab release.
+[patch.crates-io]
+a11y-dom = { path = "../barrierlab/crates/a11y-dom" }
+a11y-report = { path = "../barrierlab/crates/a11y-report" }

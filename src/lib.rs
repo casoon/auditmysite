@@ -139,6 +139,7 @@ pub(crate) mod util;
 #[cfg(feature = "experimental")]
 #[doc(hidden)]
 pub mod ux;
+pub(crate) mod visual;
 #[doc(hidden)]
 pub mod wcag;
 
