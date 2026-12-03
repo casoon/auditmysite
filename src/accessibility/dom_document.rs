@@ -290,6 +290,10 @@ pub struct LayoutStyles {
     /// Backend-IDs der Elemente mit einer laufenden endlichen Animation aus
     /// [`ANIMATING_JS`]; `None`, wenn der Durchgang nicht lief oder scheiterte.
     animating: Option<HashSet<i64>>,
+    /// Paint order from [`TOP_NODES_JS`]: per candidate element (backend id) the
+    /// backend ids topmost at its sample points; `None` when the pass did not
+    /// run or failed (then `visual/fixed-obscures-content` is not run).
+    top_hits: Option<HashMap<i64, Vec<i64>>>,
     /// Abgetastete Leuchtdichten hinter dem Text, je Backend-ID, aus
     /// [`sample_backdrops`]. Fehlt ein Eintrag, ist nichts abgetastet.
     backdrops: HashMap<i64, Vec<f64>>,
@@ -1185,6 +1189,7 @@ impl LayoutStyles {
             whitespace_last,
             obscured: None,
             animating: None,
+            top_hits: None,
             backdrops: HashMap::new(),
             probes: Probes::default(),
         }
@@ -1204,6 +1209,95 @@ const OBSCURED_JS: &str = include_str!("js/obscured.js");
 /// zählen nicht, sie kommen nie zur Ruhe. Höchstens 200, die Zahl der
 /// `describeNode`-Aufrufe bleibt begrenzt.
 const ANIMATING_JS: &str = include_str!("js/animating.js");
+
+/// Paint order for the visual audit: for each text or interactive element in
+/// the viewport the elements topmost at five sample points (centre and four
+/// inset corners). One script call returns the elements plus an index table
+/// as the last, string-valued item; one `describeNode` per distinct element
+/// maps them to backend ids. Result: candidate backend id -> hit backend ids.
+const TOP_NODES_JS: &str = include_str!("js/top_nodes.js");
+
+async fn fetch_top_hits(page: &Page) -> Result<HashMap<i64, Vec<i64>>> {
+    let group = "ams-top-nodes";
+    let failed = |what: &str, e: String| AuditError::AXTreeExtractionFailed {
+        reason: format!("Paint-Reihenfolge: {what}: {e}"),
+    };
+    let params = EvaluateParams::builder()
+        .expression(TOP_NODES_JS)
+        .object_group(group)
+        .return_by_value(false)
+        .build()
+        .map_err(|e| failed("Parameter", e))?;
+    let result = async {
+        let evaluated = page
+            .execute(params)
+            .await
+            .map_err(|e| failed("Skript", e.to_string()))?;
+        if let Some(exception) = &evaluated.result.exception_details {
+            return Err(failed("Skript", exception.text.clone()));
+        }
+        let Some(list) = evaluated.result.result.object_id.clone() else {
+            return Err(failed("Skript", "keine Liste".to_string()));
+        };
+        let properties = page
+            .execute(
+                GetPropertiesParams::builder()
+                    .object_id(list)
+                    .own_properties(true)
+                    .build()
+                    .map_err(|e| failed("Parameter", e))?,
+            )
+            .await
+            .map_err(|e| failed("Liste", e.to_string()))?;
+        let mut indexed: Vec<(usize, &_)> = properties
+            .result
+            .result
+            .iter()
+            .filter_map(|p| Some((p.name.parse::<usize>().ok()?, p)))
+            .collect();
+        indexed.sort_by_key(|(i, _)| *i);
+        let table = indexed
+            .last()
+            .and_then(|(_, p)| {
+                p.value
+                    .as_ref()?
+                    .value
+                    .as_ref()?
+                    .as_str()
+                    .map(str::to_owned)
+            })
+            .ok_or_else(|| failed("Skript", "keine Tabelle".to_string()))?;
+        let table: Vec<(usize, Vec<usize>)> =
+            serde_json::from_str(&table).map_err(|e| failed("Tabelle", e.to_string()))?;
+        let describes = indexed
+            .iter()
+            .take(indexed.len() - 1)
+            .filter_map(|(_, p)| p.value.as_ref()?.object_id.clone())
+            .map(|id| page.execute(DescribeNodeParams::builder().object_id(id).build()));
+        let mut backend = Vec::new();
+        for described in futures::future::join_all(describes).await {
+            let described = described.map_err(|e| failed("describeNode", e.to_string()))?;
+            backend.push(*described.result.node.backend_node_id.inner());
+        }
+        let mut hits = HashMap::new();
+        for (candidate, tops) in table {
+            let Some(candidate) = backend.get(candidate) else {
+                continue;
+            };
+            let tops = tops
+                .iter()
+                .filter_map(|i| backend.get(*i).copied())
+                .collect();
+            hits.insert(*candidate, tops);
+        }
+        Ok(hits)
+    }
+    .await;
+    if let Err(e) = page.execute(ReleaseObjectGroupParams::new(group)).await {
+        debug!("Objektgruppe {group} nicht freigegeben: {e}");
+    }
+    result
+}
 
 /// Backend-IDs der Elemente, die `expression` als Array liefert: ein
 /// Skriptaufruf, ein Aufruf für die Liste, dann je Element ein
@@ -1298,7 +1392,15 @@ async fn fetch_layout_styles(page: &Page, selection: ProbeSelection) -> Result<L
         pass(fetch_element_ids(page, "Überdeckungsdurchgang", OBSCURED_JS, "ams-obscured").await);
     let animating =
         pass(fetch_element_ids(page, "Animationsdurchgang", ANIMATING_JS, "ams-animating").await);
+    let top_hits = match fetch_top_hits(page).await {
+        Ok(hits) => Some(hits),
+        Err(e) => {
+            warn!("{e}");
+            None
+        }
+    };
     let mut styles = fetch_snapshot_styles(page).await?;
+    styles.top_hits = top_hits;
     styles.obscured = obscured;
     styles.animating = animating;
     styles.backdrops = backdrops_or_none(
@@ -1567,6 +1669,8 @@ impl RenderedCdpDocument<'_> {
         }
         let mut emitted: HashMap<i64, String> = HashMap::new();
         let mut boxes = Vec::new();
+        let mut owners: Vec<usize> = Vec::new();
+        let mut owner_backends: Vec<i64> = Vec::new();
         for node in a11y_dom::elements(self.doc) {
             let Some(backend) = self.doc.backend_node_id(node) else {
                 continue;
@@ -1645,11 +1749,59 @@ impl RenderedCdpDocument<'_> {
                         });
                 }
             }
+            b.two_dimensional = is_data_table(node)
+                || a11y_dom::ancestors(node).any(|a| is_data_table(a))
+                || matches!(
+                    tag,
+                    "svg" | "canvas" | "video" | "iframe" | "object" | "embed" | "map"
+                );
             emitted.insert(backend, node_id);
+            owners.push(boxes.len());
+            owner_backends.push(backend);
             boxes.push(b);
+        }
+        // Paint order (`top_nodes`): each hit maps to the nearest box at or
+        // above it. Only for boxes the rule reads (text or interactive, not
+        // fixed or sticky); without the pass nothing is set and the rule
+        // reports `capability_missing`.
+        if let Some(top_hits) = &self.styles.top_hits {
+            let nodes: HashMap<i64, ArenaNode<'_>> = a11y_dom::elements(self.doc)
+                .filter_map(|n| Some((self.doc.backend_node_id(n)?, n)))
+                .collect();
+            let box_of = |hit: i64| {
+                let node = *nodes.get(&hit)?;
+                std::iter::once(node)
+                    .chain(a11y_dom::ancestors(node))
+                    .filter_map(|n| self.doc.backend_node_id(n))
+                    .find_map(|id| emitted.get(&id).cloned())
+            };
+            for (&i, backend) in owners.iter().zip(&owner_backends) {
+                let b = &mut boxes[i];
+                if b.is_fixed_or_sticky || !(b.is_text || b.is_interactive) {
+                    continue;
+                }
+                if let Some(hits) = top_hits.get(backend) {
+                    let mut ids: Vec<String> = hits.iter().filter_map(|h| box_of(*h)).collect();
+                    ids.sort();
+                    ids.dedup();
+                    b.top_nodes = Some(ids);
+                }
+            }
         }
         boxes
     }
+}
+
+/// A `<table>` with data semantics: anything but `role="presentation"` or
+/// `"none"` (layout tables). WCAG 1.4.10 allows two-dimensional scrolling for
+/// data tables; the same holds for their cells (`VisualBox::two_dimensional`).
+fn is_data_table(node: ArenaNode<'_>) -> bool {
+    use a11y_dom::Node;
+    node.local_name() == "table"
+        && !matches!(
+            node.attr("role").map(str::trim),
+            Some("presentation" | "none")
+        )
 }
 
 /// Ob das Element ein Bedienelement ist: Link mit `href`, Schaltfläche, Feld,
@@ -2241,6 +2393,7 @@ impl DomCapture {
                 if let Some(old) = &self.layout {
                     fresh.obscured = old.obscured.clone();
                     fresh.animating = old.animating.clone();
+                    fresh.top_hits = old.top_hits.clone();
                     fresh.backdrops = old.backdrops.clone();
                     fresh.probes = old.probes.clone();
                 }
@@ -2953,10 +3106,23 @@ mod tests {
         styles
             .by_backend
             .insert(10, entry(rect(0.0, 1500.0, 100.0, 100.0), "inline", false));
+        // Paint order: hits map to their boxes; an unmeasured box stays `None`.
+        styles.top_hits = Some(HashMap::from([(4, vec![4, 5]), (5, vec![5]), (6, vec![])]));
         let doc = build(&root, &AXTree::new(), Some(Arc::new(styles))).unwrap();
         let rendered = doc.rendered().unwrap();
         let base = url::Url::parse("https://example.com/seite/").unwrap();
         let boxes = rendered.visual_boxes(rect(0.0, 0.0, 400.0, 800.0), Some(&base));
+        assert_eq!(
+            boxes[0].top_nodes.as_deref(),
+            Some(&["a (node 5)".to_string(), "p".to_string()][..])
+        );
+        assert_eq!(
+            boxes[1].top_nodes.as_deref(),
+            Some(&["a (node 5)".to_string()][..])
+        );
+        assert_eq!(boxes[2].top_nodes.as_deref(), Some(&[][..]));
+        assert_eq!(boxes[3].top_nodes, None, "not measured");
+        assert!(boxes.iter().all(|b| !b.two_dimensional));
         let ids: Vec<&str> = boxes.iter().map(|b| b.node_id.as_str()).collect();
         assert_eq!(
             ids,

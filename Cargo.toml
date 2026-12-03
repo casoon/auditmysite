@@ -96,24 +96,20 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 # Content hashing for duplicate-asset detection (#551, performance::coverage).
 sha2 = "0.11"
 a11y-perception = "0.2.1"
-a11y-report = "0.31.4"
+a11y-report = "0.31.5"
 web-checks = "0.11.0"
 # Registrable domain (eTLD+1) for the same-site test of a frame against its page
 # (finding origin, #1109); neither web-checks nor the crate had one.
 psl = "2.1"
-accname = "0.31.4"
-a11y-dom = "0.31.4"
-a11y-rules = "0.31.4"
+accname = "0.31.5"
+a11y-dom = "0.31.5"
+a11y-rules = "0.31.5"
 csp-parse = "0.1.1"
 stylesheet-parse = "0.1.1"
-style-cascade = "0.4.0"
+style-cascade = "0.4.2"
 # Visual audit suite (screenshot decode, backdrop sampling, geometry rules).
-# TEMPORARY: not on crates.io yet, so these are path entries into ../barrierlab,
-# together with the `[patch.crates-io]` block at the end of this file. After the
-# 0.1.0 release, switch them to registry versions (`pixel-diff = "0.1.0"` etc.)
-# and delete the patch block (pre-push blocks a lockfile with sourceless barrierlab crates).
-pixel-diff = { version = "0.1.0", path = "../barrierlab/crates/pixel-diff", features = ["png"] }
-visual-audit = { version = "0.1.0", path = "../barrierlab/crates/visual-audit" }
+pixel-diff = { version = "0.1", features = ["png"] }
+visual-audit = "0.1"
 
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-io"], optional = true }
 schemars = { version = "1", optional = true }
@@ -171,10 +167,3 @@ experimental = []
 # Enables the heavy PDF smoke tests (Typst rendering). Run separately:
 #   cargo test --features pdf_test -- --test-threads=1
 pdf_test = ["pdf"]
-
-# TEMPORARY (see the visual-audit comment above): `visual-audit` hands out
-# `a11y_dom::Backdrop` and `a11y_report::Report`; these must be the same crates
-# the registry-based a11y-rules/web-checks use. Remove after the barrierlab release.
-[patch.crates-io]
-a11y-dom = { path = "../barrierlab/crates/a11y-dom" }
-a11y-report = { path = "../barrierlab/crates/a11y-report" }
