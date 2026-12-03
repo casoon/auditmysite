@@ -386,6 +386,7 @@ mod tests {
                     issues: vec![],
                     hreflang_has_x_default: false,
                     hreflang_missing_self_reference: false,
+                    hreflang_invalid_count: 0,
                     internal_links_with_query_params: 0,
                 };
                 seo.content_profile = Some(crate::seo::build_content_profile(&seo, "de"));
@@ -641,6 +642,7 @@ mod tests {
             issues: vec![],
             hreflang_has_x_default: false,
             hreflang_missing_self_reference: false,
+            hreflang_invalid_count: 0,
             internal_links_with_query_params: 0,
         };
         seo.content_profile = Some(crate::seo::build_content_profile(&seo, "de"));

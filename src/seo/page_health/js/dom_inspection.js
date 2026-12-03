@@ -234,9 +234,7 @@
         const inlineText = Array.from(document.querySelectorAll('script:not([src])')).map(s => s.textContent).join('\n');
         r.deprecatedApiCount = DEPRECATED.filter(p => inlineText.includes(p)).length;
 
-        // Raw hreflang codes and JSON-LD block texts; Rust judges them (web-checks).
-        r.hreflangCodes = Array.from(document.querySelectorAll('link[rel="alternate"][hreflang]'))
-            .map(l => l.getAttribute('hreflang') || '');
+        // Raw JSON-LD block texts; Rust judges them (web-checks).
         r.jsonldBlocks = Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
             .map(s => s.textContent || '');
 

@@ -18,6 +18,10 @@ seo-technical-thin-content = Page has thin content ({ $words } words, recommende
 seo-technical-no-internal-links = Page has no internal links
 seo-technical-remote-google-fonts = Externally hosted Google Fonts detected
 seo-technical-noindex = Page has a noindex directive — it is not indexed by search engines
+seo-technical-hreflang-invalid = { $count ->
+        [one] { $count } hreflang entry with an invalid language code
+       *[other] { $count } hreflang entries with an invalid language code
+    }
 seo-technical-hreflang-no-x-default = hreflang annotations without an x-default entry
 seo-technical-hreflang-no-self-reference = hreflang set contains no self-reference for the current page
 seo-technical-internal-links-with-query-params =

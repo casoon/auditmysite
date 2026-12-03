@@ -540,7 +540,7 @@ mod tests {
             "[3 entries]",
         ),
         (
-            "page-health-hreflang-invalid",
+            "seo-technical-hreflang-invalid",
             "1 hreflang-Eintrag mit ungültigem Sprachcode",
             "3 hreflang-Einträge mit ungültigem Sprachcode",
             "1 hreflang entry with an invalid language code",

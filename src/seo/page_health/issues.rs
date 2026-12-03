@@ -360,15 +360,6 @@ pub fn collect_issues(a: &PageHealthAnalysis, en: bool) -> Vec<SeoIssue> {
         }
     }
 
-    if a.hreflang_invalid_count > 0 {
-        add(
-            "hreflang_invalid",
-            Severity::Medium,
-            "page-health-hreflang-invalid",
-            &[("count", num(a.hreflang_invalid_count))],
-        );
-    }
-
     if a.jsonld_invalid_count > 0 {
         add(
             "jsonld_invalid",

@@ -728,6 +728,11 @@ fn collect(
                     c.scoring = FindingScoring::new("SEO", E::Deduction);
                     c.cause = Some(CANONICAL_MISSING);
                 }
+                "hreflang_invalid" if seo.page_health.is_some() => {
+                    // Charged with the page-health findings (#939), which
+                    // `calculate_seo_score` deducts only with that analysis.
+                    c.scoring = FindingScoring::new("SEO", E::Deduction);
+                }
                 "no_lang" => {
                     // Accessibility charges the same cause for screen readers;
                     // SEO charges its own consequence (search language), like
