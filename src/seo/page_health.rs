@@ -173,10 +173,6 @@ pub struct PageHealthAnalysis {
     pub resource_cache_probe_urls: Vec<String>,
     /// Number of Server-Timing header entries on the main page response
     pub server_timing_count: u32,
-    /// hreflang link elements present (count of rel="alternate" hreflang)
-    pub hreflang_count: u32,
-    /// hreflang entries with invalid language codes
-    pub hreflang_invalid_count: u32,
     /// JSON-LD blocks found on the page
     pub jsonld_count: u32,
     /// JSON-LD blocks that are missing @context or @type (invalid)
@@ -754,7 +750,6 @@ mod tests {
                 }],
                 ..Default::default()
             },
-            hreflang_invalid_count: 1,
             jsonld_invalid_count: 1,
             sync_head_scripts: 2,
             external_scripts_without_sri: 1,

@@ -107,9 +107,6 @@ pub(super) async fn run_dom_inspection(
     a.lcp_image_lazy_loaded = parsed["lcpImageLazyLoaded"].as_bool().unwrap_or(false);
     a.lcp_image_url = parsed["lcpImageUrl"].as_str().map(String::from);
     a.deprecated_api_count = parsed["deprecatedApiCount"].as_u64().unwrap_or(0) as u32;
-    let hreflang_codes = string_array(&parsed["hreflangCodes"]);
-    a.hreflang_count = hreflang_codes.len() as u32;
-    a.hreflang_invalid_count = invalid_hreflang_count(&hreflang_codes);
     let jsonld_blocks = string_array(&parsed["jsonldBlocks"]);
     a.jsonld_count = jsonld_blocks.len() as u32;
     a.jsonld_invalid_count = invalid_jsonld_count(&jsonld_blocks);
@@ -212,15 +209,6 @@ fn string_array(value: &serde_json::Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// hreflang values that are not a code search engines evaluate (BCP 47 subset:
-/// language, optional script, optional region, or `x-default`).
-fn invalid_hreflang_count(codes: &[String]) -> u32 {
-    codes
-        .iter()
-        .filter(|code| !web_checks::hreflang::is_valid_code(code))
-        .count() as u32
-}
-
 /// JSON-LD blocks with a structural problem: not JSON, not an object, no
 /// schema.org `@context`, a node without `@type`, an empty or malformed `@graph`.
 fn invalid_jsonld_count(blocks: &[String]) -> u32 {
@@ -247,31 +235,6 @@ mod tests {
 
     fn strings(values: &[&str]) -> Vec<String> {
         values.iter().map(|v| v.to_string()).collect()
-    }
-
-    // RFC 5646 (BCP 47): language subtags are case-insensitive, an optional
-    // four-letter script and a two-letter region follow; Google documents
-    // `x-default` besides.
-    #[test]
-    fn hreflang_codes_follow_bcp_47_case_insensitively() {
-        let codes = strings(&[
-            "en",
-            "de-de",
-            "de-DE",
-            "zh-Hant-TW",
-            "x-default",
-            "X-Default",
-            "fil",
-        ]);
-        assert_eq!(invalid_hreflang_count(&codes), 0);
-    }
-
-    #[test]
-    fn hreflang_codes_that_are_no_language_tags_are_invalid() {
-        // underscore separator, one-letter language, region of three letters,
-        // empty value, free text
-        let codes = strings(&["en_US", "e", "en-USA", "", "english", "de-DE-DE"]);
-        assert_eq!(invalid_hreflang_count(&codes), 6);
     }
 
     // JSON-LD 1.1: an `@context` at the root of a document with `@graph`

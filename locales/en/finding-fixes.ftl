@@ -31,7 +31,7 @@ finding-fix-seo-page-health-inefficient-cache = Give the HTML document a Cache-C
 finding-fix-seo-page-health-inefficient-resource-cache = Serve static resources with a content hash in the file name and a long cache lifetime (Cache-Control: max-age=31536000, immutable).
 finding-fix-seo-page-health-incorrect-content-type = Send every static resource with its correct Content-Type header (text/css, text/javascript, image/webp and so on).
 finding-fix-seo-page-health-charset-mismatch = Declare the same character set in the HTTP Content-Type header and in <meta charset>, preferably UTF-8.
-finding-fix-seo-page-health-hreflang-invalid = Use valid ISO 639-1 language codes in hreflang, optionally with an ISO 3166-1 region (en, en-GB), or x-default.
+finding-fix-seo-technical-hreflang-invalid = Use valid ISO 639-1 language codes in hreflang, optionally with an ISO 3166-1 region (en, en-GB), or x-default.
 finding-fix-seo-page-health-jsonld-invalid = Give every JSON-LD block an @context (https://schema.org) and an @type.
 finding-fix-seo-page-health-sync-head-scripts = Load scripts in the head with defer, async or type="module" unless they must run before the page renders.
 finding-fix-seo-page-health-missing-sri = Add an integrity attribute with the hash of the file (and crossorigin) to scripts and stylesheets loaded from other origins.

@@ -117,9 +117,9 @@ two places:
 
 These three duplicated upstream and were switched to `web-checks`: the page
 scripts (`page_health/js/dom_inspection.js`, `js/technical_signals.js`) now only
-collect raw values (hreflang codes, resolved hrefs with the page URL, raw
-JSON-LD block texts); Rust judges them in `page_health/dom.rs` and
-`technical.rs`.
+collect raw values (hreflang codes with resolved hrefs and the page URL, raw
+JSON-LD block texts); Rust judges them in `hreflang.rs` (all three hreflang
+findings, technical issues since #939) and `page_health/dom.rs`.
 
 | Item | Class | Note |
 |---|---|---|

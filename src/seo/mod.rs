@@ -4,6 +4,7 @@
 
 pub(crate) mod canonical;
 pub(crate) mod headings;
+pub(crate) mod hreflang;
 pub mod image_efficiency;
 pub mod interpretation;
 pub mod issue;
@@ -396,13 +397,17 @@ fn calculate_seo_score(
     }
 
     // Page-health findings (#1227): canonical variants, redirects, soft 404,
-    // hreflang, charset, render-blocking scripts and the like. Charged by
-    // severity, once per issue type, capped like the meta block.
+    // charset, render-blocking scripts and the like. Charged by severity, once
+    // per issue type, capped like the meta block. Invalid hreflang codes are a
+    // technical finding since #939 and stay charged in this group.
     if let Some(health) = page_health {
-        score = score.saturating_sub(page_health_penalty(
-            &health.issues,
-            image_efficiency.is_some(),
-        ));
+        let mut charged = health.issues.clone();
+        charged.extend(
+            hreflang::issues(technical, true)
+                .into_iter()
+                .filter(|issue| issue.issue_type == "hreflang_invalid"),
+        );
+        score = score.saturating_sub(page_health_penalty(&charged, image_efficiency.is_some()));
     }
 
     // Structured-data vocabulary, syntax and geo-plausibility errors (#1271).
@@ -607,7 +612,7 @@ mod score_tests {
         let many: Vec<SeoIssue> = [
             "redirect",
             "trailing_slash_inconsistent",
-            "hreflang_invalid",
+            "multiple_redirects",
             "jsonld_invalid",
             "charset_mismatch",
             "sync_head_scripts",

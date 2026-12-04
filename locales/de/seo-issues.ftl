@@ -18,6 +18,10 @@ seo-technical-thin-content = Seite hat dünnen Inhalt ({ $words } Wörter, empfo
 seo-technical-no-internal-links = Seite hat keine internen Links
 seo-technical-remote-google-fonts = Extern gehostete Google Fonts erkannt
 seo-technical-noindex = Seite hat noindex-Direktive — wird von Suchmaschinen nicht indexiert
+seo-technical-hreflang-invalid = { $count ->
+        [one] { $count } hreflang-Eintrag mit ungültigem Sprachcode
+       *[other] { $count } hreflang-Einträge mit ungültigem Sprachcode
+    }
 seo-technical-hreflang-no-x-default = hreflang-Annotierungen ohne x-default-Eintrag
 seo-technical-hreflang-no-self-reference = hreflang-Set enthält keine Self-Reference für die aktuelle Seite
 seo-technical-internal-links-with-query-params =

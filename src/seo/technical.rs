@@ -2,8 +2,8 @@
 //!
 //! Checks HTTPS, canonical URLs, language, sitemap, robots.txt.
 
-use super::canonical;
 use super::issue::{num, txt, SeoIssue};
+use super::{canonical, hreflang};
 use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
 use chromiumoxide::Page;
 use fluent_bundle::FluentValue;
@@ -41,6 +41,9 @@ pub struct TechnicalSeo {
     pub hreflang_has_x_default: bool,
     /// Page URL is not listed in its own hreflang set (only meaningful when has_hreflang is true)
     pub hreflang_missing_self_reference: bool,
+    /// hreflang entries whose value is no valid language code (#939)
+    #[serde(default)]
+    pub hreflang_invalid_count: u32,
     /// Page appears to be part of a paginated archive/listing.
     pub pagination_detected: bool,
     /// `<link rel="prev">` target, if present.
@@ -338,7 +341,7 @@ pub async fn analyze_technical_seo(
         })
         .unwrap_or_default();
 
-    let (hreflang_has_x_default, hreflang_missing_self_reference) = judge_hreflang(
+    let hreflang_judgement = hreflang::judge(
         &parsed["hreflangAbsolute"],
         parsed["pageUrl"].as_str().unwrap_or(url),
     );
@@ -463,8 +466,9 @@ pub async fn analyze_technical_seo(
         robots_meta,
         has_hreflang: !hreflang.is_empty(),
         hreflang,
-        hreflang_has_x_default,
-        hreflang_missing_self_reference,
+        hreflang_has_x_default: hreflang_judgement.has_x_default,
+        hreflang_missing_self_reference: hreflang_judgement.missing_self_reference,
+        hreflang_invalid_count: hreflang_judgement.invalid_count,
         pagination_detected,
         pagination_prev,
         pagination_next,
@@ -598,27 +602,7 @@ pub fn collect_technical_issues(t: &TechnicalSeo, en: bool) -> Vec<SeoIssue> {
         }
     }
 
-    if !t.hreflang.is_empty() && !t.hreflang_has_x_default {
-        push_issue(
-            &mut issues,
-            "hreflang_no_x_default",
-            Severity::Low,
-            "seo-technical-hreflang-no-x-default",
-            &[],
-            en,
-        );
-    }
-
-    if t.hreflang_missing_self_reference {
-        push_issue(
-            &mut issues,
-            "hreflang_no_self_reference",
-            Severity::Low,
-            "seo-technical-hreflang-no-self-reference",
-            &[],
-            en,
-        );
-    }
+    issues.extend(hreflang::issues(t, en));
 
     if t.internal_links_with_query_params > 0 {
         push_issue(
@@ -906,28 +890,6 @@ async fn follow_alternative(
         }
     }
     Ok((status, false))
-}
-
-/// `x-default` present, and no own-language self reference, over the page's
-/// `hreflang` links (`{lang, href}` with resolved hrefs), judged by
-/// `web_checks::hreflang`. Nothing is missing when the page has no links.
-fn judge_hreflang(links: &serde_json::Value, page_url: &str) -> (bool, bool) {
-    let alternates: Vec<web_checks::hreflang::Alternate> = links
-        .as_array()
-        .map(|items| {
-            items
-                .iter()
-                .map(|item| web_checks::hreflang::Alternate {
-                    hreflang: item["lang"].as_str().unwrap_or_default().to_string(),
-                    href: item["href"].as_str().unwrap_or_default().to_string(),
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    (
-        web_checks::hreflang::has_x_default(&alternates),
-        !alternates.is_empty() && !web_checks::hreflang::has_self_reference(&alternates, page_url),
-    )
 }
 
 fn parse_string_array(value: &serde_json::Value) -> Vec<String> {
@@ -1720,36 +1682,6 @@ fn detect_zaraz(
 
 #[cfg(test)]
 mod tests {
-    // hreflang (Google: every language version names itself under its own
-    // language code; `x-default` is no language version) judged by web-checks.
-    #[test]
-    fn a_page_naming_itself_only_as_x_default_has_no_self_reference() {
-        let links = serde_json::json!([
-            {"lang": "x-default", "href": "https://example.com/"},
-            {"lang": "en", "href": "https://example.com/en/"},
-        ]);
-        assert_eq!(
-            super::judge_hreflang(&links, "https://example.com/"),
-            (true, true)
-        );
-    }
-
-    #[test]
-    fn a_page_naming_itself_under_its_language_code_is_complete() {
-        let links = serde_json::json!([
-            {"lang": "X-Default", "href": "https://example.com/"},
-            {"lang": "de-de", "href": "https://example.com/de/"},
-        ]);
-        assert_eq!(
-            super::judge_hreflang(&links, "https://example.com/de"),
-            (true, false)
-        );
-        assert_eq!(
-            super::judge_hreflang(&serde_json::json!([]), "https://example.com/"),
-            (false, false)
-        );
-    }
-
     use super::*;
 
     #[test]

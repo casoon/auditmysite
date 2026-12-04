@@ -57,10 +57,6 @@ page-health-incorrect-content-type =
        *[other] resources
     } with a missing or incorrect Content-Type header{ $sample }
 page-health-charset-mismatch = Charset mismatch: HTTP header declares "{ $header }", <meta charset> declares "{ $declared }"
-page-health-hreflang-invalid = { $count ->
-        [one] { $count } hreflang entry with an invalid language code
-       *[other] { $count } hreflang entries with an invalid language code
-    }
 page-health-jsonld-invalid = { $count ->
         [one] { $count } invalid JSON-LD block (invalid JSON, missing @context or @type, or an invalid @graph)
        *[other] { $count } invalid JSON-LD blocks (invalid JSON, missing @context or @type, or an invalid @graph)

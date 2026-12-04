@@ -75,7 +75,6 @@ pub(super) fn scenarios() -> Vec<(String, PageHealthAnalysis)> {
         font_display_issues,
         orphaned_preload_count,
         deprecated_api_count,
-        hreflang_invalid_count,
         jsonld_invalid_count,
         sync_head_scripts,
         generic_link_text_count,
@@ -457,7 +456,6 @@ pub(super) fn scenarios() -> Vec<(String, PageHealthAnalysis)> {
                 }],
                 ..Default::default()
             };
-            a.hreflang_invalid_count = 1;
             a.jsonld_invalid_count = 1;
             a.sync_head_scripts = 2;
             a.external_scripts_without_sri = 1;

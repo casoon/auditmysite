@@ -354,6 +354,15 @@ mod tests {
             .collect();
         assert!(amp.len() >= 5, "{amp:?}");
         ids.extend(amp.iter().map(|issue| format!("seo.technical.amp_{issue}")));
+        let hreflang = first_literals_after(
+            include_str!("../seo/hreflang.rs")
+                .split("#[cfg(test)]")
+                .next()
+                .unwrap(),
+            "add(",
+        );
+        assert_eq!(hreflang.len(), 3, "{hreflang:?}");
+        ids.extend(hreflang.iter().map(|t| format!("seo.technical.{t}")));
         let page_health = first_literals_after(
             include_str!("../seo/page_health/issues.rs")
                 .split("#[cfg(test)]")
