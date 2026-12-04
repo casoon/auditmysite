@@ -1097,7 +1097,7 @@ pub async fn audit_page(
     // accessibility run once it exists (#777).
     let page_collection = crate::audit::collection::CollectionLog::new();
     let desktop_config = config.for_viewport(Viewport::Desktop);
-    let desktop_snap = extract_snapshot(page, url, Viewport::Desktop, &desktop_config).await?;
+    let mut desktop_snap = extract_snapshot(page, url, Viewport::Desktop, &desktop_config).await?;
     page_collection.record(
         &crate::audit::capture_collectors::AX_TREE,
         crate::audit::capture_collectors::ax_tree_collection(desktop_snap.ax_tree.len()),
@@ -1114,7 +1114,7 @@ pub async fn audit_page(
     exclusion_tally.record_scope(&desktop_exclusion);
     let (mut desktop_wcag, desktop_excluded, desktop_frames, desktop_visual) = run_rules(
         page,
-        &desktop_snap,
+        &mut desktop_snap,
         config,
         "desktop",
         &mut evidence_budget,
@@ -1147,7 +1147,7 @@ pub async fn audit_page(
     let mobile_screenshot = capture_pass_screenshot(page, "Mobile").await;
 
     let mobile_config = config.for_viewport(Viewport::Mobile);
-    let mobile_snap = extract_snapshot(page, url, Viewport::Mobile, &mobile_config).await?;
+    let mut mobile_snap = extract_snapshot(page, url, Viewport::Mobile, &mobile_config).await?;
     page_collection.record(
         &crate::audit::capture_collectors::AX_TREE,
         crate::audit::capture_collectors::ax_tree_collection(mobile_snap.ax_tree.len()),
@@ -1160,7 +1160,7 @@ pub async fn audit_page(
     exclusion_tally.record_scope(&mobile_exclusion);
     let (mut mobile_wcag, mobile_excluded, mobile_frames, mobile_visual) = run_rules(
         page,
-        &mobile_snap,
+        &mut mobile_snap,
         config,
         "mobile",
         &mut evidence_budget,
@@ -1877,7 +1877,7 @@ async fn extract_snapshot(
 
 async fn run_rules(
     page: &Page,
-    snapshot: &SnapshotData,
+    snapshot: &mut SnapshotData,
     config: &PipelineConfig,
     viewport_label: &'static str,
     evidence_budget: &mut crate::accessibility::ElementEvidenceBudget,
@@ -1927,6 +1927,13 @@ async fn run_rules(
         .as_ref()
         .map_err(|e| e.to_string())
         .and_then(|c| c.document(&snapshot.ax_tree).map_err(|e| e.to_string()));
+    // The names Chrome leaves empty where accname 1.2 names the node (a link
+    // around a `<figure>`) go into the captured tree as well, so the AX rules,
+    // the screen-reader view and the cached snapshot read the same name as
+    // the shared rules.
+    if let Ok(doc) = &doc {
+        doc.write_spec_names_into(&mut snapshot.ax_tree);
+    }
 
     // Audit exclusions (#645) are applied per rule, before each rule's
     // outcome is counted — so `rule_outcomes[].findings` matches the report,
