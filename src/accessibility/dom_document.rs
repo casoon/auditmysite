@@ -19,7 +19,7 @@
 //! [`Semantics`] deshalb über die nativen Werte; das `accname`-Crate ist der
 //! Ersatz für Hosts *ohne* nativen Tree. Hier springt es an genau einer Stelle
 //! ein: Chrome lässt beim Namen eines Links aus seinem Inhalt ein `<figure>`
-//! darin aus (siehe [`CdpDocument::with_spec_names_for_figure_links`]).
+//! darin aus (siehe `CdpDocument::with_spec_names_for_figure_links`).
 //!
 //! # Wie die beiden Bäume zusammenfinden
 //!
@@ -256,7 +256,7 @@ impl CdpDocument {
         self.facts(node)?.name.clone()
     }
 
-    /// Writes the names of [`Self::with_spec_names_for_figure_links`] into
+    /// Writes the names of `with_spec_names_for_figure_links` into
     /// the AX tree this document was built from, so every reader of the
     /// tree (AX rules, screen-reader view, cached snapshot) gets the same
     /// name as the shared rules. The name source becomes `contents`.
