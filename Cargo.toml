@@ -50,7 +50,7 @@ thiserror = "2"
 # Output formatting
 colored = "3"
 dialoguer = { version = "0.12", features = ["fuzzy-select"] }
-runemark = { version = "0.10", features = ["progress"] }
+runemark = { version = "0.13", features = ["progress"] }
 console = "0.16"
 
 # URL handling
