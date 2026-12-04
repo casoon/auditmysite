@@ -429,14 +429,14 @@ pub(super) fn reconcile_image_alt_count(report: &mut AuditReport) {
     page_health.images_without_alt = canonical;
     page_health
         .html_issues
-        .retain(|issue| issue.kind != HtmlValidationKind::ImagesWithoutAlt);
+        .retain(|issue| issue.issue_type != HtmlValidationKind::ImagesWithoutAlt.issue_type());
     if canonical > 0 {
         page_health
             .html_issues
-            .push(crate::seo::HtmlValidationIssue::new(
+            .push(crate::seo::html_validation_issue(
                 HtmlValidationKind::ImagesWithoutAlt,
                 canonical,
-                "high",
+                crate::taxonomy::Severity::High,
                 Vec::new(),
             ));
     }

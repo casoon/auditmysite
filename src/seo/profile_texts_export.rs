@@ -9,7 +9,7 @@
 
 use super::headings::HeadingInfo;
 use super::profile::{build_content_profile, SchemaExtracted};
-use super::schema::{JsonLdSchema, SchemaIssue, SchemaIssueSeverity, SchemaType};
+use super::schema::{JsonLdSchema, SchemaType};
 use super::schema_rules::{
     SchemaFeature, SchemaFeatureAvailability, SchemaRequirementStatus, SchemaRuleAssessment,
 };
@@ -32,11 +32,7 @@ fn heading(level: u8) -> HeadingInfo {
 }
 
 fn heading_issue(issue_type: &str) -> SeoIssue {
-    SeoIssue {
-        issue_type: issue_type.to_string(),
-        message: String::new(),
-        severity: Severity::Medium,
-    }
+    SeoIssue::new(issue_type.to_string(), String::new(), Severity::Medium)
 }
 
 fn json_ld(schema_type: &str, content: Value, is_valid: bool) -> JsonLdSchema {
@@ -427,13 +423,14 @@ pub(crate) fn profile_scenarios() -> Vec<(String, SeoAnalysis)> {
                 "jsonld_missing_context",
                 "schema_missing_name",
             ] {
-                s.structured_data.schema_issues.push(SchemaIssue {
-                    schema_type: "Article".to_string(),
-                    severity: SchemaIssueSeverity::Required,
-                    issue_type: issue_type.to_string(),
-                    message: "fallback".to_string(),
-                    values: Vec::new(),
-                });
+                s.structured_data
+                    .schema_issues
+                    .push(crate::seo::schema::schema_issue(
+                        "Article",
+                        crate::taxonomy::Severity::Medium,
+                        issue_type.to_string(),
+                        "fallback".to_string(),
+                    ));
             }
         }),
     );

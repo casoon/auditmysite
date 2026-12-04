@@ -7,7 +7,7 @@
 
 use super::issues::technical::collect as collect_technical_issues;
 use super::meta::{meta_issue_text, MetaIssueKind, MetaIssueValues};
-use super::schema::{schema_issue_text, SchemaIssue, SchemaIssueSeverity};
+use super::schema::schema_issue_text;
 use super::technical::{
     AmpAnalysis, FormSecurityAnalysis, HreflangTag, MixedContentResource, PwaAnalysis,
     TechnicalSeo, WwwAlternateUnanswered, WwwRedirectCheck,
@@ -448,7 +448,7 @@ pub(super) fn meta_values() -> Vec<MetaIssueValues> {
     out
 }
 
-pub(super) fn schema_issues() -> Vec<SchemaIssue> {
+pub(super) fn schema_issues() -> Vec<crate::seo::SeoIssue> {
     let mut out = Vec::new();
     let issue_types = [
         "jsonld_parse_error",
@@ -474,16 +474,15 @@ pub(super) fn schema_issues() -> Vec<SchemaIssue> {
         for schema_type in schema_types {
             for message in messages {
                 for severity in [
-                    SchemaIssueSeverity::Required,
-                    SchemaIssueSeverity::Recommended,
+                    crate::taxonomy::Severity::Medium,
+                    crate::taxonomy::Severity::Low,
                 ] {
-                    out.push(SchemaIssue {
-                        schema_type: schema_type.to_string(),
+                    out.push(crate::seo::schema::schema_issue(
+                        schema_type,
                         severity,
-                        issue_type: issue_type.to_string(),
-                        message: message.to_string(),
-                        values: Vec::new(),
-                    });
+                        issue_type.to_string(),
+                        message.to_string(),
+                    ));
                 }
             }
         }
@@ -519,12 +518,14 @@ pub(super) fn schema_issues() -> Vec<SchemaIssue> {
             .cloned()
             .collect();
         for values in [values.clone(), without_suggestion] {
-            out.push(SchemaIssue {
-                schema_type: "LocalBusiness".to_string(),
-                severity: SchemaIssueSeverity::Recommended,
-                issue_type: issue_type.to_string(),
-                message: String::new(),
+            out.push(crate::seo::SeoIssue {
                 values,
+                ..crate::seo::schema::schema_issue(
+                    "LocalBusiness",
+                    crate::taxonomy::Severity::Low,
+                    issue_type.to_string(),
+                    String::new(),
+                )
             });
         }
     }
