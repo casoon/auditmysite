@@ -10,6 +10,7 @@ use fluent_bundle::FluentValue;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
+use super::issue::{txt, SeoIssue};
 use crate::error::Result;
 use crate::taxonomy::Severity;
 use crate::util::truncate_url;
@@ -28,8 +29,9 @@ pub struct HeadingStructure {
     pub dialog_h1_count: usize,
     /// All headings in order
     pub headings: Vec<HeadingInfo>,
-    /// Heading issues found
-    pub issues: Vec<HeadingIssue>,
+    /// Heading issues found: the shared `headings/*` findings first, then the
+    /// own SEO heading rules in canonical English (`own_issues`).
+    pub issues: Vec<SeoIssue>,
     /// Total heading count
     pub total_count: usize,
 }
@@ -95,119 +97,122 @@ impl HeadingStructure {
     }
 }
 
-/// Heading-related SEO issue
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HeadingIssue {
-    /// Issue type
-    pub issue_type: String,
-    /// Issue description
-    pub message: String,
-    /// Severity: "error", "warning"
-    pub severity: Severity,
-    /// Raw values of an own heading issue, to re-derive `message` in the run
-    /// language (#898, #406). In-memory only; shared-rule issues carry none.
-    #[serde(skip)]
-    pub values: Option<HeadingValues>,
-}
-
-/// Raw values of the own heading issues, one variant per issue type.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HeadingValues {
-    /// `long_heading`
-    Long(LongHeading),
-    /// `heading_aria_label_only` (#1272)
-    AriaLabelOnly { level: u8 },
-    /// `heading_accessible_name_mismatch` (#1272); both texts are page content.
-    NameMismatch {
-        level: u8,
-        visible: String,
-        name: String,
-    },
-    /// `heading_single_char_spans` (#1272)
-    SingleCharSpans { level: u8, count: u32, percent: u32 },
-    /// `h1_no_title_overlap` (#1272); the excerpt is page content.
-    NoTitleOverlap { excerpt: String },
-}
-
-/// Raw values of a `long_heading` issue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LongHeading {
-    pub level: u8,
-    pub length: usize,
-    /// First characters of the heading text (page content, not translated).
-    pub excerpt: String,
-}
-
-impl HeadingIssue {
-    /// The message in the requested language; issues from the shared rules or
-    /// read back from JSON keep their stored text.
-    pub fn localized_message(&self, en: bool) -> String {
-        match &self.values {
-            Some(values) => heading_issue_text(values, en),
-            None => self.message.clone(),
-        }
-    }
-
-    /// An own heading issue whose stored message is the canonical English of
-    /// [`heading_issue_text`].
-    fn own(issue_type: &str, severity: Severity, values: HeadingValues) -> Self {
-        Self {
-            issue_type: issue_type.to_string(),
-            message: heading_issue_text(&values, true),
-            severity,
-            values: Some(values),
-        }
+impl HeadingStructure {
+    /// The issues in the requested language (#406): the shared `headings/*`
+    /// findings keep their stored text, the own rules are derived again from
+    /// the headings and the page's title and description (`own_issues`).
+    /// With `en` this is `issues` itself.
+    pub fn localized_issues(
+        &self,
+        title: Option<&str>,
+        description: Option<&str>,
+        en: bool,
+    ) -> Vec<SeoIssue> {
+        self.issues
+            .iter()
+            .filter(|i| is_shared(&i.issue_type))
+            .cloned()
+            .chain(own_issues(&self.headings, title, description, en))
+            .collect()
     }
 }
 
-/// The only source of the own heading-issue wording (#406, #898, #1272).
-pub fn heading_issue_text(values: &HeadingValues, en: bool) -> String {
-    let text = |key: &str, args: &[(&str, FluentValue<'_>)]| crate::i18n::text_args(key, args, en);
-    let level = |level: &u8| ("level", FluentValue::from(level.to_string()));
-    match values {
-        HeadingValues::Long(values) => long_heading_text(values, en),
-        HeadingValues::AriaLabelOnly { level: l } => {
-            text("audit-interpretation-heading-aria-label-only", &[level(l)])
+/// The own SEO heading rules: long heading, the extractability of H1/H2
+/// (#1272) and the H1 against `<title>` and `<meta name="description">`.
+/// The only source of their wording (#406, #898); headings inside a dialog
+/// are not the page's (#1132).
+pub(crate) fn own_issues(
+    headings: &[HeadingInfo],
+    title: Option<&str>,
+    description: Option<&str>,
+    en: bool,
+) -> Vec<SeoIssue> {
+    let level = |l: u8| ("level", FluentValue::from(l.to_string()));
+    let mut issues = Vec::new();
+    for heading in headings.iter().filter(|h| !h.in_dialog) {
+        let max_len = if heading.is_question || heading.in_faq_context {
+            100
+        } else if heading.level <= 2 {
+            70
+        } else {
+            90
+        };
+
+        if heading.length > max_len {
+            issues.push(long_heading(
+                heading.level,
+                heading.length,
+                &truncate_url(&heading.text, 30),
+                en,
+            ));
         }
-        HeadingValues::NameMismatch {
-            level: l,
-            visible,
-            name,
-        } => text(
-            "audit-interpretation-heading-accessible-name-mismatch",
-            &[
-                level(l),
-                ("visible", FluentValue::from(visible.clone())),
-                ("name", FluentValue::from(name.clone())),
-            ],
-        ),
-        HeadingValues::SingleCharSpans {
-            level: l,
-            count,
-            percent,
-        } => text(
-            "audit-interpretation-heading-single-char-spans",
-            &[
-                level(l),
-                ("count", FluentValue::from(count.to_string())),
-                ("percent", FluentValue::from(percent.to_string())),
-            ],
-        ),
-        HeadingValues::NoTitleOverlap { excerpt } => text(
-            "audit-interpretation-h1-no-title-overlap",
-            &[("excerpt", FluentValue::from(excerpt.clone()))],
-        ),
+
+        // #1272: Heading extractability checks (H1/H2)
+        if heading.level <= 2 {
+            if heading.has_aria_label_only {
+                let severity = if heading.level == 1 {
+                    Severity::High
+                } else {
+                    Severity::Medium
+                };
+                issues.push(SeoIssue::localized(
+                    "heading_aria_label_only",
+                    severity,
+                    "audit-interpretation-heading-aria-label-only",
+                    &[level(heading.level)],
+                    en,
+                ));
+            } else if let Some(ref acc) = heading.accessible_name {
+                let norm_vis = normalize_heading_compare(&heading.text);
+                let norm_acc = normalize_heading_compare(acc);
+                if !norm_vis.is_empty() && !norm_acc.is_empty() && norm_vis != norm_acc {
+                    issues.push(SeoIssue::localized(
+                        "heading_accessible_name_mismatch",
+                        Severity::Medium,
+                        "audit-interpretation-heading-accessible-name-mismatch",
+                        &[
+                            level(heading.level),
+                            ("visible", txt(&truncate_url(&heading.text, 40))),
+                            ("name", txt(&truncate_url(acc, 40))),
+                        ],
+                        en,
+                    ));
+                }
+            }
+
+            if heading.single_char_span_count >= 5 && heading.single_char_span_ratio >= 0.5 {
+                let percent = (heading.single_char_span_ratio * 100.0).round() as u32;
+                issues.push(SeoIssue::localized(
+                    "heading_single_char_spans",
+                    Severity::Low,
+                    "audit-interpretation-heading-single-char-spans",
+                    &[
+                        level(heading.level),
+                        (
+                            "count",
+                            FluentValue::from(heading.single_char_span_count.to_string()),
+                        ),
+                        ("percent", FluentValue::from(percent.to_string())),
+                    ],
+                    en,
+                ));
+            }
+        }
     }
+    issues.extend(h1_title_overlap(headings, title, description, en));
+    issues
 }
 
-/// The only source of the own heading-issue wording (#406, #898).
-pub fn long_heading_text(values: &LongHeading, en: bool) -> String {
-    crate::i18n::text_args(
+/// A `long_heading` issue; `excerpt` is page content and not translated.
+pub(crate) fn long_heading(level: u8, length: usize, excerpt: &str, en: bool) -> SeoIssue {
+    SeoIssue::localized(
+        "long_heading",
+        Severity::Medium,
         "audit-interpretation-long-heading",
         &[
-            ("level", FluentValue::from(values.level.to_string())),
-            ("length", FluentValue::from(values.length.to_string())),
-            ("excerpt", FluentValue::from(values.excerpt.clone())),
+            ("level", FluentValue::from(level.to_string())),
+            ("length", FluentValue::from(length.to_string())),
+            ("excerpt", txt(excerpt)),
         ],
         en,
     )
@@ -244,7 +249,6 @@ pub async fn analyze_heading_structure(
 }
 
 fn check_headings_structure(headings: Vec<HeadingInfo>) -> HeadingStructure {
-    // Analyze structure
     let h1_headings: Vec<_> = headings
         .iter()
         .filter(|h| h.level == 1 && !h.in_dialog)
@@ -256,95 +260,23 @@ fn check_headings_structure(headings: Vec<HeadingInfo>) -> HeadingStructure {
         .filter(|h| h.level == 1 && h.in_dialog)
         .count();
 
-    // Missing and multiple H1, skipped levels and empty headings come from
-    // the shared `headings/*` rules once the accessibility results exist
-    // (`apply_shared_findings`, #724). Long headings are an SEO rule of
-    // their own.
-    let mut issues = Vec::new();
-
-    // Check for very long headings
-    for heading in headings.iter().filter(|h| !h.in_dialog) {
-        let max_len = if heading.is_question || heading.in_faq_context {
-            100
-        } else if heading.level <= 2 {
-            70
-        } else {
-            90
-        };
-
-        if heading.length > max_len {
-            let values = LongHeading {
-                level: heading.level,
-                length: heading.length,
-                excerpt: truncate_url(&heading.text, 30),
-            };
-            issues.push(HeadingIssue {
-                issue_type: "long_heading".to_string(),
-                message: long_heading_text(&values, true),
-                severity: Severity::Medium,
-                values: Some(HeadingValues::Long(values)),
-            });
-        }
-
-        // #1272: Heading extractability checks (H1/H2)
-        if heading.level <= 2 {
-            if heading.has_aria_label_only {
-                let severity = if heading.level == 1 {
-                    Severity::High
-                } else {
-                    Severity::Medium
-                };
-                issues.push(HeadingIssue::own(
-                    "heading_aria_label_only",
-                    severity,
-                    HeadingValues::AriaLabelOnly {
-                        level: heading.level,
-                    },
-                ));
-            } else if let Some(ref acc) = heading.accessible_name {
-                let norm_vis = normalize_heading_compare(&heading.text);
-                let norm_acc = normalize_heading_compare(acc);
-                if !norm_vis.is_empty() && !norm_acc.is_empty() && norm_vis != norm_acc {
-                    issues.push(HeadingIssue::own(
-                        "heading_accessible_name_mismatch",
-                        Severity::Medium,
-                        HeadingValues::NameMismatch {
-                            level: heading.level,
-                            visible: truncate_url(&heading.text, 40),
-                            name: truncate_url(acc, 40),
-                        },
-                    ));
-                }
-            }
-
-            if heading.single_char_span_count >= 5 && heading.single_char_span_ratio >= 0.5 {
-                issues.push(HeadingIssue::own(
-                    "heading_single_char_spans",
-                    Severity::Low,
-                    HeadingValues::SingleCharSpans {
-                        level: heading.level,
-                        count: heading.single_char_span_count,
-                        percent: (heading.single_char_span_ratio * 100.0).round() as u32,
-                    },
-                ));
-            }
-        }
-    }
-
     info!(
-        "Heading structure: {} total, {} H1s, {} issues",
+        "Heading structure: {} total, {} H1s",
         headings.len(),
-        h1_count,
-        issues.len()
+        h1_count
     );
 
+    // The issues follow once title and description are known (`own_issues`);
+    // missing and multiple H1, skipped levels and empty headings come from
+    // the shared `headings/*` rules once the accessibility results exist
+    // (`apply_shared_findings`, #724).
     HeadingStructure {
         h1_count,
         h1_text,
         dialog_h1_count,
         total_count: headings.len(),
         headings,
-        issues,
+        issues: Vec::new(),
     }
 }
 
@@ -375,20 +307,15 @@ fn content_tokens(text: &str) -> std::collections::HashSet<String> {
         .collect()
 }
 
-/// Checks whether the page's H1 shares at least one meaningful (non-stopword)
-/// term with `<title>` or `<meta name="description">` (#1272).
-pub(crate) fn check_h1_title_alignment(
-    structure: &mut HeadingStructure,
+/// `h1_no_title_overlap` when the page's H1 shares no meaningful
+/// (non-stopword) term with `<title>` or `<meta name="description">` (#1272).
+fn h1_title_overlap(
+    headings: &[HeadingInfo],
     title: Option<&str>,
     description: Option<&str>,
-) {
-    let Some(h1) = structure
-        .headings
-        .iter()
-        .find(|h| h.level == 1 && !h.in_dialog)
-    else {
-        return;
-    };
+    en: bool,
+) -> Option<SeoIssue> {
+    let h1 = headings.iter().find(|h| h.level == 1 && !h.in_dialog)?;
     let h1_basis = h1
         .accessible_name
         .as_deref()
@@ -396,7 +323,7 @@ pub(crate) fn check_h1_title_alignment(
         .unwrap_or(&h1.text);
     let h1_tokens = content_tokens(h1_basis);
     if h1_tokens.is_empty() {
-        return;
+        return None;
     }
 
     let mut meta_tokens = std::collections::HashSet::new();
@@ -406,19 +333,22 @@ pub(crate) fn check_h1_title_alignment(
     if let Some(d) = description {
         meta_tokens.extend(content_tokens(d));
     }
-    if meta_tokens.is_empty() {
-        return;
+    if meta_tokens.is_empty() || !h1_tokens.is_disjoint(&meta_tokens) {
+        return None;
     }
+    Some(SeoIssue::localized(
+        "h1_no_title_overlap",
+        Severity::Low,
+        "audit-interpretation-h1-no-title-overlap",
+        &[("excerpt", txt(&truncate_url(h1_basis, 40)))],
+        en,
+    ))
+}
 
-    if h1_tokens.is_disjoint(&meta_tokens) {
-        structure.issues.push(HeadingIssue::own(
-            "h1_no_title_overlap",
-            Severity::Low,
-            HeadingValues::NoTitleOverlap {
-                excerpt: truncate_url(h1_basis, 40),
-            },
-        ));
-    }
+fn is_shared(issue_type: &str) -> bool {
+    SHARED_HEADING_ISSUES
+        .iter()
+        .any(|(_, t, _)| *t == issue_type)
 }
 
 /// Shared rule id → SEO heading issue type and the SEO weight of it.
@@ -450,21 +380,16 @@ pub(crate) fn apply_shared_findings(
             if !seen.insert((rule_id, location, finding.message.clone())) {
                 continue;
             }
-            shared.push(HeadingIssue {
+            shared.push(SeoIssue {
                 issue_type: issue_type.to_string(),
                 message: finding.message.clone(),
                 severity,
-                values: None,
             });
         }
     }
     let own = std::mem::take(&mut structure.issues)
         .into_iter()
-        .filter(|i| {
-            !SHARED_HEADING_ISSUES
-                .iter()
-                .any(|(_, t, _)| *t == i.issue_type)
-        });
+        .filter(|i| !is_shared(&i.issue_type));
     structure.issues = shared.into_iter().chain(own).collect();
 }
 
@@ -483,6 +408,14 @@ pub(crate) fn counter_cases() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The structure with its own issues, as the SEO analysis builds it
+    /// before title and description are known.
+    fn check_headings_structure(headings: Vec<HeadingInfo>) -> HeadingStructure {
+        let mut structure = super::check_headings_structure(headings);
+        structure.issues = own_issues(&structure.headings, None, None, true);
+        structure
+    }
 
     #[test]
     fn shared_heading_findings_replace_the_structural_seo_checks() {
@@ -547,6 +480,57 @@ mod tests {
             structure.issues[1].message,
             "Heading level skips from h2 to h4"
         );
+    }
+
+    /// #939: the issues carry no raw values; the own rules are derived again
+    /// in the run language, the shared findings keep their stored text.
+    #[test]
+    fn localized_issues_derive_the_own_rules_again() {
+        let mut results = crate::wcag::WcagResults::new();
+        results.violations = vec![crate::wcag::Violation::new(
+            "1.3.1",
+            "Info and Relationships",
+            crate::wcag::WcagLevel::A,
+            crate::wcag::types::Severity::Medium,
+            "Heading level skips from h2 to h4",
+            "h4#a",
+        )
+        .with_selector("h4#a")
+        .with_rule_id("headings/skip-level")];
+        let long = "x".repeat(120);
+        let mut structure = check_headings_structure(vec![
+            HeadingInfo {
+                level: 1,
+                text: "Willkommen".into(),
+                length: 10,
+                has_aria_label_only: true,
+                ..Default::default()
+            },
+            HeadingInfo {
+                level: 3,
+                text: long.clone(),
+                length: long.len(),
+                ..Default::default()
+            },
+        ]);
+        apply_shared_findings(&mut structure, &results);
+
+        let en = structure.localized_issues(None, None, true);
+        assert_eq!(
+            serde_json::to_value(&en).unwrap(),
+            serde_json::to_value(&structure.issues).unwrap()
+        );
+
+        let de = structure.localized_issues(None, None, false);
+        let types: Vec<_> = de.iter().map(|i| i.issue_type.as_str()).collect();
+        assert_eq!(
+            types,
+            ["skipped_level", "heading_aria_label_only", "long_heading"]
+        );
+        assert_eq!(de[0].message, "Heading level skips from h2 to h4");
+        for (de, en) in de.iter().zip(&en).skip(1) {
+            assert_ne!(de.message, en.message, "{}", de.issue_type);
+        }
     }
 
     #[test]
@@ -679,10 +663,11 @@ mod tests {
         );
 
         let mut structure = check_headings_structure(vec![h1]);
-        check_h1_title_alignment(
-            &mut structure,
+        structure.issues = own_issues(
+            &structure.headings,
             Some("Webdesign Agentur Rostock | Casoon"),
             Some("Barrierefreie Webseiten und Audits in Mecklenburg-Vorpommern"),
+            true,
         );
 
         let by_type = |t: &str| structure.issues.iter().find(|i| i.issue_type == t);
@@ -716,10 +701,11 @@ mod tests {
             ..Default::default()
         };
         let mut structure = check_headings_structure(vec![h1]);
-        check_h1_title_alignment(
-            &mut structure,
+        structure.issues = own_issues(
+            &structure.headings,
             Some("Webdesign Agentur Rostock | Casoon"),
             None,
+            true,
         );
         assert!(structure.issues.is_empty(), "{:?}", structure.issues);
     }

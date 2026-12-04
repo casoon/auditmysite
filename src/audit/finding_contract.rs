@@ -629,7 +629,7 @@ fn collect(
 
     if let Some(seo) = &report.discoverability.seo {
         // Headings: charged in the SEO score (`calculate_seo_score`).
-        for issue in &seo.headings.issues {
+        for (i, issue) in seo.headings.issues.iter().enumerate() {
             let (title, _) = crate::audit::normalized::seo_heading_finding_text(
                 &issue.issue_type,
                 true,
@@ -645,8 +645,24 @@ fn collect(
                 L::Element,
             )
             .title(title);
-            let heading = issue.clone();
-            c = c.text(move |en| heading.localized_message(en));
+            {
+                // Derived again in the run language; a report read back from
+                // older JSON may hold issues the rules no longer derive, those
+                // keep their stored text.
+                let headings = seo.headings.clone();
+                let title = seo.meta.title.clone();
+                let description = seo.meta.description.clone();
+                let issue_type = issue.issue_type.clone();
+                let fallback = issue.message.clone();
+                c = c.text(move |en| {
+                    headings
+                        .localized_issues(title.as_deref(), description.as_deref(), en)
+                        .into_iter()
+                        .nth(i)
+                        .filter(|other| other.issue_type == issue_type)
+                        .map_or_else(|| fallback.clone(), |other| other.message)
+                });
+            }
             if issue.issue_type == "missing_h1" {
                 c.cause = Some(H1_MISSING);
             }
@@ -2163,14 +2179,11 @@ mod tests {
         );
         let mut seo = seo(false);
         seo.headings.h1_count = 0;
-        seo.headings
-            .issues
-            .push(crate::seo::headings::HeadingIssue {
-                issue_type: "missing_h1".into(),
-                message: "No h1".into(),
-                severity: Severity::High,
-                values: None,
-            });
+        seo.headings.issues.push(crate::seo::SeoIssue {
+            issue_type: "missing_h1".into(),
+            message: "No h1".into(),
+            severity: Severity::High,
+        });
         crate::seo::rescore(&mut seo, Default::default());
         report.discoverability.seo = Some(seo);
         let mut ux = crate::ux::analyze_ux(&crate::AXTree::new());

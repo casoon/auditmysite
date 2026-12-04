@@ -13,7 +13,6 @@ use crate::audit::{AuditReport, ConsentCookieSignal, ConsentPrivacySnapshot};
 use crate::i18n::I18n;
 use crate::model::WcagLevel;
 use crate::output::report_model::SeoPresentation;
-use crate::seo::headings::HeadingIssue;
 use crate::seo::meta::{MetaIssueKind, MetaIssueValues, MetaValidation};
 use crate::seo::schema::{JsonLdSchema, SchemaIssue, SchemaIssueSeverity};
 use crate::seo::schema_rules::{
@@ -23,6 +22,7 @@ use crate::seo::schema_rules::{
 use crate::seo::social::{OpenGraph, TwitterCard};
 use crate::seo::technical::{CookieInventoryItem, StorageItem, TrackingCookie};
 use crate::seo::SeoAnalysis;
+use crate::seo::SeoIssue;
 use crate::taxonomy::Severity;
 use crate::wcag::WcagResults;
 use serde_json::{json, Value};
@@ -204,11 +204,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                         s.headings.h1_count = h1;
                         s.headings.total_count = total;
                         s.headings.issues = (0..issues)
-                            .map(|_| HeadingIssue {
+                            .map(|_| SeoIssue {
                                 issue_type: "skipped_level".to_string(),
                                 message: String::new(),
                                 severity: Severity::Medium,
-                                values: None,
                             })
                             .collect();
                     }),

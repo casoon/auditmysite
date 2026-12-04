@@ -25,10 +25,7 @@ pub mod topics;
 
 pub use module::SeoModule;
 
-pub use headings::{
-    analyze_heading_structure, heading_issue_text, long_heading_text, HeadingInfo, HeadingIssue,
-    HeadingStructure, HeadingValues, LongHeading,
-};
+pub use headings::{analyze_heading_structure, HeadingInfo, HeadingStructure};
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};
 pub use issue::SeoIssue;
 pub use meta::{
@@ -155,10 +152,11 @@ pub async fn analyze_seo(
     let meta = extract_meta_tags(page, log).await?;
     let mut meta_issues = meta.validate();
     let mut headings = analyze_heading_structure(page, log).await?;
-    headings::check_h1_title_alignment(
-        &mut headings,
+    headings.issues = headings::own_issues(
+        &headings.headings,
         meta.title.as_deref(),
         meta.description.as_deref(),
+        true,
     );
     let social = extract_social_tags(page, log).await?;
     meta_issues.extend(social.validate());
