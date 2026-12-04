@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 pub(crate) mod dom;
-mod issues;
 pub(crate) mod probes;
 #[cfg(test)]
 mod text_export;
@@ -19,7 +18,6 @@ mod text_export;
 mod text_guard;
 
 use dom::run_dom_inspection;
-pub use issues::collect_issues;
 use probes::run_http_probes;
 
 /// Complete page health analysis
@@ -527,10 +525,6 @@ pub async fn analyze_page_health(
     // HTTP probes (reqwest, concurrent)
     run_http_probes(url, &mut analysis, log).await;
 
-    // Aggregate issues — the stored report (and thus JSON) is always canonical
-    // English; the PDF re-derives localized issues at presentation time (#406).
-    analysis.issues = collect_issues(&analysis, true);
-
     Some(analysis)
 }
 
@@ -560,6 +554,7 @@ mod tests {
         is_cache_policy_efficient, is_static_cache_candidate, looks_like_custom_404_page,
     };
     use super::*;
+    use crate::seo::issues::page_health::collect as collect_issues;
     use serde_json::json;
 
     #[test]

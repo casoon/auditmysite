@@ -1,9 +1,9 @@
-//! Issue aggregation for the page-health analysis.
+//! Page-health section of the SEO issue collector (`seo.page_health.issues`).
 
 use fluent_bundle::FluentValue;
 
-use super::PageHealthAnalysis;
 use crate::seo::issue::{num, txt};
+use crate::seo::page_health::PageHealthAnalysis;
 use crate::seo::SeoIssue;
 use crate::taxonomy::Severity;
 
@@ -41,14 +41,10 @@ fn examples_text(samples: &[String], en: bool) -> String {
     )
 }
 
-/// Build the page-health issue list in the requested language.
-///
-/// Pure function of the analysis struct — called with English at analysis time
-/// (canonical, for JSON) and re-called with the report locale by the PDF
-/// presentation builder (#406). The texts are the `page-health-*` messages of
+/// The page-health issues in the requested language. The texts are the `page-health-*` messages of
 /// `locales/{en,de}/page-health.ftl`; this function decides which issues
 /// exist, their severity and the arguments of their messages.
-pub fn collect_issues(a: &PageHealthAnalysis, en: bool) -> Vec<SeoIssue> {
+pub(in crate::seo) fn collect(a: &PageHealthAnalysis, en: bool) -> Vec<SeoIssue> {
     let mut issues = Vec::new();
     let mut add =
         |issue_type: &str, severity: Severity, key: &str, args: &[(&str, FluentValue)]| {

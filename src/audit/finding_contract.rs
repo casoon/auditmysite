@@ -701,7 +701,9 @@ fn collect(
         }
         // Technical: `calculate_seo_score` charges https, canonical and lang;
         // noindex is a gate when the page is meant to be indexed.
-        let technical = std::sync::Arc::new(seo.technical.clone());
+        // One shared copy for the texts that are derived again in the run
+        // language (technical and page-health issues).
+        let issue_source = std::sync::Arc::new(seo.clone());
         for issue in &seo.technical.issues {
             let mut c = Collected::new(
                 D::Seo,
@@ -713,7 +715,7 @@ fn collect(
                 L::Page,
             );
             {
-                let technical = technical.clone();
+                let source = issue_source.clone();
                 let issue_type = issue.issue_type.clone();
                 let fallback = issue.message.clone();
                 let nth = seo
@@ -724,7 +726,8 @@ fn collect(
                     .filter(|other| other.issue_type == issue.issue_type)
                     .count();
                 c = c.text(move |en| {
-                    crate::seo::technical::collect_technical_issues(&technical, en)
+                    crate::seo::collect_seo_issues(&source, en)
+                        .technical
                         .into_iter()
                         .filter(|other| other.issue_type == issue_type)
                         .nth(nth)
@@ -847,7 +850,6 @@ fn collect(
             }
         }
         if let Some(health) = &seo.page_health {
-            let analysis = std::sync::Arc::new(health.clone());
             for issue in &health.issues {
                 let nth = health
                     .issues
@@ -855,7 +857,7 @@ fn collect(
                     .take_while(|other| !std::ptr::eq(*other, issue))
                     .filter(|other| other.issue_type == issue.issue_type)
                     .count();
-                let analysis = analysis.clone();
+                let source = issue_source.clone();
                 let issue_type = issue.issue_type.clone();
                 let fallback = issue.message.clone();
                 // `calculate_seo_score` charges medium and higher findings once
@@ -878,7 +880,8 @@ fn collect(
                         L::Resource,
                     )
                     .text(move |en| {
-                        crate::seo::page_health::collect_issues(&analysis, en)
+                        crate::seo::collect_seo_issues(&source, en)
+                            .page_health
                             .into_iter()
                             .filter(|other| other.issue_type == issue_type)
                             .nth(nth)
@@ -1931,8 +1934,7 @@ mod tests {
     fn missing_manifest_is_an_optional_hint_without_score_or_verdict_effect() {
         let mut with_hint = page(false, Default::default());
         let seo = with_hint.discoverability.seo.as_mut().unwrap();
-        seo.technical.issues =
-            crate::seo::technical::collect_technical_issues(&seo.technical, true);
+        crate::seo::issues::bake(seo);
         assert!(seo
             .technical
             .issues
@@ -2025,8 +2027,7 @@ mod tests {
                 primary: "https://example.com/".into(),
                 alternative: "https://www.example.com/".into(),
             });
-        seo.technical.issues =
-            crate::seo::technical::collect_technical_issues(&seo.technical, true);
+        crate::seo::issues::bake(seo);
         crate::seo::rescore(seo, Default::default());
         let n = normalize(&report).normalized;
         n.validate().unwrap();

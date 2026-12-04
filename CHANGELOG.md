@@ -16,6 +16,7 @@ and verification for each change is in the
 
 ### Changed
 
+- **Library:** one SEO issue collector (Refs #939): `seo::collect_seo_issues(&SeoAnalysis, en)` returns the technical and the page-health issues (`seo::SeoIssues`) and replaces `seo::collect_technical_issues` and `seo::collect_issues`. `analyze_technical_seo` and `analyze_page_health` no longer fill `issues`; the SEO analysis does. JSON, finding ids, texts and scores are unchanged.
 - **Library:** `seo::HeadingStructure::issues` holds `seo::SeoIssue`; `HeadingIssue`, `HeadingValues`, `LongHeading`, `heading_issue_text` and `long_heading_text` are gone (same JSON, Refs #939). `HeadingStructure::localized_issues(title, description, en)` gives the issues in a run language, derived again from the headings, so a report read back from JSON gets them in German too.
 - **SEO:** hreflang is collected and judged in one place (#939). The finding `seo.page_health.hreflang_invalid` is now `seo.technical.hreflang_invalid`, next to `hreflang_no_x_default` and `hreflang_no_self_reference`; a findings baseline lists it as new once. The JSON fields `seo.page_health.hreflang_count` and `hreflang_invalid_count` are gone, `seo.technical.hreflang_invalid_count` is new. Scores do not change: the finding is still charged with the page-health findings.
 - **Pages:** the project site uses the current shared theme (0.22.1), and its header links the public accessibility rankings at [rankinglab.casoon.dev](https://rankinglab.casoon.dev/), built with auditmysite.

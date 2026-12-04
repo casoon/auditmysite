@@ -110,7 +110,7 @@ two places:
 | Item | Class | Note |
 |---|---|---|
 | `src/performance/js/render_blocking.js`, `analyze_render_blocking`, `render_blocking_suggestions` (`src/performance/render_blocking.rs`) | (c) | Measures blocking scripts and stylesheets with transfer sizes from resource timing; browser, scoring and wording. |
-| `syncHeadScripts` in `src/seo/page_health/js/dom_inspection.js`, `sync_head_scripts` finding in `page_health/issues.rs` | (c) | Count of synchronous head scripts for the SEO page-health finding. |
+| `syncHeadScripts` in `src/seo/page_health/js/dom_inspection.js`, `sync_head_scripts` finding in `issues/page_health.rs` | (c) | Count of synchronous head scripts for the SEO page-health finding. |
 | Predicate "`head script[src]` without `async`, `defer` or `type=module`" | (d) | Written three times: the two scripts above and `astro-post-audit` `checks/render_blocking.rs` (`sync-head-scripts`). It is pure HTML (markup in, count out) and fits `web-checks` next to `social` and `meta`. |
 
 ## Hreflang and JSON-LD validity in page health (done, #1120)

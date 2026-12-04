@@ -39,13 +39,14 @@ pub(super) fn build_page_health_presentation(
     i18n: &I18n,
     ph: &crate::seo::PageHealthAnalysis,
     www: Option<&crate::seo::technical::WwwRedirectCheck>,
+    issues: Vec<crate::seo::SeoIssue>,
 ) -> PageHealthPresentation {
     let locale = i18n.locale();
     let en = is_english(i18n);
 
-    // Re-derive the issue messages in the report locale. `ph.issues` is stored
-    // in canonical English (for JSON); the PDF localizes here (#406).
-    let issues: Vec<(String, String, String)> = crate::seo::page_health::collect_issues(ph, en)
+    // `issues` are derived again in the report locale; `ph.issues` is stored
+    // in canonical English (for JSON), the PDF localizes (#406).
+    let issues: Vec<(String, String, String)> = issues
         .iter()
         .map(|i| {
             (

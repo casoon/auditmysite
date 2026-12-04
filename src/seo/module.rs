@@ -54,8 +54,7 @@ impl AuditModule for SeoModule {
         if let Some(seo) = report.discoverability.seo.as_mut() {
             if seo.technical.https != https {
                 seo.technical.https = https;
-                seo.technical.issues =
-                    super::technical::collect_technical_issues(&seo.technical, true);
+                super::issues::bake(seo);
             }
             super::headings::apply_shared_findings(
                 &mut seo.headings,

@@ -1,15 +1,16 @@
 //! Text export of the SEO issue texts (#936): every text of
-//! `technical::collect_technical_issues`, `meta::meta_issue_text` and
+//! `issues::technical::collect`, `meta::meta_issue_text` and
 //! `schema::schema_issue_text` in both languages across an enumerated input
 //! space, as records in `reports/seo-issue-texts.json` (gitignored; the path
 //! can be set with `SEO_ISSUE_TEXT_EXPORT`). Run it before and after a change
 //! of how the texts are stored and compare the two files byte for byte.
 
+use super::issues::technical::collect as collect_technical_issues;
 use super::meta::{meta_issue_text, MetaIssueKind, MetaIssueValues};
 use super::schema::{schema_issue_text, SchemaIssue, SchemaIssueSeverity};
 use super::technical::{
-    collect_technical_issues, AmpAnalysis, FormSecurityAnalysis, HreflangTag, MixedContentResource,
-    PwaAnalysis, TechnicalSeo, WwwAlternateUnanswered, WwwRedirectCheck,
+    AmpAnalysis, FormSecurityAnalysis, HreflangTag, MixedContentResource, PwaAnalysis,
+    TechnicalSeo, WwwAlternateUnanswered, WwwRedirectCheck,
 };
 use serde_json::json;
 

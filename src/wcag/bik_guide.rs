@@ -15,7 +15,7 @@
 //! source from data that is deliberately *not* folded into
 //! `NormalizedFinding`:
 //! - `og_image_missing_alt`/`twitter_image_missing_alt` are SEO
-//!   `SeoIssue`s (`seo::technical::collect_technical_issues`), never
+//!   `SeoIssue`s (`seo::collect_seo_issues`), never
 //!   normalized into `findings[]` either.
 //! - Easy-language ("Leichte Sprache") presence is a *positive* pattern
 //!   signal (`patterns::PatternAnalysis::recognized`), not a violation at
