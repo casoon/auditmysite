@@ -90,7 +90,7 @@ struct AxFacts {
     /// (siehe [`CdpDocument::with_chrome_name_sources`]).
     chrome_name_source: Option<String>,
     /// The accname 1.2 name where Chrome leaves a link with a `<figure>`
-    /// inside nameless (see [`CdpDocument::with_spec_names_for_figure_links`]).
+    /// inside nameless (see `CdpDocument::with_spec_names_for_figure_links`).
     spec_name: Option<String>,
     ignored: bool,
     /// Ignored together with everything below it (`inert`, a modal dialog,
@@ -270,7 +270,7 @@ impl CdpDocument {
         self.facts(node)?.name.clone()
     }
 
-    /// Writes the names of [`Self::with_spec_names_for_figure_links`] into
+    /// Writes the names of `with_spec_names_for_figure_links` into
     /// the AX tree this document was built from, so every reader of the
     /// tree (AX rules, screen-reader view, cached snapshot) gets the same
     /// name as the shared rules. The name source becomes `contents`.
