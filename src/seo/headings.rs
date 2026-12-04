@@ -30,7 +30,7 @@ pub struct HeadingStructure {
     /// All headings in order
     pub headings: Vec<HeadingInfo>,
     /// Heading issues found: the shared `headings/*` findings first, then the
-    /// own SEO heading rules in canonical English ([`own_issues`]).
+    /// own SEO heading rules in canonical English (`own_issues`).
     pub issues: Vec<SeoIssue>,
     /// Total heading count
     pub total_count: usize,
@@ -100,7 +100,7 @@ impl HeadingStructure {
 impl HeadingStructure {
     /// The issues in the requested language (#406): the shared `headings/*`
     /// findings keep their stored text, the own rules are derived again from
-    /// the headings and the page's title and description ([`own_issues`]).
+    /// the headings and the page's title and description (`own_issues`).
     /// With `en` this is `issues` itself.
     pub fn localized_issues(
         &self,
