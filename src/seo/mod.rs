@@ -8,6 +8,7 @@ pub(crate) mod hreflang;
 pub mod image_efficiency;
 pub mod interpretation;
 pub mod issue;
+pub mod issues;
 pub(crate) mod meta;
 pub mod module;
 pub mod page_health;
@@ -28,12 +29,13 @@ pub use module::SeoModule;
 pub use headings::{analyze_heading_structure, HeadingInfo, HeadingStructure};
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};
 pub use issue::SeoIssue;
+pub use issues::{collect_seo_issues, SeoIssues};
 pub use meta::{
     extract_meta_tags, meta_issue_text, MetaIssueKind, MetaIssueValues, MetaTags, MetaValidation,
 };
 pub use page_health::{
-    analyze_page_health, collect_issues, HtmlValidationIssue, HtmlValidationKind,
-    PageHealthAnalysis, UrlCanonicalizationCheck,
+    analyze_page_health, HtmlValidationIssue, HtmlValidationKind, PageHealthAnalysis,
+    UrlCanonicalizationCheck,
 };
 pub use profile::{build_content_profile, SeoContentProfile};
 pub use robots::{audit_robots_txt, infer_robots_policy, BotClass, RobotsAudit, RobotsGroup};
@@ -48,9 +50,7 @@ pub use schema_rules::{
 };
 pub use serp::{build_serp_analysis, SerpAnalysis, SerpSignal, SerpSignalStatus};
 pub use social::{extract_social_tags, OpenGraph, SocialTags, TwitterCard};
-pub use technical::{
-    analyze_technical_seo, collect_technical_issues, is_optional_hint, TechnicalSeo,
-};
+pub use technical::{analyze_technical_seo, is_optional_hint, TechnicalSeo};
 pub use topics::{
     average_page_semantic_score, derive_domain_topics, derive_topic_overlap_pairs,
     extract_page_topics,
@@ -184,24 +184,11 @@ pub async fn analyze_seo(
         // checking (#543) stays a pure function of PageHealthAnalysis
         // without page_health.rs depending on the meta module.
         ph.declared_charset = meta.charset.clone();
-        ph.issues = collect_issues(&ph, true);
         ph
     });
 
     // Image efficiency analysis
     let image_efficiency = analyze_image_efficiency(page, log).await;
-
-    // Calculate score
-    let score = calculate_seo_score(
-        &meta,
-        &meta_issues,
-        &headings,
-        &social,
-        &technical,
-        image_efficiency.as_ref(),
-        page_health.as_ref(),
-        Some(&structured_data),
-    );
 
     let mut analysis = SeoAnalysis {
         meta,
@@ -210,7 +197,7 @@ pub async fn analyze_seo(
         social,
         technical,
         structured_data,
-        score,
+        score: 0,
         content_profile: None,
         robots,
         page_health,
@@ -219,6 +206,20 @@ pub async fn analyze_seo(
         indexability: IndexabilityCheck::default(),
         page_intent: None,
     };
+
+    // The issues are stored in canonical English (for JSON); the PDF derives
+    // them again in the report language (#406). The score charges them.
+    issues::bake(&mut analysis);
+    analysis.score = calculate_seo_score(
+        &analysis.meta,
+        &analysis.meta_issues,
+        &analysis.headings,
+        &analysis.social,
+        &analysis.technical,
+        analysis.image_efficiency.as_ref(),
+        analysis.page_health.as_ref(),
+        Some(&analysis.structured_data),
+    );
 
     // Build content profile from collected data (baked English; PDF re-derives)
     analysis.content_profile = Some(build_content_profile(&analysis, "en"));

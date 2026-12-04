@@ -310,7 +310,7 @@ surface that owns its lifecycle:
   `user_impact`, `typical_cause`, `recommendation`, `technical_note`), which
   pick the right message.
 - `locales/{de,en}/page-health.ftl`: the texts of the page-health issues
-  (`seo::page_health::collect_issues`): one message `page-health-<issue-type>` per
+  (the page-health section of `seo::collect_seo_issues`, `src/seo/issues/page_health.rs`): one message `page-health-<issue-type>` per
   issue type with the counts as named arguments, plural agreement as a Fluent
   select, plus the argument parts (samples, "none", cache reasons). The function
   keeps the thresholds, severities and the arguments. Also the HTML validation
@@ -319,7 +319,7 @@ surface that owns its lifecycle:
   `html_validator_executed_text`, `page-health-html-validation-*`,
   `page-health-html-validator-*`); the sample lists are joined in Rust.
 - `locales/{de,en}/seo-issues.ftl`: the texts of the technical-SEO issues
-  (`seo::technical::collect_technical_issues`, `seo-technical-*`), the meta-tag
+  (the technical section of `seo::collect_seo_issues`, `seo-technical-*`), the meta-tag
   findings (`seo::meta::meta_issue_text`, `seo-meta-*`) and the structured-data
   issues (`seo::schema::schema_issue_text`, `seo-schema-*`), built the same way as
   `page-health.ftl`; also the table labels of the structured-data issues

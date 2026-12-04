@@ -6,6 +6,7 @@
 //! content-parity texts and the rich-result rule wording.
 
 use super::issue_texts_export::{meta_values, schema_issues, technical_scenarios, META_KINDS};
+use super::issues::technical::collect as collect_technical_issues;
 use super::label_texts_export::{robots_audits, BOT_CLASSES, OTHER_POLICIES};
 use super::meta::meta_issue_text;
 use super::profile_texts_export::{profile_scenarios, profile_texts};
@@ -14,7 +15,6 @@ use super::schema::{schema_issue_label, schema_issue_text};
 use super::schema_rules::{feature_label, manual_review_text, status_text, SchemaFeature};
 use super::schema_rules_texts_export::{assessment, MANUAL_REVIEWS, REQUIREMENT_STATUSES};
 use super::serp_texts_export::{serp_scenarios, serp_texts};
-use super::technical::collect_technical_issues;
 use crate::i18n::detail_texts_export::{
     content_parities, schema_fit, SCHEMA_FIT_STATUSES, SCHEMA_PAGE_KINDS,
 };
@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 const EN: &str = include_str!("../../locales/en/seo-issues.ftl");
 const DE: &str = include_str!("../../locales/de/seo-issues.ftl");
 const SOURCES: [&str; 11] = [
-    include_str!("technical.rs"),
+    include_str!("issues/technical.rs"),
     include_str!("canonical.rs"),
     include_str!("hreflang.rs"),
     include_str!("meta.rs"),
@@ -65,7 +65,7 @@ fn every_message_is_used_by_the_code() {
             SOURCES
                 .iter()
                 .any(|source| source.contains(&format!("\"{id}\""))),
-            "{id} is not used in technical.rs, canonical.rs, hreflang.rs, meta.rs, schema.rs, robots.rs, profile.rs, serp.rs, \
+            "{id} is not used in issues/technical.rs, canonical.rs, hreflang.rs, meta.rs, schema.rs, robots.rs, profile.rs, serp.rs, \
              schema_fit.rs, schema_parity.rs or schema_rules.rs"
         );
     }

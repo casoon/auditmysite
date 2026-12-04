@@ -222,7 +222,7 @@ without limits.
   in a `#[serde(skip)]`/`skip_serializing_if` field); a pure `pub fn *_text(kind, .., en)` is the
   ONLY text source — the analysis calls it with `en=true`, the PDF builder with the run language.
   Examples: `source_quality`, `content_visibility`, `ai_visibility`, `journey`, `ux`,
-  `seo/page_health` (`collect_issues`), `screen_reader`.
+  `seo/issues` (`collect_seo_issues`), `screen_reader`.
 - **Rule texts live in Fluent, one message per rule id (#935):** `locales/{de,en}/rules.ftl`
   holds `rule-<id>` (`/` written as `-`) for every taxonomy rule: the value is the one title of the
   rule (finding, `fix_guidance[]`, PDF, table), `.user-impact` and `.technical-impact` are the

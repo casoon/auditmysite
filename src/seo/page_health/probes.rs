@@ -624,7 +624,7 @@ pub(super) fn document_timing_indicates_compression(a: &PageHealthAnalysis) -> b
 #[cfg(test)]
 pub(crate) mod counter_cases {
     use super::*;
-    use crate::seo::page_health::collect_issues;
+    use crate::seo::issues::page_health::collect as collect_issues;
 
     fn issue_types(a: &PageHealthAnalysis) -> Vec<String> {
         collect_issues(a, true)
