@@ -4,6 +4,12 @@
   "expectations": [
     {
       "rule_id": "links/name-missing",
+      "selector": "a#figure-img",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-text",
       "verdict": "pass"
     }
   ]
