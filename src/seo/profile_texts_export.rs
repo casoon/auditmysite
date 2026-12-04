@@ -7,7 +7,7 @@
 //! after a change of how the texts are stored and compare the two files byte
 //! for byte.
 
-use super::headings::{HeadingInfo, HeadingIssue};
+use super::headings::HeadingInfo;
 use super::profile::{build_content_profile, SchemaExtracted};
 use super::schema::{JsonLdSchema, SchemaIssue, SchemaIssueSeverity, SchemaType};
 use super::schema_rules::{
@@ -16,6 +16,7 @@ use super::schema_rules::{
 use super::social::{OpenGraph, TwitterCard};
 use super::technical::HreflangTag;
 use super::SeoAnalysis;
+use super::SeoIssue;
 use crate::taxonomy::Severity;
 use serde_json::{json, Value};
 
@@ -30,12 +31,11 @@ fn heading(level: u8) -> HeadingInfo {
     }
 }
 
-fn heading_issue(issue_type: &str) -> HeadingIssue {
-    HeadingIssue {
+fn heading_issue(issue_type: &str) -> SeoIssue {
+    SeoIssue {
         issue_type: issue_type.to_string(),
         message: String::new(),
         severity: Severity::Medium,
-        values: None,
     }
 }
 

@@ -738,21 +738,19 @@ fn test_severity_counts_match_findings() {
 // ─── WCAG/all-category count separation ──────────────────────────
 
 fn make_report_with_seo_finding() -> AuditReport {
-    use auditmysite::seo::{HeadingIssue, HeadingStructure};
+    use auditmysite::seo::{HeadingStructure, SeoIssue};
     let mut seo = make_seo();
     seo.headings = HeadingStructure {
         issues: vec![
-            HeadingIssue {
+            SeoIssue {
                 issue_type: "long_heading".to_string(),
                 message: "Heading too long".to_string(),
                 severity: Severity::Medium,
-                values: None,
             },
-            HeadingIssue {
+            SeoIssue {
                 issue_type: "long_heading".to_string(),
                 message: "Another long heading".to_string(),
                 severity: Severity::Medium,
-                values: None,
             },
         ],
         ..Default::default()

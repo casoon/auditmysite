@@ -120,14 +120,11 @@ fn report_with_every_domain() -> AuditReport {
     // ── SEO: headings (2×), meta, technical, schema, page health ──────────
     let mut seo = crate::seo::SeoAnalysis::default();
     for _ in 0..2 {
-        seo.headings
-            .issues
-            .push(crate::seo::headings::HeadingIssue {
-                issue_type: "multiple_h1".to_string(),
-                message: "The page has more than one H1.".to_string(),
-                severity: Severity::Medium,
-                values: None,
-            });
+        seo.headings.issues.push(crate::seo::SeoIssue {
+            issue_type: "multiple_h1".to_string(),
+            message: "The page has more than one H1.".to_string(),
+            severity: Severity::Medium,
+        });
     }
     seo.meta_issues.push(crate::seo::meta::MetaValidation {
         field: "description".to_string(),
