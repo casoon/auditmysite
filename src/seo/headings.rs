@@ -380,11 +380,11 @@ pub(crate) fn apply_shared_findings(
             if !seen.insert((rule_id, location, finding.message.clone())) {
                 continue;
             }
-            shared.push(SeoIssue {
-                issue_type: issue_type.to_string(),
-                message: finding.message.clone(),
+            shared.push(SeoIssue::new(
+                issue_type.to_string(),
+                finding.message.clone(),
                 severity,
-            });
+            ));
         }
     }
     let own = std::mem::take(&mut structure.issues)

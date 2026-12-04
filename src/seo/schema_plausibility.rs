@@ -14,25 +14,23 @@
 use serde_json::Value;
 use web_checks::structured_data::{is_subtype_of, validate_vocabulary, VocabIssue};
 
-use crate::seo::schema::{
-    schema_issue_text, JsonLdSchema, SchemaIssue, SchemaIssueSeverity, SchemaType,
-};
+use crate::seo::SeoIssue;
+use crate::taxonomy::Severity;
+
+use crate::seo::schema::{schema_issue, schema_issue_text, JsonLdSchema, SchemaType};
 
 /// A plausibility issue with its raw values; the stored message is the
 /// canonical English of [`schema_issue_text`], the only source of its wording
 /// (#406).
 fn issue(
     schema_type: &str,
-    severity: SchemaIssueSeverity,
+    severity: Severity,
     issue_type: &str,
     values: Vec<(&'static str, String)>,
-) -> SchemaIssue {
-    let mut issue = SchemaIssue {
-        schema_type: schema_type.to_string(),
-        severity,
-        issue_type: issue_type.to_string(),
-        message: String::new(),
+) -> SeoIssue {
+    let mut issue = SeoIssue {
         values,
+        ..schema_issue(schema_type, severity, issue_type.to_string(), String::new())
     };
     issue.message = schema_issue_text(&issue, true);
     issue
@@ -40,7 +38,7 @@ fn issue(
 
 /// Collect vocabulary, identity, geo-plausibility and `sameAs` issues for all
 /// valid JSON-LD nodes on a page.
-pub(crate) fn collect_plausibility_issues(schemas: &[JsonLdSchema]) -> Vec<SchemaIssue> {
+pub(crate) fn collect_plausibility_issues(schemas: &[JsonLdSchema]) -> Vec<SeoIssue> {
     let mut issues = Vec::new();
     for schema in schemas.iter().filter(|s| s.is_valid) {
         let primary_type = schema
@@ -78,7 +76,7 @@ pub(crate) fn collect_plausibility_issues(schemas: &[JsonLdSchema]) -> Vec<Schem
             if !has_id {
                 issues.push(issue(
                     &primary_type,
-                    SchemaIssueSeverity::Recommended,
+                    Severity::Low,
                     "schema_org_missing_id",
                     Vec::new(),
                 ));
@@ -102,7 +100,7 @@ pub(crate) fn collect_plausibility_issues(schemas: &[JsonLdSchema]) -> Vec<Schem
     issues
 }
 
-fn vocab_issue_to_schema_issue(primary_type: &str, vocab: VocabIssue) -> SchemaIssue {
+fn vocab_issue_to_schema_issue(primary_type: &str, vocab: VocabIssue) -> SeoIssue {
     let with_suggestion = |mut values: Vec<(&'static str, String)>, suggestion: Option<String>| {
         if let Some(suggestion) = suggestion {
             values.push(("suggestion", suggestion));
@@ -115,7 +113,7 @@ fn vocab_issue_to_schema_issue(primary_type: &str, vocab: VocabIssue) -> SchemaI
             suggestion,
         } => issue(
             &schema_type,
-            SchemaIssueSeverity::Error,
+            Severity::High,
             "schema_vocab_unknown_type",
             with_suggestion(Vec::new(), suggestion),
         ),
@@ -124,7 +122,7 @@ fn vocab_issue_to_schema_issue(primary_type: &str, vocab: VocabIssue) -> SchemaI
             suggestion,
         } => issue(
             primary_type,
-            SchemaIssueSeverity::Error,
+            Severity::High,
             "schema_vocab_unknown_property",
             with_suggestion(vec![("property", property)], suggestion),
         ),
@@ -134,13 +132,13 @@ fn vocab_issue_to_schema_issue(primary_type: &str, vocab: VocabIssue) -> SchemaI
             expected_domain,
         } => issue(
             &schema_type,
-            SchemaIssueSeverity::Error,
+            Severity::High,
             "schema_vocab_invalid_domain",
             vec![("property", property), ("expected", expected_domain)],
         ),
         VocabIssue::InvalidRange { property, expected } => issue(
             primary_type,
-            SchemaIssueSeverity::Required,
+            Severity::Medium,
             "schema_vocab_invalid_range",
             vec![("property", property), ("expected", expected)],
         ),
@@ -179,7 +177,7 @@ fn country_bbox(country: &str) -> Option<(f64, f64, f64, f64)> {
     }
 }
 
-fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaIssue> {
+fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SeoIssue> {
     let geo = content.get("geo")?;
     let geo_obj = geo.as_object()?;
 
@@ -192,7 +190,7 @@ fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaI
         _ => {
             return Some(issue(
                 primary_type,
-                SchemaIssueSeverity::Required,
+                Severity::Medium,
                 "schema_geo_range_invalid",
                 Vec::new(),
             ));
@@ -210,7 +208,7 @@ fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaI
             if !(min_lat..=max_lat).contains(&lat) || !(min_lon..=max_lon).contains(&lon) {
                 return Some(issue(
                     primary_type,
-                    SchemaIssueSeverity::Error,
+                    Severity::High,
                     "schema_geo_country_mismatch",
                     vec![
                         ("lat", format!("{lat:.4}")),
@@ -239,7 +237,7 @@ fn check_geo_plausibility(primary_type: &str, content: &Value) -> Option<SchemaI
         if dist_km > max_km {
             return Some(issue(
                 primary_type,
-                SchemaIssueSeverity::Required,
+                Severity::Medium,
                 "schema_geo_address_mismatch",
                 vec![
                     ("lat", format!("{lat:.4}")),
@@ -474,11 +472,7 @@ fn is_authority_profile_url(url_lower: &str) -> bool {
         .any(|needle| url_lower.contains(needle))
 }
 
-fn check_same_as(
-    primary_type: &str,
-    content: &Value,
-    is_local_business: bool,
-) -> Option<SchemaIssue> {
+fn check_same_as(primary_type: &str, content: &Value, is_local_business: bool) -> Option<SeoIssue> {
     let urls = extract_same_as(content);
     if urls.is_empty() {
         return None;
@@ -496,7 +490,7 @@ fn check_same_as(
         if all_self {
             return Some(issue(
                 primary_type,
-                SchemaIssueSeverity::Recommended,
+                Severity::Low,
                 "schema_same_as_self_only",
                 vec![("domain", own.clone())],
             ));
@@ -507,7 +501,7 @@ fn check_same_as(
     if is_local_business && !lowered.iter().any(|u| is_business_profile_url(u)) {
         return Some(issue(
             primary_type,
-            SchemaIssueSeverity::Recommended,
+            Severity::Low,
             "schema_same_as_missing_business_profile",
             Vec::new(),
         ));
@@ -516,7 +510,7 @@ fn check_same_as(
     if !is_local_business && !lowered.iter().any(|u| is_authority_profile_url(u)) {
         return Some(issue(
             primary_type,
-            SchemaIssueSeverity::Recommended,
+            Severity::Low,
             "schema_same_as_missing_authority",
             Vec::new(),
         ));
@@ -551,8 +545,7 @@ mod tests {
         )]);
         assert!(issues
             .iter()
-            .any(|i| i.issue_type == "schema_vocab_unknown_type"
-                && i.severity == SchemaIssueSeverity::Error));
+            .any(|i| i.issue_type == "schema_vocab_unknown_type" && i.severity == Severity::High));
     }
 
     #[test]
@@ -573,10 +566,12 @@ mod tests {
                 "geo": { "@type": "GeoCoordinates", "latitude": 48.8566, "longitude": 2.3522 }
             }),
         )]);
-        assert!(paris_de
-            .iter()
-            .any(|i| i.issue_type == "schema_geo_country_mismatch"
-                && i.severity == SchemaIssueSeverity::Error));
+        assert!(
+            paris_de
+                .iter()
+                .any(|i| i.issue_type == "schema_geo_country_mismatch"
+                    && i.severity == Severity::High)
+        );
 
         // Coordinates in Munich for a Rostock (18055) address -> Medium PLZ mismatch
         let munich_rostock = collect_plausibility_issues(&[node(
@@ -594,10 +589,9 @@ mod tests {
                 "geo": { "@type": "GeoCoordinates", "latitude": 48.1351, "longitude": 11.5820 }
             }),
         )]);
-        assert!(munich_rostock
-            .iter()
-            .any(|i| i.issue_type == "schema_geo_address_mismatch"
-                && i.severity == SchemaIssueSeverity::Required));
+        assert!(munich_rostock.iter().any(
+            |i| i.issue_type == "schema_geo_address_mismatch" && i.severity == Severity::Medium
+        ));
 
         // Valid Rostock coordinates for 18055 -> no geo issue
         let valid_rostock = collect_plausibility_issues(&[node(

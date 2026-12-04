@@ -798,11 +798,6 @@ fn collect(
             out.push(c);
         }
         for issue in &seo.structured_data.schema_issues {
-            let severity = match issue.severity {
-                crate::seo::schema::SchemaIssueSeverity::Error => Severity::High,
-                crate::seo::schema::SchemaIssueSeverity::Required => Severity::Medium,
-                crate::seo::schema::SchemaIssueSeverity::Recommended => Severity::Low,
-            };
             let scoring = if crate::seo::schema_issue_charge(issue) > 0 {
                 FindingScoring::new("SEO", E::Deduction)
             } else {
@@ -813,13 +808,13 @@ fn collect(
                 D::Seo,
                 "seo.schema",
                 issue.issue_type.clone(),
-                severity,
+                issue.severity,
                 issue.message.clone(),
                 scoring,
                 L::Page,
             )
             .text(move |en| crate::seo::schema::schema_issue_text(&schema, en));
-            if issue.severity == crate::seo::schema::SchemaIssueSeverity::Recommended {
+            if issue.severity == Severity::Low {
                 c = c.hint();
             }
             out.push(c);
@@ -1798,11 +1793,11 @@ mod tests {
         seo.social.twitter_card = Some(Default::default());
         if noindex {
             seo.technical.robots_meta = Some("noindex, follow".into());
-            seo.technical.issues.push(SeoIssue {
-                issue_type: "noindex".into(),
-                message: "Page has a noindex directive".into(),
-                severity: Severity::High,
-            });
+            seo.technical.issues.push(SeoIssue::new(
+                "noindex".into(),
+                "Page has a noindex directive".into(),
+                Severity::High,
+            ));
         }
         seo
     }
@@ -2105,11 +2100,11 @@ mod tests {
         );
         let mut seo = seo(false);
         seo.technical.has_lang = false;
-        seo.technical.issues.push(SeoIssue {
-            issue_type: "no_lang".into(),
-            message: "No lang attribute".into(),
-            severity: Severity::Medium,
-        });
+        seo.technical.issues.push(SeoIssue::new(
+            "no_lang".into(),
+            "No lang attribute".into(),
+            Severity::Medium,
+        ));
         crate::seo::rescore(&mut seo, Default::default());
         report.discoverability.seo = Some(seo);
 
@@ -2180,11 +2175,11 @@ mod tests {
         );
         let mut seo = seo(false);
         seo.headings.h1_count = 0;
-        seo.headings.issues.push(crate::seo::SeoIssue {
-            issue_type: "missing_h1".into(),
-            message: "No h1".into(),
-            severity: Severity::High,
-        });
+        seo.headings.issues.push(crate::seo::SeoIssue::new(
+            "missing_h1".into(),
+            "No h1".into(),
+            Severity::High,
+        ));
         crate::seo::rescore(&mut seo, Default::default());
         report.discoverability.seo = Some(seo);
         let mut ux = crate::ux::analyze_ux(&crate::AXTree::new());
