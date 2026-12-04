@@ -3279,6 +3279,51 @@ mod tests {
         Some(SnapshotValues(v))
     }
 
+    /// Korpus `contrast_unpainted_sibling` als Ebenen-Baum (#1194): Ein
+    /// Leuchten (Bild) und eine Haarlinie (Fläche), beide absolut über dem
+    /// Text, aber `opacity: 0`, malen nichts und decken den Text nicht. Seit
+    /// die Abtastung 150 Elemente misst (#1207), rettet sie den Korpusfall
+    /// auch bei falscher Ebenenlogik; dieser Test hält die Logik selbst fest.
+    #[test]
+    fn durchsichtige_ebenen_decken_den_text_nicht() {
+        let kasten = Some(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 100.0,
+        });
+        let baum = |deckkraft: &str| {
+            [
+                farbwerte(&[("position", "relative")]),
+                farbwerte(&[("position", "absolute")]),
+                farbwerte(&[
+                    ("position", "absolute"),
+                    ("opacity", deckkraft),
+                    (
+                        "background-image",
+                        "radial-gradient(rgba(234, 88, 12, 0.4), rgba(0, 0, 0, 0))",
+                    ),
+                ]),
+                farbwerte(&[
+                    ("position", "absolute"),
+                    ("opacity", deckkraft),
+                    ("background-color", "rgb(0, 0, 0)"),
+                ]),
+                farbwerte(&[("position", "relative")]),
+                farbwerte(&[]),
+            ]
+        };
+        // section > (div.layer > div.glow), div.rule, div.wrap > span
+        let eltern = [-1, 0, 1, 0, 0, 4];
+        let namen = ["SECTION", "DIV", "DIV", "DIV", "DIV", "SPAN"];
+        let rahmen = [kasten; 6];
+
+        let werte = baum("0");
+        assert!(!Overlap::new(&werte, &rahmen, &eltern, &namen).covers(5));
+        let werte = baum("1");
+        assert!(Overlap::new(&werte, &rahmen, &eltern, &namen).covers(5));
+    }
+
     /// ACT afw4f7 / 09o5cg in Chromes berechneter Schreibweise: `opacity`
     /// mischt Text und Hintergrund, ein Verlauf ergibt Paare je Stufe, ein
     /// Schatten kommt als Halo mit; ohne all das gelten die einfachen Farben.
