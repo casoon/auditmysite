@@ -61,9 +61,13 @@ auditmysite https://example.com -f json -o report.json --quiet
 
 # domain-wide, aggregated
 auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20`;
+const alternates = [
+  { lang: 'en' as const, href: url() },
+  { lang: 'de' as const, href: url('de/') },
+];
 ---
 
-<Base>
+<Base lang="en" alternates={alternates}>
   <Hero
     title="Accessibility audits of the rendered page."
     lead="auditmysite loads each page in Chrome, reads Chrome's own accessibility tree over the DevTools Protocol and checks it against WCAG 2.2 AA. One binary, JSON for automation, PDF reports in German and English."
