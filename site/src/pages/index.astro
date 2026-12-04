@@ -12,6 +12,7 @@ import {
   Keymap,
   Quickstart,
   ReleaseHighlights,
+  Section,
   SectionIntro,
   Showcase,
   Split,
@@ -50,17 +51,26 @@ const latestRelease = config.changelog
     )
   : undefined;
 
-const quickstart = `# check which browser auditmysite will use
+const quickstart = `# zero setup with Docker (Chromium included)
+docker run --rm ghcr.io/casoon/auditmysite https://example.com
+
+# local binary: check which browser auditmysite will use
 auditmysite browser detect
 
-# full single-page audit: a table in the terminal, nothing written
+# single-page audit: compact table in the terminal, nothing written
 auditmysite https://example.com
 
-# machine-readable, for CI
+# 3-page quick PDF report (English or German)
+auditmysite https://example.com -f pdf --report-level quick -o report.pdf
+
+# machine-readable JSON for CI
 auditmysite https://example.com -f json -o report.json --quiet
 
-# domain-wide, aggregated
-auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20`;
+# whole site from a sitemap, aggregated
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20
+
+# compare two JSON reports offline
+auditmysite compare before.json after.json`;
 const alternates = [
   { lang: 'en' as const, href: url() },
   { lang: 'de' as const, href: url('de/') },
@@ -75,6 +85,7 @@ const alternates = [
     <Install
       label="Install method"
       commands={[
+        { label: 'docker', command: 'docker run --rm ghcr.io/casoon/auditmysite https://example.com' },
         { label: 'installer', command: 'curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash' },
         { label: 'cargo', command: 'cargo install auditmysite' },
       ]}
@@ -144,13 +155,14 @@ const alternates = [
   <Split
     index="03"
     title="JSON contract, PDF for people"
-    lead="The JSON report is canonical English and schema-backed for automation. The PDF is tagged PDF/UA-1 and rendered in English or German (`--lang en|de`)."
+    lead="The JSON report is canonical English and schema-backed for automation. The PDF is tagged PDF/UA-1 in four depths (`quick`, `executive`, `standard`, `technical`) and rendered in English or German (`--lang en|de`)."
   >
     <ElementList
       items={[
-        { term: '-f json', body: 'Canonical English, schema-backed, for automation and CI.' },
-        { term: '-f pdf', body: 'Tagged PDF/UA-1 for people, in English or German.' },
-        { term: '-f table', body: 'The compact terminal summary; the default, nothing is written.' },
+        { term: '-f table', body: 'Compact terminal summary; the default, nothing is written.' },
+        { term: '-f pdf', body: 'Tagged PDF/UA-1 for people, from a 3-page quick brief to a full technical report.' },
+        { term: '-f json', body: 'Canonical English, schema-backed, for automation, baselines and offline `compare`.' },
+        { term: '-f sarif', body: 'SARIF 2.1.0 with stable fingerprints for GitHub Code Scanning.' },
       ]}
     />
   </Split>
@@ -189,19 +201,23 @@ const alternates = [
   </Showcase>
 
   <AudienceList
-    heading="Three ways to a report"
+    heading="Four ways to use auditmysite"
     items={[
       {
+        title: 'Docker & GitHub Action',
+        body: 'The container image ghcr.io/casoon/auditmysite bundles Chromium for zero-setup, reproducible runs without installing a local browser. The GitHub Action (casoon/auditmysite) runs audits in CI and exports JSON and SARIF.',
+      },
+      {
         title: 'The CLI',
-        body: 'The Rust binary on this page: a single URL, a sitemap, a URL list or a same-domain crawl, on macOS, Linux and Windows.',
+        body: 'One Rust binary for macOS, Linux and Windows: audit a single URL, a sitemap, a URL list or a same-domain crawl, compare reports offline with auditmysite compare, or expose audits to coding agents over MCP (feature mcp).',
       },
       {
         title: 'AuditMySite Studio',
-        body: 'A desktop app (Tauri) on the same audit logic: audits grouped per domain, compared over time, reports written locally as PDF. Alpha, latest release 0.2.13 (21 May 2026). The source is not public; the installers are in the auditmysite_downloads repository.',
+        body: 'A native desktop app (GPUI) built on the same audit engine with Chrome Headless Shell bundled — no terminal and no separate browser install needed. Audits grouped by domain, score history and local PDF export; downloads in casoon/auditmysite_downloads.',
       },
       {
         title: 'The report engine',
-        body: 'The PDF reports are rendered with renderreport and Typst, as tagged PDF/UA-1. If rendering fails, there is a diagnostic instead of a silent fallback.',
+        body: 'PDF reports are rendered with renderreport and Typst as tagged PDF/UA-1 (quick 3-page brief, executive, standard or technical). If rendering fails, there is a diagnostic instead of a silent fallback.',
       },
     ]}
   />
@@ -221,50 +237,33 @@ const alternates = [
       {
         heading: 'What to check',
         items: [
-          { label: 'Add performance, SEO, security, mobile', keys: ['--full'] },
+          { label: 'Accessibility only (all modules run by default)', keys: ['--modules', 'a11y'] },
           { label: 'WCAG level (AAA is incomplete)', keys: ['-l', 'A|AA|AAA'] },
+          { label: 'Compare two JSON reports offline', keys: ['compare', '<old>', '<new>'] },
         ],
       },
       {
         heading: 'What to write',
         items: [
-          { label: 'Report format', keys: ['-f', 'json|pdf|table'] },
+          { label: 'Report format', keys: ['-f', 'table|json|pdf|sarif'] },
+          { label: 'PDF depth (quick = 3 pages)', keys: ['--report-level', 'quick|executive|standard|technical'] },
           { label: 'Output file', keys: ['-o', '<file>'] },
           { label: 'Report language (default en)', keys: ['--lang', 'en|de'] },
-          { label: 'One JSON per page plus findings.jsonl', keys: ['--per-page-reports', '-f', 'json'] },
         ],
       },
     ]}
   />
 
   <Quickstart
-    lead="Install the binary, make sure a Chrome is available, point it at a URL. The documentation covers batch modes, reports and CI."
+    lead="Try it without installing Chrome via Docker, or install the local binary and point it at a URL. The documentation covers batch modes, baselines, reports and CI."
     steps={[
-      'Install with the installer script, <code>cargo install auditmysite</code> or a release binary.',
-      'Run <code>auditmysite browser detect</code>. Without a system Chrome, <code>auditmysite browser install</code> fetches Chrome for Testing.',
-      'Run <code>auditmysite &lt;url&gt;</code> for a report, or <code>-f json</code> for automation.',
+      'Fastest start: run <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium is included). Or install locally with <code>install.sh</code> or <code>cargo install auditmysite</code>.',
+      'For a local binary, run <code>auditmysite browser detect</code>. Without a system Chrome, <code>auditmysite browser install</code> fetches Chrome for Testing.',
+      'Run <code>auditmysite &lt;url&gt;</code> for a terminal summary, <code>-f pdf --report-level quick</code> for a 3-page PDF, or <code>-f json</code> for CI.',
     ]}
   >
     <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />
   </Quickstart>
-  <section class="demo" aria-labelledby="demo-title">
-    <h2 class="cp-label" id="demo-title">Results from real audits</h2>
-    <figure>
-      <img
-        src={url('screens/rankinglab-start-700.webp')}
-        srcset={`${url('screens/rankinglab-start-700.webp')} 700w, ${url('screens/rankinglab-start.webp')} 1400w`}
-        sizes="(min-width: 760px) 720px, 100vw"
-        width="1400"
-        height="875"
-        loading="lazy"
-        alt="RankingLab: start page with public accessibility rankings"
-      />
-      <figcaption>
-        <a href="https://rankinglab.casoon.dev/">rankinglab.casoon.dev</a>: public rankings
-        produced with auditmysite, of publicly reachable pages. Captured on 2026-09-16.
-      </figcaption>
-    </figure>
-  </section>
 
   <Tradeoffs
     title="What an automated audit does not do"
@@ -274,7 +273,7 @@ const alternates = [
       '**No accessibility statement.** The EN 301 549 appendix is a technical building block for a statement written by people. It is not a statement, not legal advice and not a confirmation of conformity under BFSG or BITV 2.0.',
       '**Heuristic modules are tendencies.** Experimental indicators such as UX or AI visibility are off by default; they are estimates, not measurements, and no statement of conformity.',
       '**AAA is not fully implemented.** `-l AAA` exists, but coverage of level AAA is still incomplete.',
-      '**A browser has to be present.** Without Chrome or Chromium the run stops with an error. A browser is only downloaded on request, with `auditmysite browser install`.',
+      '**A browser has to be present for local CLI runs.** Without Chrome or Chromium the local CLI stops with an error (download only on request via `auditmysite browser install`). Docker and AuditMySite Studio bundle Chromium so no browser setup is needed.',
       '**Linked PDF documents are not checked.** Rendered web pages are audited. Linked or embedded PDF files are a documented non-goal.',
     ]}
   />
@@ -285,7 +284,7 @@ const alternates = [
     items={[
       {
         q: 'Does auditmysite download or install a browser automatically?',
-        a: 'No. It requires Chrome, Chromium, or a managed browser to already be present and exits with an error if none is found. auditmysite browser install fetches Chrome for Testing, but only when you run it yourself.',
+        a: 'No. The local CLI requires Chrome, Chromium, or a managed browser to already be present and exits with an error if none is found. auditmysite browser install fetches Chrome for Testing only when you run it yourself. If you want zero browser setup, use the Docker image (ghcr.io/casoon/auditmysite) or AuditMySite Studio.',
       },
       {
         q: 'Is the PDF report an accessibility statement I can publish?',
@@ -293,11 +292,11 @@ const alternates = [
       },
       {
         q: 'Does 100% automated pass mean the page is fully WCAG 2.2 AA compliant?',
-        a: "No. Of the 55 WCAG 2.2 A/AA success criteria, only 30 are counted as automated, and a criterion counts there only if a rule can actually report a violation. The other 25 are listed as requiring manual review, never silently marked as passed.",
+        a: `No. Of the ${total} WCAG 2.2 A/AA success criteria, only ${automated} are counted as automated, and a criterion counts there only if a rule can actually report a violation. The other ${manual} are listed as requiring manual review, never silently marked as passed.`,
       },
       {
         q: 'Where do the WCAG rule ids and checks come from?',
-        a: 'From the barrierlab crates (a11y-rules, a11y-dom, accname, html-conform, and related crates), a shared Rust monorepo also used by astro-post-audit and LiveAudit, so the same rule id means the same thing across all three tools. Rule ids stay stable across auditmysite releases, with renames documented when a collision is fixed.',
+        a: 'From the barrierlab crates (a11y-rules, a11y-dom, accname, html-conform, and related crates), a shared Rust monorepo also used by astro-post-audit and LiveAudit, so the same rule id means the same thing across all three tools. Rule consistency is checked against the W3C ACT test cases with published EARL reports.',
       },
       {
         q: 'Can it audit more than one page at a time?',
@@ -305,12 +304,17 @@ const alternates = [
       },
     ]}
   />
-</Base>
 
-<style>
-  /* A link inside the caption's text needs more than colour to stand out (axe link-in-text-block). */
-  .demo figcaption a {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-</style>
+  <Section
+    width="narrow"
+    size="sub"
+    title="Further reading"
+    lead="Full CLI reference, rule documentation with corpus examples, and the accessibility statement for this site."
+    links={[
+      { label: 'Documentation', href: url('docs/') },
+      { label: 'Rule catalogue', href: url('rules/') },
+      { label: 'Accessibility statement', href: url('accessibility/') },
+      { label: 'Deutsche Seite', href: url('de/') },
+    ]}
+  />
+</Base>

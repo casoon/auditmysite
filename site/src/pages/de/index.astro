@@ -13,6 +13,7 @@ import {
   Keymap,
   Quickstart,
   ReleaseHighlights,
+  Section,
   SectionIntro,
   Showcase,
   Split,
@@ -47,20 +48,26 @@ const latestRelease = config.changelog
     )
   : undefined;
 
-const quickstart = `# welchen Browser auditmysite verwendet
+const quickstart = `# direkt ohne Browser-Setup über Docker (Chromium ist enthalten)
+docker run --rm ghcr.io/casoon/auditmysite https://example.com
+
+# lokales Binary: prüfen, welcher Browser genutzt wird
 auditmysite browser detect
 
-# vollständiger Audit einer Seite: Tabelle im Terminal, keine Datei
+# einzelne Seite: kompakte Tabelle im Terminal, keine Datei
 auditmysite https://example.com
 
-# deutscher PDF-Bericht
-auditmysite https://example.com -f pdf --lang de -o bericht.pdf
+# 3-seitiger Kurzbericht als deutsches PDF
+auditmysite https://example.com -f pdf --report-level quick --lang de -o bericht.pdf
 
-# maschinenlesbar, für CI
+# maschinenlesbares JSON für CI
 auditmysite https://example.com -f json -o report.json --quiet
 
-# ganze Domain, zusammengefasst
-auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20`;
+# ganze Domain über Sitemap, zusammengefasst
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20
+
+# zwei JSON-Berichte offline vergleichen
+auditmysite compare vorher.json nachher.json`;
 
 const alternates = [
   { lang: 'en' as const, href: url() },
@@ -83,6 +90,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     <Install
       label="Installationsweg"
       commands={[
+        { label: 'Docker', command: 'docker run --rm ghcr.io/casoon/auditmysite https://example.com' },
         { label: 'Installer', command: 'curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash' },
         { label: 'cargo', command: 'cargo install auditmysite' },
       ]}
@@ -151,13 +159,14 @@ const stop = 'Animation anhalten, als Text zeigen';
   <Split
     index="03"
     title="JSON für Maschinen, PDF für Menschen"
-    lead="Der JSON-Bericht ist kanonisch englisch und per Schema beschrieben. Das PDF ist getaggt nach PDF/UA-1 und erscheint auf Deutsch oder Englisch (`--lang de|en`)."
+    lead="Der JSON-Bericht ist kanonisch englisch und per Schema beschrieben. Das PDF ist getaggt nach PDF/UA-1, erscheint in vier Detailstufen (`quick`, `executive`, `standard`, `technical`) und auf Deutsch oder Englisch (`--lang de|en`)."
   >
     <ElementList
       items={[
-        { term: '-f json', body: 'Kanonisch englisch, per Schema beschrieben, für Automatisierung und CI.' },
-        { term: '-f pdf', body: 'Getaggtes PDF/UA-1 für Menschen, auf Deutsch oder Englisch.' },
-        { term: '-f table', body: 'Die kompakte Zusammenfassung im Terminal; der Standard, es wird nichts geschrieben.' },
+        { term: '-f table', body: 'Kompakte Zusammenfassung im Terminal; der Standard, es wird nichts geschrieben.' },
+        { term: '-f pdf', body: 'Getaggtes PDF/UA-1 für Menschen, vom 3-seitigen Kurzbericht bis zum technischen Bericht.' },
+        { term: '-f json', body: 'Kanonisch englisch, per Schema beschrieben, für Automatisierung, Baselines und Offline-`compare`.' },
+        { term: '-f sarif', body: 'SARIF 2.1.0 mit stabilen Fingerprints für GitHub Code Scanning.' },
       ]}
     />
   </Split>
@@ -196,19 +205,23 @@ const stop = 'Animation anhalten, als Text zeigen';
   </Showcase>
 
   <AudienceList
-    heading="Drei Wege zum Bericht"
+    heading="Vier Wege zum Bericht"
     items={[
       {
+        title: 'Docker & GitHub Action',
+        body: 'Das Container-Image ghcr.io/casoon/auditmysite bringt Chromium direkt mit — reproduzierbare Läufe ohne lokale Browser-Einrichtung. Die GitHub Action (casoon/auditmysite) prüft direkt in der CI und liefert JSON und SARIF.',
+      },
+      {
         title: 'Die CLI',
-        body: 'Das Rust-Binary von dieser Seite: eine URL, eine Sitemap, eine URL-Liste oder ein Crawl derselben Domain, unter macOS, Linux und Windows.',
+        body: 'Ein Rust-Binary für macOS, Linux und Windows: einzelne URL, Sitemap, URL-Liste oder Crawl derselben Domain, Offline-Vergleich mit auditmysite compare sowie optionaler MCP-Server für Coding-Agents (Feature mcp).',
       },
       {
         title: 'AuditMySite Studio',
-        body: 'Eine Desktop-App (Tauri) auf derselben Prüflogik: Audits nach Domain gruppiert, über die Zeit verglichen, Berichte lokal als PDF. Alpha, letzte Version 0.2.13 (21. Mai 2026). Der Quelltext ist nicht öffentlich; die Installer liegen im Repository auditmysite_downloads.',
+        body: 'Eine native Desktop-App (GPUI) auf derselben Prüf-Engine mit integrierter Chrome Headless Shell — ohne Terminal und ohne separate Browser-Installation. Audits nach Domain gruppiert, Verlauf und lokaler PDF-Export; Downloads unter casoon/auditmysite_downloads.',
       },
       {
         title: 'Die Berichts-Engine',
-        body: 'Die PDF-Berichte entstehen mit renderreport und Typst, als getaggtes PDF/UA-1. Scheitert das Rendern, gibt es eine Diagnose statt eines stillen Ersatzes.',
+        body: 'Die PDF-Berichte entstehen mit renderreport und Typst als getaggtes PDF/UA-1 (Kurzbericht mit 3 Seiten, Executive, Standard oder Technik). Scheitert das Rendern, gibt es eine Diagnose statt eines stillen Ersatzes.',
       },
     ]}
   />
@@ -228,17 +241,18 @@ const stop = 'Animation anhalten, als Text zeigen';
       {
         heading: 'Welche Prüfungen',
         items: [
-          { label: 'Performance, SEO, Sicherheit, Mobil dazunehmen', keys: ['--full'] },
+          { label: 'Nur Barrierefreiheit (alle Module laufen standardmäßig)', keys: ['--modules', 'a11y'] },
           { label: 'WCAG-Stufe (AAA ist unvollständig)', keys: ['-l', 'A|AA|AAA'] },
+          { label: 'Zwei JSON-Berichte offline vergleichen', keys: ['compare', '<alt>', '<neu>'] },
         ],
       },
       {
         heading: 'Was geschrieben wird',
         items: [
-          { label: 'Berichtsformat', keys: ['-f', 'json|pdf|table'] },
+          { label: 'Berichtsformat', keys: ['-f', 'table|json|pdf|sarif'] },
+          { label: 'PDF-Detailstufe (quick = 3 Seiten)', keys: ['--report-level', 'quick|executive|standard|technical'] },
           { label: 'Ausgabedatei', keys: ['-o', '<datei>'] },
           { label: 'Berichtssprache (Standard en)', keys: ['--lang', 'en|de'] },
-          { label: 'Ein JSON pro Seite plus findings.jsonl', keys: ['--per-page-reports', '-f', 'json'] },
         ],
       },
     ]}
@@ -246,11 +260,11 @@ const stop = 'Animation anhalten, als Text zeigen';
 
   <Quickstart
     lang="de"
-    lead="Binary installieren, sicherstellen, dass ein Chrome vorhanden ist, auf eine URL richten. Die Dokumentation (englisch) beschreibt Batch-Modi, Berichte und CI."
+    lead="Ohne lokales Chrome-Setup direkt per Docker testen, oder das lokale Binary installieren und auf eine URL richten. Die Dokumentation (englisch) beschreibt Batch-Modi, Baselines, Berichte und CI."
     steps={[
-      'Installieren mit dem Installer-Skript, <code>cargo install auditmysite</code> oder einem Release-Binary.',
-      '<code>auditmysite browser detect</code> ausführen. Ohne System-Chrome lädt <code>auditmysite browser install</code> Chrome for Testing.',
-      '<code>auditmysite &lt;url&gt;</code> für einen Bericht, <code>--lang de -f pdf</code> für das deutsche PDF, <code>-f json</code> für die Automatisierung.',
+      'Schnellster Einstieg: <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium ist enthalten). Oder lokal per <code>install.sh</code> bzw. <code>cargo install auditmysite</code> installieren.',
+      'Beim lokalen Binary <code>auditmysite browser detect</code> ausführen. Ohne System-Chrome lädt <code>auditmysite browser install</code> Chrome for Testing.',
+      '<code>auditmysite &lt;url&gt;</code> für die Terminal-Übersicht, <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
     ]}
   >
     <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />
@@ -264,7 +278,7 @@ const stop = 'Animation anhalten, als Text zeigen';
       '**Keine Erklärung zur Barrierefreiheit.** Der Anhang nach EN 301 549 ist ein technischer Baustein für eine Erklärung, die Menschen schreiben. Er ist keine Erklärung, keine Rechtsberatung und keine Bestätigung der Konformität nach BFSG oder BITV 2.0.',
       '**Heuristische Module zeigen Tendenzen.** Experimentelle Indikatoren wie UX oder KI-Sichtbarkeit sind standardmäßig aus; sie schätzen, statt zu messen, und sagen nichts über Konformität.',
       '**AAA ist nicht vollständig umgesetzt.** `-l AAA` gibt es, die Abdeckung der Stufe AAA ist aber noch lückenhaft.',
-      '**Ein Browser muss vorhanden sein.** Ohne Chrome oder Chromium bricht der Lauf mit einem Fehler ab. Heruntergeladen wird ein Browser nur auf Wunsch, mit `auditmysite browser install`.',
+      '**Für die lokale CLI muss ein Browser vorhanden sein.** Ohne Chrome oder Chromium bricht die lokale CLI mit einem Fehler ab (Download nur auf Wunsch via `auditmysite browser install`). Docker und AuditMySite Studio bringen Chromium direkt mit.',
       '**Verlinkte PDF-Dokumente werden nicht geprüft.** Geprüft werden gerenderte Webseiten. Verlinkte oder eingebettete PDF-Dateien sind ausdrücklich kein Ziel.',
     ]}
   />
@@ -276,7 +290,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     items={[
       {
         q: 'Lädt oder installiert auditmysite selbst einen Browser?',
-        a: 'Nein. Chrome, Chromium oder ein verwalteter Browser muss schon vorhanden sein, sonst endet der Lauf mit einem Fehler. auditmysite browser install lädt Chrome for Testing, aber nur, wenn du es selbst aufrufst.',
+        a: 'Nein. Die lokale CLI braucht Chrome, Chromium oder einen verwalteten Browser und endet sonst mit einem Fehler. auditmysite browser install lädt Chrome for Testing nur, wenn du es selbst aufrufst. Ohne lokales Browser-Setup funktionieren das Docker-Image (ghcr.io/casoon/auditmysite) und AuditMySite Studio direkt.',
       },
       {
         q: 'Ist der PDF-Bericht eine Erklärung zur Barrierefreiheit, die ich veröffentlichen kann?',
@@ -288,12 +302,25 @@ const stop = 'Animation anhalten, als Text zeigen';
       },
       {
         q: 'Woher kommen die WCAG-Regel-IDs und Prüfungen?',
-        a: 'Aus den barrierlab-Crates (a11y-rules, a11y-dom, accname, html-conform und verwandte Crates), einem gemeinsamen Rust-Monorepo, das auch astro-post-audit und LiveAudit nutzen. Dieselbe Regel-ID bedeutet in allen drei Werkzeugen dasselbe. Regel-IDs bleiben über Versionen von auditmysite stabil; eine Umbenennung, die eine Kollision behebt, steht im Changelog.',
+        a: 'Aus den barrierlab-Crates (a11y-rules, a11y-dom, accname, html-conform und verwandte Crates), einem gemeinsamen Rust-Monorepo, das auch astro-post-audit und LiveAudit nutzen. Dieselbe Regel-ID bedeutet in allen drei Werkzeugen dasselbe. Die Regelkonsistenz wird gegen die W3C-ACT-Testfälle geprüft und als EARL-Bericht veröffentlicht.',
       },
       {
         q: 'Kann es mehr als eine Seite auf einmal prüfen?',
         a: 'Ja. Mit einer Sitemap, einer URL-Datei oder einer Start-URL mit --crawl entsteht ein zusammengefasster Bericht mit Durchschnittswerten, Rangfolge und wiederkehrenden Problemen über alle Seiten. --per-page-reports -f json schreibt im selben Lauf stattdessen ein JSON pro Seite plus eine flache findings.jsonl.',
       },
+    ]}
+  />
+
+  <Section
+    width="narrow"
+    size="sub"
+    title="Weiterlesen"
+    lead="Kompakter Praxisleitfaden auf Deutsch, der vollständige Regelkatalog und die Erklärung zur Barrierefreiheit dieser Website."
+    links={[
+      { label: 'Nutzung & Einstieg (Deutsch)', href: url('de/nutzung/') },
+      { label: 'Regelkatalog (alle Prüfungen)', href: url('rules/') },
+      { label: 'Erklärung zur Barrierefreiheit', href: url('de/barrierefreiheit/') },
+      { label: 'Dokumentation (Englisch)', href: url('docs/') },
     ]}
   />
 </Base>
