@@ -103,6 +103,18 @@ UX, Journey, AI Visibility, Content Visibility, Source Quality and Commerce are 
 - The add-to-cart and quantity-stepper journeys belong to `commerce`: without it `measurement_profile.state_changing_journeys` does not list them. `--check-ssr-content` needs `content_visibility`.
 - Versions: `EVALUATION_VERSION` 7, `SNAPSHOT_SCHEMA_VERSION` 2 and the cache signature (`fmt` 32, now with the indicator selection) turn stored snapshots into cache misses. `decision/3` is unchanged: none of these signals ever fed the verdict.
 
+### Visual audit — `pages[].detail.modules.visual`
+
+Geometry and pixel checks of the rendered page from barrierlab's `visual-audit`, one entry in
+`passes[]` per viewport (`desktop`, `mobile`): viewport size, `device_pixel_ratio`, number of layout
+`boxes`, `screenshot_used` (and `screenshot_error` when it was not), and `report` in the shared
+`a11y-report` model (`findings`, `rule_runs`, `summary`). The block is **not scored**: it changes no
+score, grade, verdict or finding id, and its findings are not in `pages[].findings`. Outcomes are
+review hints; only horizontal overflow at 320 px and an undersized target without an open exception
+can fail. A rule that could not run is in `report.rule_runs` with `not_run` (`capability_missing`: no
+screenshot or boxes, `errored`: unusable input, `not_applicable`: nothing on the page to check) and is
+never counted as passed.
+
 ### Indexability
 
 `noindex` is judged against the page goal. `--expect-indexable true` (or `[audit] expect_indexable = true`, implied for sitemap runs) makes it a gate: the SEO score is capped at 39 and the decision gets the reason `technical_blockers`. `false` excludes it as intended. Without either, the finding is listed with `applicability: unknown` and has no score effect.

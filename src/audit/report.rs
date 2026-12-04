@@ -585,6 +585,11 @@ pub struct ExperienceSection {
     /// accessibility/site-quality score or grade.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub privacy: Option<crate::privacy::PrivacyAnalysis>,
+    /// Geometry and pixel checks of the rendered page, one pass per viewport
+    /// (`visual-audit`). Not scored: no effect on score, grade or verdict; JSON
+    /// `detail.modules.visual`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub visual: Option<crate::visual::VisualAudit>,
     /// Budget violations detected for this page
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub budget_violations: Vec<crate::audit::budget::BudgetViolation>,

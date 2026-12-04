@@ -1112,13 +1112,14 @@ pub async fn audit_page(
         desktop_exclusion.collection(),
     );
     exclusion_tally.record_scope(&desktop_exclusion);
-    let (mut desktop_wcag, desktop_excluded, desktop_frames) = run_rules(
+    let (mut desktop_wcag, desktop_excluded, desktop_frames, desktop_visual) = run_rules(
         page,
         &desktop_snap,
         config,
         "desktop",
         &mut evidence_budget,
         &desktop_exclusion,
+        desktop_screenshot.as_ref(),
     )
     .await;
     exclusion_tally.record_findings(crate::audit::exclusion::Pass::Desktop, &desktop_excluded);
@@ -1157,13 +1158,14 @@ pub async fn audit_page(
         mobile_exclusion.collection(),
     );
     exclusion_tally.record_scope(&mobile_exclusion);
-    let (mut mobile_wcag, mobile_excluded, mobile_frames) = run_rules(
+    let (mut mobile_wcag, mobile_excluded, mobile_frames, mobile_visual) = run_rules(
         page,
         &mobile_snap,
         config,
         "mobile",
         &mut evidence_budget,
         &mobile_exclusion,
+        mobile_screenshot.as_ref(),
     )
     .await;
     exclusion_tally.record_findings(crate::audit::exclusion::Pass::Mobile, &mobile_excluded);
@@ -1511,6 +1513,9 @@ pub async fn audit_page(
         status: Some(consent_result.status),
         evidence: consent_result.evidence,
     };
+    report.experience.visual = Some(crate::visual::VisualAudit {
+        passes: vec![desktop_visual, mobile_visual],
+    });
     report.dual_viewport = Some(dual_viewport);
     report.viewport_scores = Some(viewport_scores);
     // The viewport blend remains reproducible, with the same semantic caps
@@ -1877,10 +1882,12 @@ async fn run_rules(
     viewport_label: &'static str,
     evidence_budget: &mut crate::accessibility::ElementEvidenceBudget,
     exclusion: &crate::audit::exclusion::ExclusionScope,
+    screenshot: Option<&ViewportScreenshot>,
 ) -> (
     WcagResults,
     Vec<Violation>,
     Vec<crate::audit::frames::FrameObservation>,
+    crate::visual::VisualPass,
 ) {
     debug!("Running WCAG checks at level {}...", config.wcag_level);
     // Der geteilte Regelbestand aus `a11y-rules` laeuft gegen den per CDP
@@ -1933,6 +1940,20 @@ async fn run_rules(
     for outcome in &mut wcag_results.rule_outcomes {
         outcome.viewport = Some(viewport_label.to_string());
     }
+    // The visual audit reads the same rendered document and the pass
+    // screenshot taken before the snapshot; its findings are not scored.
+    let page_base = page
+        .url()
+        .await
+        .ok()
+        .flatten()
+        .and_then(|u| url::Url::parse(&u).ok());
+    let visual = crate::visual::run_pass(
+        viewport_label,
+        screenshot,
+        doc.as_ref().ok().and_then(|d| d.rendered()).as_ref(),
+        page_base.as_ref(),
+    );
     match doc {
         Ok(doc) => {
             let mut shared = match &sheets {
@@ -2209,7 +2230,7 @@ async fn run_rules(
         &wcag_results.rule_outcomes,
         crate::wcag::rule_run_errored,
     );
-    (wcag_results, excluded, frames)
+    (wcag_results, excluded, frames, visual)
 }
 
 /// Size-based rules measure the settled layout (#706): wait for finite

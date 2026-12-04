@@ -1409,6 +1409,13 @@
             "null"
           ]
         },
+        "visual": {
+          "description": "Geometry and pixel checks of the rendered page (barrierlab visual-audit), one pass per viewport (`passes[]`: viewport, size, device pixel ratio, box count, `screenshot_used`, and `report` in the shared a11y-report model). Not scored: no effect on score, grade or verdict. A rule that could not run stands in `report.rule_runs` with `not_run` (`capability_missing`, `not_applicable`, `errored`), never as a pass; `visual/*` outcomes are review hints except horizontal overflow at 320 px.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "privacy": {
           "description": "Pre-consent privacy findings of one first visit (phase A, no interaction; technical observations, no legal verdict or score). `checks` has one entry per check with `found`, `not_found`, `not_applicable` or `not_measured`; `findings[].confidence` is `evidence`, `indication` or `manual-check`. A failed or partial capture reads `not_measured` in `measurement` and `checks`, never as a clean result.",
           "type": [

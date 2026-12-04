@@ -14,9 +14,9 @@ dependencies = [
 
 [[package]]
 name = "a11y-dom"
-version = "0.31.4"
+version = "0.31.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbb824c22409132ad3584f8974f5f427afaa912faa4375237a1bd3f1fa6bf96f"
+checksum = "71ec8e3bbbffabd4ddf45a2cb470daa132724fe054564b2b72009c90559f9e24"
 
 [[package]]
 name = "a11y-perception"
@@ -29,18 +29,18 @@ dependencies = [
 
 [[package]]
 name = "a11y-report"
-version = "0.31.4"
+version = "0.31.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d17575fd5c8255f63d5f9e305300777d43cd6daa65eb8db2d955170b02a5861"
+checksum = "8e80883b9ef492a4fb7b7945f9cc856496b8d126432b76a3dc37301f3e9d94e1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-rules"
-version = "0.31.4"
+version = "0.31.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40b5d7de496e6fdfd9523bdc1bb5e34e85e50d6e6733d9b23ed389eec714804f"
+checksum = "da8394de6860507e9c5f35a57ca28a8d9b6f310169ea7870bf90947da1d81071"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -50,9 +50,9 @@ dependencies = [
 
 [[package]]
 name = "accname"
-version = "0.31.4"
+version = "0.31.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "013a04cc42ba9993b0010ea2fa3356a2be2f70989c1c194b659ce8c660ce29ae"
+checksum = "24a0eb9d395d9ccecacebe563ac737f6e70b62d20812711d097b208e5de5953d"
 dependencies = [
  "a11y-dom",
 ]
@@ -327,6 +327,7 @@ dependencies = [
  "jsonschema",
  "lopdf",
  "markup5ever_rcdom",
+ "pixel-diff",
  "psl",
  "rcgen",
  "renderreport",
@@ -348,6 +349,7 @@ dependencies = [
  "tracing-subscriber",
  "unic-langid",
  "url",
+ "visual-audit",
  "web-checks",
  "zip",
 ]
@@ -3267,6 +3269,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 
 [[package]]
+name = "pixel-diff"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be4054f18301ec22a015634881d150b468961d20cd65905b52ec58dda68530ba"
+dependencies = [
+ "png",
+ "serde",
+]
+
+[[package]]
 name = "pkg-config"
 version = "0.3.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4463,9 +4475,9 @@ dependencies = [
 
 [[package]]
 name = "style-cascade"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "553c0e1668a6ba38538b0ea91372cbfc1899f5c5c0b46aca3c9604f37f2c8bdf"
+checksum = "d922d2fa1876bf555dfd8564b5295eacdfc9cfeaa687e62c1888b53a41a53b90"
 dependencies = [
  "a11y-dom",
  "media-query-parse",
@@ -5648,6 +5660,18 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "visual-audit"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f54e88886e1b5bfa7906b418e93a27c791bdddbccb303a2b10adfc40434e198a"
+dependencies = [
+ "a11y-dom",
+ "a11y-report",
+ "pixel-diff",
+ "serde",
+]
 
 [[package]]
 name = "vsimd"

@@ -41,10 +41,11 @@ use chromiumoxide::cdp::browser_protocol::dom::{
 use chromiumoxide::cdp::browser_protocol::dom_snapshot::{
     CaptureSnapshotParams, CaptureSnapshotReturns, Rectangle,
 };
-use chromiumoxide::cdp::browser_protocol::page::{CaptureScreenshotParams, Viewport};
+use chromiumoxide::cdp::browser_protocol::page::{CaptureScreenshotFormat, Viewport};
 use chromiumoxide::cdp::js_protocol::runtime::{
     EvaluateParams, GetPropertiesParams, ReleaseObjectGroupParams,
 };
+use chromiumoxide::page::ScreenshotParams;
 use chromiumoxide::Page;
 use tracing::{debug, warn};
 
@@ -289,6 +290,10 @@ pub struct LayoutStyles {
     /// Backend-IDs der Elemente mit einer laufenden endlichen Animation aus
     /// [`ANIMATING_JS`]; `None`, wenn der Durchgang nicht lief oder scheiterte.
     animating: Option<HashSet<i64>>,
+    /// Paint order from [`TOP_NODES_JS`]: per candidate element (backend id) the
+    /// backend ids topmost at its sample points; `None` when the pass did not
+    /// run or failed (then `visual/fixed-obscures-content` is not run).
+    top_hits: Option<HashMap<i64, Vec<i64>>>,
     /// Abgetastete Leuchtdichten hinter dem Text, je Backend-ID, aus
     /// [`sample_backdrops`]. Fehlt ein Eintrag, ist nichts abgetastet.
     backdrops: HashMap<i64, Vec<f64>>,
@@ -325,6 +330,11 @@ struct LayoutStyle {
     layout: Option<Layout>,
     /// Siehe [`Rendering::color_pairs`]; aus [`color_pairs`].
     color_pairs: Option<ColorPairs>,
+    /// `position: fixed` oder `sticky` (für `visual_boxes`).
+    fixed_or_sticky: bool,
+    /// `overflow-x` oder `-y` ist `hidden`, `clip` — nicht `auto`/`scroll`
+    /// (für `visual_boxes`).
+    overflow_clips: bool,
 }
 
 /// Die berechneten Werte, die der `DOMSnapshot` je Layout-Objekt liefert.
@@ -1161,6 +1171,14 @@ impl LayoutStyles {
                         main_document: document_index == 0,
                         layout,
                         color_pairs: pairs,
+                        fixed_or_sticky: element_values[i]
+                            .as_ref()
+                            .is_some_and(|v| matches!(v.get("position"), Some("fixed" | "sticky"))),
+                        overflow_clips: element_values[i].as_ref().is_some_and(|v| {
+                            ["overflow-x", "overflow-y"]
+                                .iter()
+                                .any(|p| matches!(v.get(p), Some("hidden" | "clip")))
+                        }),
                     },
                 );
             }
@@ -1171,6 +1189,7 @@ impl LayoutStyles {
             whitespace_last,
             obscured: None,
             animating: None,
+            top_hits: None,
             backdrops: HashMap::new(),
             probes: Probes::default(),
         }
@@ -1190,6 +1209,95 @@ const OBSCURED_JS: &str = include_str!("js/obscured.js");
 /// zählen nicht, sie kommen nie zur Ruhe. Höchstens 200, die Zahl der
 /// `describeNode`-Aufrufe bleibt begrenzt.
 const ANIMATING_JS: &str = include_str!("js/animating.js");
+
+/// Paint order for the visual audit: for each text or interactive element in
+/// the viewport the elements topmost at five sample points (centre and four
+/// inset corners). One script call returns the elements plus an index table
+/// as the last, string-valued item; one `describeNode` per distinct element
+/// maps them to backend ids. Result: candidate backend id -> hit backend ids.
+const TOP_NODES_JS: &str = include_str!("js/top_nodes.js");
+
+async fn fetch_top_hits(page: &Page) -> Result<HashMap<i64, Vec<i64>>> {
+    let group = "ams-top-nodes";
+    let failed = |what: &str, e: String| AuditError::AXTreeExtractionFailed {
+        reason: format!("Paint-Reihenfolge: {what}: {e}"),
+    };
+    let params = EvaluateParams::builder()
+        .expression(TOP_NODES_JS)
+        .object_group(group)
+        .return_by_value(false)
+        .build()
+        .map_err(|e| failed("Parameter", e))?;
+    let result = async {
+        let evaluated = page
+            .execute(params)
+            .await
+            .map_err(|e| failed("Skript", e.to_string()))?;
+        if let Some(exception) = &evaluated.result.exception_details {
+            return Err(failed("Skript", exception.text.clone()));
+        }
+        let Some(list) = evaluated.result.result.object_id.clone() else {
+            return Err(failed("Skript", "keine Liste".to_string()));
+        };
+        let properties = page
+            .execute(
+                GetPropertiesParams::builder()
+                    .object_id(list)
+                    .own_properties(true)
+                    .build()
+                    .map_err(|e| failed("Parameter", e))?,
+            )
+            .await
+            .map_err(|e| failed("Liste", e.to_string()))?;
+        let mut indexed: Vec<(usize, &_)> = properties
+            .result
+            .result
+            .iter()
+            .filter_map(|p| Some((p.name.parse::<usize>().ok()?, p)))
+            .collect();
+        indexed.sort_by_key(|(i, _)| *i);
+        let table = indexed
+            .last()
+            .and_then(|(_, p)| {
+                p.value
+                    .as_ref()?
+                    .value
+                    .as_ref()?
+                    .as_str()
+                    .map(str::to_owned)
+            })
+            .ok_or_else(|| failed("Skript", "keine Tabelle".to_string()))?;
+        let table: Vec<(usize, Vec<usize>)> =
+            serde_json::from_str(&table).map_err(|e| failed("Tabelle", e.to_string()))?;
+        let describes = indexed
+            .iter()
+            .take(indexed.len() - 1)
+            .filter_map(|(_, p)| p.value.as_ref()?.object_id.clone())
+            .map(|id| page.execute(DescribeNodeParams::builder().object_id(id).build()));
+        let mut backend = Vec::new();
+        for described in futures::future::join_all(describes).await {
+            let described = described.map_err(|e| failed("describeNode", e.to_string()))?;
+            backend.push(*described.result.node.backend_node_id.inner());
+        }
+        let mut hits = HashMap::new();
+        for (candidate, tops) in table {
+            let Some(candidate) = backend.get(candidate) else {
+                continue;
+            };
+            let tops = tops
+                .iter()
+                .filter_map(|i| backend.get(*i).copied())
+                .collect();
+            hits.insert(*candidate, tops);
+        }
+        Ok(hits)
+    }
+    .await;
+    if let Err(e) = page.execute(ReleaseObjectGroupParams::new(group)).await {
+        debug!("Objektgruppe {group} nicht freigegeben: {e}");
+    }
+    result
+}
 
 /// Backend-IDs der Elemente, die `expression` als Array liefert: ein
 /// Skriptaufruf, ein Aufruf für die Liste, dann je Element ein
@@ -1284,7 +1392,15 @@ async fn fetch_layout_styles(page: &Page, selection: ProbeSelection) -> Result<L
         pass(fetch_element_ids(page, "Überdeckungsdurchgang", OBSCURED_JS, "ams-obscured").await);
     let animating =
         pass(fetch_element_ids(page, "Animationsdurchgang", ANIMATING_JS, "ams-animating").await);
+    let top_hits = match fetch_top_hits(page).await {
+        Ok(hits) => Some(hits),
+        Err(e) => {
+            warn!("{e}");
+            None
+        }
+    };
     let mut styles = fetch_snapshot_styles(page).await?;
+    styles.top_hits = top_hits;
     styles.obscured = obscured;
     styles.animating = animating;
     styles.backdrops = backdrops_or_none(
@@ -1297,12 +1413,9 @@ async fn fetch_layout_styles(page: &Page, selection: ProbeSelection) -> Result<L
     Ok(styles)
 }
 
-/// Obergrenze für die ganze Abtastung — Bildschirmfoto und Skript. Eine Seite,
-/// die das Laden des Fotos nie meldet, hielte sonst den ganzen Audit an.
+/// Obergrenze für die ganze Abtastung — Bildschirmfoto und Dekodierung. Eine
+/// Seite, die das Foto nie liefert, hielte sonst den ganzen Audit an.
 const SAMPLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// Wie lange das Skript in der Seite auf das geladene Foto wartet, in ms.
-const SAMPLE_LOAD_TIMEOUT_MS: u64 = 5000;
 
 /// Scheitert die Abtastung oder läuft sie in [`SAMPLE_TIMEOUT`], bekommt
 /// kein Element einen abgetasteten Hintergrund — der Text bleibt `UNTESTED`,
@@ -1336,6 +1449,11 @@ const MAX_SAMPLED: usize = 150;
 /// Canvas in Chrome ist ohnehin höchstens 32767 px hoch.
 const MAX_SAMPLE_DEPTH: f32 = 30000.0;
 
+/// Obergrenze für das dekodierte Foto (RGBA), 256 MiB: Ein Foto bis
+/// [`MAX_SAMPLE_DEPTH`] Tiefe überschreitet die 64 MiB des Standards schon bei
+/// einer Seite von 800 px Breite.
+const MAX_SAMPLE_IMAGE_BYTES: usize = 256 * 1024 * 1024;
+
 /// Höchstens so viele Pixel je Element gehen in die Stichprobe; größere Kästen
 /// werden auf einem gleichmäßigen Raster ausgedünnt.
 const SAMPLES_PER_ELEMENT: usize = 2500;
@@ -1344,13 +1462,12 @@ const SAMPLES_PER_ELEMENT: usize = 2500;
 /// nicht bestimmen lässt (Bild, Verlauf, positioniertes Bild darunter): ein
 /// Bildschirmfoto über den sichtbaren Bereich hinaus (`captureBeyondViewport`),
 /// zugeschnitten auf die Kandidaten, in CSS-Pixeln (`scale = 1 /
-/// devicePixelRatio`), einmal in die Seite geladen; je Element die
-/// Leuchtdichten im Kasten, Alpha gegen Weiß verrechnet.
+/// devicePixelRatio`), einmal in Rust dekodiert (`pixel_diff::png_codec`); je
+/// Element die Leuchtdichten im Kasten über `visual_audit::sample_backdrop`,
+/// Alpha gegen Weiß verrechnet.
 /// Glyphenpixel liegen mit in der Stichprobe; die Regel urteilt deshalb über
 /// Median und 40. Perzentil.
-const SAMPLE_JS: &str = include_str!("js/backdrop_sample.js");
-
-/// Die Kandidaten für [`SAMPLE_JS`]: Elemente mit eigenem Text im
+/// Die Kandidaten der Abtastung ([`sample_backdrops`]): Elemente mit eigenem Text im
 /// Hauptdokument, dargestellt, mit Textfarbe, aber ohne bestimmbaren
 /// Hintergrund, weder optisch verborgen noch überdeckt, ganz im Dokument
 /// bis `(Breite, Tiefe)` in Dokumentkoordinaten wie die Rahmen des
@@ -1403,18 +1520,7 @@ fn clip_around(candidates: &[(i64, Rect)]) -> Rect {
     }
 }
 
-/// [`SAMPLE_JS`] mit eingesetzten Platzhaltern: Aufgaben, Abtastungen je
-/// Element, Ladefrist, Breite des Ausschnitts und das Bild (base64).
-fn backdrop_sample_script(tasks: Vec<serde_json::Value>, clip_width: f32, data: &str) -> String {
-    SAMPLE_JS
-        .replace("__TASKS__", &serde_json::Value::Array(tasks).to_string())
-        .replace("__PER__", &SAMPLES_PER_ELEMENT.to_string())
-        .replace("__LOAD_MS__", &SAMPLE_LOAD_TIMEOUT_MS.to_string())
-        .replace("__CLIP_W__", &clip_width.to_string())
-        .replace("__DATA__", data)
-}
-
-/// Siehe [`SAMPLE_JS`]. Ohne Kandidaten kein Bildschirmfoto.
+/// Siehe oben. Ohne Kandidaten kein Bildschirmfoto.
 async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<HashMap<i64, Vec<f64>>> {
     let failed = |what: &str, e: String| AuditError::AXTreeExtractionFailed {
         reason: format!("Hintergrund-Abtastung: {what}: {e}"),
@@ -1438,44 +1544,59 @@ async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<HashMap<
         return Ok(HashMap::new());
     }
     let clip = clip_around(&candidates);
-    let params = CaptureScreenshotParams::builder()
-        .clip(Viewport {
-            x: f64::from(clip.x),
-            y: f64::from(clip.y),
-            width: f64::from(clip.width),
-            height: f64::from(clip.height),
-            scale: 1.0 / dpr.max(0.1),
-        })
-        .capture_beyond_viewport(true)
-        .build();
     let shot = page
-        .execute(params)
+        .screenshot(
+            ScreenshotParams::builder()
+                .format(CaptureScreenshotFormat::Png)
+                .clip(Viewport {
+                    x: f64::from(clip.x),
+                    y: f64::from(clip.y),
+                    width: f64::from(clip.width),
+                    height: f64::from(clip.height),
+                    scale: 1.0 / dpr.max(0.1),
+                })
+                .capture_beyond_viewport(true)
+                .build(),
+        )
         .await
         .map_err(|e| failed("Bildschirmfoto", e.to_string()))?;
-    let tasks: Vec<serde_json::Value> = candidates
+    let image = pixel_diff::png_codec::decode_png_with_limit(&shot, MAX_SAMPLE_IMAGE_BYTES)
+        .map_err(|e| failed("Bildschirmfoto dekodieren", e.to_string()))?;
+    Ok(sample_from_image(image.as_view(), &candidates, &clip))
+}
+
+/// Die Leuchtdichten hinter jedem Kandidaten aus dem zugeschnittenen Foto.
+/// Das Foto liegt in CSS-Pixeln (`scale = 1 / devicePixelRatio`), sein Ursprung
+/// ist die linke obere Ecke von `clip`; ein Kandidat ohne bestimmbare Probe
+/// (außerhalb des Bilds, leer) fehlt im Ergebnis.
+fn sample_from_image(
+    view: pixel_diff::RgbaView<'_>,
+    candidates: &[(i64, Rect)],
+    clip: &Rect,
+) -> HashMap<i64, Vec<f64>> {
+    let white = Color {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
+    let options = visual_audit::SampleOptions {
+        max_samples: SAMPLES_PER_ELEMENT,
+        ..Default::default()
+    };
+    candidates
         .iter()
-        .map(|(id, r)| {
-            serde_json::json!({
-                "id": id.to_string(),
-                "x": r.x - clip.x,
-                "y": r.y - clip.y,
-                "w": r.width,
-                "h": r.height,
-            })
+        .filter_map(|(id, r)| {
+            let local = Rect {
+                x: r.x - clip.x,
+                y: r.y - clip.y,
+                width: r.width,
+                height: r.height,
+            };
+            let backdrop = visual_audit::sample_backdrop_with(view, local, 1.0, white, &options)?;
+            (!backdrop.luminance.is_empty()).then_some((*id, backdrop.luminance))
         })
-        .collect();
-    let js = backdrop_sample_script(tasks, clip.width, shot.result.data.as_ref());
-    let sampled: HashMap<String, Vec<f64>> = page
-        .evaluate(js.as_str())
-        .await
-        .map_err(|e| failed("Skript", e.to_string()))?
-        .into_value()
-        .map_err(|e| failed("Skript", e.to_string()))?;
-    Ok(sampled
-        .into_iter()
-        .filter(|(_, lum)| !lum.is_empty())
-        .filter_map(|(id, lum)| Some((id.parse().ok()?, lum)))
-        .collect())
+        .collect()
 }
 
 /// [`CdpDocument`] mit Tier 3, siehe [`CdpDocument::rendered`].
@@ -1518,6 +1639,234 @@ impl Semantics for RenderedCdpDocument<'_> {
 
     fn is_ignored<'n>(&'n self, node: Self::N<'n>) -> bool {
         self.doc.is_ignored(node)
+    }
+}
+
+impl RenderedCdpDocument<'_> {
+    /// Die Kästen im sichtbaren Bereich `viewport` (Dokumentkoordinaten, CSS-Pixel)
+    /// für `visual_audit::run`, in Dokumentreihenfolge. Nur Elemente des
+    /// Hauptdokuments mit Layout-Objekt, ohne `display: none`, `visibility:
+    /// hidden`, optisch Verborgenes, `inert` und ohne `html`/`body` (kein
+    /// Inhalt, nur Träger). `node_id` ist der Kurzselektor, bei Mehrdeutigkeit
+    /// mit der Backend-ID als Zusatz; `parent_id` der nächste Vorfahr mit Kasten.
+    ///
+    /// Die Flags für Zielgrößen-Ausnahmen sind Näherungen aus dem Markup: ein
+    /// inline gesetzter Link in einem Element mit eigenem Text steht „im
+    /// Satz“ (`in_running_text`), ein anderer inline gesetzter Link bleibt
+    /// `inline_level` (offene Ausnahme, Befund wird `Review`); `essential`
+    /// bleibt leer. `base` löst relative Linkziele auf.
+    pub fn visual_boxes(
+        &self,
+        viewport: Rect,
+        base: Option<&url::Url>,
+    ) -> Vec<visual_audit::VisualBox> {
+        use a11y_dom::Node;
+        let mut selectors: HashMap<String, usize> = HashMap::new();
+        for node in a11y_dom::elements(self.doc) {
+            *selectors
+                .entry(crate::wcag::shared::selector_for(node))
+                .or_insert(0) += 1;
+        }
+        let mut emitted: HashMap<i64, String> = HashMap::new();
+        let mut boxes = Vec::new();
+        let mut owners: Vec<usize> = Vec::new();
+        let mut owner_backends: Vec<i64> = Vec::new();
+        for node in a11y_dom::elements(self.doc) {
+            let Some(backend) = self.doc.backend_node_id(node) else {
+                continue;
+            };
+            let Some(entry) = self.styles.by_backend.get(&backend) else {
+                continue;
+            };
+            let tag = node.local_name();
+            if !entry.main_document || matches!(tag, "html" | "body") {
+                continue;
+            }
+            let Some(rect) = entry.bounds.filter(|b| !b.is_empty()) else {
+                continue;
+            };
+            let on_screen = rect.y < viewport.y + viewport.height
+                && rect.y + rect.height > viewport.y
+                && rect.x + rect.width > viewport.x;
+            if !on_screen
+                || entry.style.display.as_deref() == Some("none")
+                || entry.style.visibility.as_deref() == Some("hidden")
+                || entry.visually_hidden == Some(true)
+                || std::iter::once(node)
+                    .chain(a11y_dom::ancestors(node))
+                    .any(|n| n.has_attr("inert"))
+            {
+                continue;
+            }
+            // `pointer-events: none` lets clicks through: such a fixed layer
+            // covers nothing, and such a control is no target (the rules do
+            // not re-check this, see `VisualSnapshot`).
+            let pointer_through =
+                entry.layout.as_ref().and_then(|l| l.pointer_events_none) == Some(true);
+            if pointer_through && entry.fixed_or_sticky {
+                continue;
+            }
+            let selector = crate::wcag::shared::selector_for(node);
+            let node_id = if selectors.get(&selector).copied().unwrap_or(0) > 1 {
+                format!("{selector} (node {backend})")
+            } else {
+                selector
+            };
+            let mut b = visual_audit::VisualBox::new(node_id.clone(), rect);
+            if let Some(parent) = a11y_dom::ancestors(node)
+                .filter_map(|a| self.doc.backend_node_id(a))
+                .find_map(|id| emitted.get(&id))
+            {
+                b = b.with_parent(parent.clone());
+            }
+            b.is_text = entry.own_text;
+            b.is_image = tag == "img";
+            b.is_fixed_or_sticky = entry.fixed_or_sticky;
+            b.overflow_clips = entry.overflow_clips;
+            b.text_color = entry.style.color;
+            b.font_size_px = entry.style.font_size_px;
+            b.font_weight = entry.style.font_weight;
+            if is_interactive_element(node) && !pointer_through {
+                b.is_interactive = true;
+                b.native_control = is_native_control(node, entry);
+                if entry.style.display.as_deref() == Some("inline") {
+                    let in_sentence = node
+                        .parent()
+                        .and_then(|p| self.doc.backend_node_id(p))
+                        .and_then(|id| self.styles.by_backend.get(&id))
+                        .is_some_and(|p| p.own_text);
+                    b.in_running_text = in_sentence;
+                    b.inline_level = !in_sentence;
+                }
+                if tag == "a" {
+                    b.destination = node
+                        .attr("href")
+                        .map(str::trim)
+                        .filter(|h| !h.is_empty() && !h.starts_with('#'))
+                        .and_then(|h| match base {
+                            Some(base) => base.join(h).ok().map(String::from),
+                            None => Some(h.to_string()),
+                        });
+                }
+            }
+            b.two_dimensional = is_data_table(node)
+                || a11y_dom::ancestors(node).any(|a| is_data_table(a))
+                || matches!(
+                    tag,
+                    "svg" | "canvas" | "video" | "iframe" | "object" | "embed" | "map"
+                );
+            emitted.insert(backend, node_id);
+            owners.push(boxes.len());
+            owner_backends.push(backend);
+            boxes.push(b);
+        }
+        // Paint order (`top_nodes`): each hit maps to the nearest box at or
+        // above it. Only for boxes the rule reads (text or interactive, not
+        // fixed or sticky); without the pass nothing is set and the rule
+        // reports `capability_missing`.
+        if let Some(top_hits) = &self.styles.top_hits {
+            let nodes: HashMap<i64, ArenaNode<'_>> = a11y_dom::elements(self.doc)
+                .filter_map(|n| Some((self.doc.backend_node_id(n)?, n)))
+                .collect();
+            let box_of = |hit: i64| {
+                let node = *nodes.get(&hit)?;
+                std::iter::once(node)
+                    .chain(a11y_dom::ancestors(node))
+                    .filter_map(|n| self.doc.backend_node_id(n))
+                    .find_map(|id| emitted.get(&id).cloned())
+            };
+            for (&i, backend) in owners.iter().zip(&owner_backends) {
+                let b = &mut boxes[i];
+                if b.is_fixed_or_sticky || !(b.is_text || b.is_interactive) {
+                    continue;
+                }
+                if let Some(hits) = top_hits.get(backend) {
+                    let mut ids: Vec<String> = hits.iter().filter_map(|h| box_of(*h)).collect();
+                    ids.sort();
+                    ids.dedup();
+                    b.top_nodes = Some(ids);
+                }
+            }
+        }
+        boxes
+    }
+}
+
+/// A `<table>` with data semantics: anything but `role="presentation"` or
+/// `"none"` (layout tables). WCAG 1.4.10 allows two-dimensional scrolling for
+/// data tables; the same holds for their cells (`VisualBox::two_dimensional`).
+fn is_data_table(node: ArenaNode<'_>) -> bool {
+    use a11y_dom::Node;
+    node.local_name() == "table"
+        && !matches!(
+            node.attr("role").map(str::trim),
+            Some("presentation" | "none")
+        )
+}
+
+/// Ob das Element ein Bedienelement ist: Link mit `href`, Schaltfläche, Feld,
+/// `summary` oder eine Widget-Rolle; ein deaktiviertes Element nicht (WCAG
+/// 2.5.8 nimmt inaktive Steuerelemente aus).
+fn is_interactive_element(node: ArenaNode<'_>) -> bool {
+    use a11y_dom::Node;
+    let disabled = node.has_attr("disabled") || node.attr("aria-disabled") == Some("true");
+    let widget_role = node.attr("role").is_some_and(|r| {
+        matches!(
+            r.split_whitespace().next(),
+            Some(
+                "button"
+                    | "link"
+                    | "checkbox"
+                    | "radio"
+                    | "switch"
+                    | "tab"
+                    | "menuitem"
+                    | "menuitemcheckbox"
+                    | "menuitemradio"
+                    | "option"
+                    | "slider"
+                    | "textbox"
+                    | "combobox"
+                    | "searchbox"
+                    | "spinbutton"
+            )
+        )
+    });
+    let native = match node.local_name() {
+        "a" => node.has_attr("href"),
+        "button" | "select" | "textarea" | "summary" => true,
+        "input" => node.attr("type").map(str::to_ascii_lowercase).as_deref() != Some("hidden"),
+        _ => false,
+    };
+    (native || widget_role) && !disabled
+}
+
+/// Vom Browser gezeichnetes Bedienelement ohne Autorenstil (WCAG 2.5.8,
+/// „User agent control“): Auswahl, Kontrollkästchen und ähnliche, solange
+/// `appearance` nicht abgeschaltet ist.
+fn is_native_control(node: ArenaNode<'_>, entry: &LayoutStyle) -> bool {
+    use a11y_dom::Node;
+    if entry.style.appearance.as_deref() == Some("none") {
+        return false;
+    }
+    match node.local_name() {
+        "select" => true,
+        "input" => matches!(
+            node.attr("type").map(str::to_ascii_lowercase).as_deref(),
+            Some(
+                "checkbox"
+                    | "radio"
+                    | "range"
+                    | "color"
+                    | "file"
+                    | "date"
+                    | "time"
+                    | "datetime-local"
+                    | "month"
+                    | "week"
+            )
+        ),
+        _ => false,
     }
 }
 
@@ -2044,6 +2393,7 @@ impl DomCapture {
                 if let Some(old) = &self.layout {
                     fresh.obscured = old.obscured.clone();
                     fresh.animating = old.animating.clone();
+                    fresh.top_hits = old.top_hits.clone();
                     fresh.backdrops = old.backdrops.clone();
                     fresh.probes = old.probes.clone();
                 }
@@ -2567,6 +2917,8 @@ mod tests {
             main_document: true,
             layout: None,
             color_pairs: None,
+            fixed_or_sticky: false,
+            overflow_clips: false,
         };
         let weiss = Some(Color {
             r: 255,
@@ -2632,41 +2984,168 @@ mod tests {
         assert_eq!(backdrops_or_none(Ok(Ok(gut.clone()))), gut);
     }
 
-    /// Das Skript wartet nur begrenzt auf das Foto.
+    /// Die Abtastung liest das Foto im Ursprung des Zuschnitts: links schwarz,
+    /// rechts weiß; ein Kandidat außerhalb des Bilds fehlt im Ergebnis.
     #[test]
-    fn abtastskript_hat_eine_ladezeitgrenze() {
-        assert!(SAMPLE_JS.contains("Promise.race") && SAMPLE_JS.contains("__LOAD_MS__"));
-        assert!(SAMPLE_LOAD_TIMEOUT_MS < SAMPLE_TIMEOUT.as_millis() as u64);
+    fn abtastung_liest_das_foto_relativ_zum_zuschnitt() {
+        let (w, h) = (20u32, 10u32);
+        let mut rgba = Vec::new();
+        for _ in 0..h {
+            for x in 0..w {
+                let v = if x < 10 { 0 } else { 255 };
+                rgba.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        let view = pixel_diff::RgbaView::new(w, h, &rgba).expect("view");
+        let clip = Rect {
+            x: 100.0,
+            y: 50.0,
+            width: 20.0,
+            height: 10.0,
+        };
+        let rect = |x: f32, y: f32| Rect {
+            x,
+            y,
+            width: 8.0,
+            height: 8.0,
+        };
+        let candidates = [
+            (1, rect(101.0, 51.0)),
+            (2, rect(111.0, 51.0)),
+            (3, rect(500.0, 51.0)),
+        ];
+        let sampled = sample_from_image(view, &candidates, &clip);
+        assert!(sampled[&1].iter().all(|l| *l < 1e-9), "{:?}", sampled[&1]);
+        assert!(
+            sampled[&2].iter().all(|l| (*l - 1.0).abs() < 1e-9),
+            "{:?}",
+            sampled[&2]
+        );
+        assert!(!sampled.contains_key(&3));
     }
 
-    /// Jeder Platzhalter von `js/backdrop_sample.js` wird ersetzt.
+    /// `visual_boxes`: Elternkette, Flags und Ausfilterung aus Layout-Stilen.
+    /// `<p>` mit eigenem Text enthält einen inline gesetzten Link (im Satz),
+    /// danach ein Link allein, ein deaktivierter Button, ein verborgenes
+    /// Element, ein fixiertes Banner mit `pointer-events: none` und ein Bild
+    /// unterhalb des sichtbaren Bereichs.
     #[test]
-    fn abtastskript_setzt_alle_platzhalter_ein() {
-        let tasks = vec![serde_json::json!({ "id": "7", "x": 1, "y": 2, "w": 3, "h": 4 })];
-        let js = backdrop_sample_script(tasks, 640.0, "QUJD");
-        assert!(
-            js.contains(r#"const tasks = [{"h":4,"id":"7","w":3,"x":1,"y":2}];"#),
-            "{js}"
+    fn visual_boxes_bilden_kaesten_mit_flags_und_filtern() {
+        let el = |id: i64, name: &str, attrs: &[&str], children: serde_json::Value| {
+            serde_json::json!({
+                "nodeId": id, "backendNodeId": id, "nodeType": 1,
+                "nodeName": name.to_uppercase(), "localName": name, "nodeValue": "",
+                "attributes": attrs, "children": children
+            })
+        };
+        let root: CdpNode = serde_json::from_value(serde_json::json!({
+            "nodeId": 1, "backendNodeId": 1, "nodeType": 9,
+            "nodeName": "#document", "localName": "", "nodeValue": "",
+            "children": [el(2, "html", &[], serde_json::json!([
+                el(3, "body", &[], serde_json::json!([
+                    el(4, "p", &[], serde_json::json!([
+                        el(5, "a", &["href", "/ziel#teil"], serde_json::json!([]))
+                    ])),
+                    el(6, "a", &["href", "#oben"], serde_json::json!([])),
+                    el(7, "button", &["disabled", ""], serde_json::json!([])),
+                    el(8, "div", &[], serde_json::json!([])),
+                    el(9, "div", &["class", "banner"], serde_json::json!([])),
+                    el(10, "img", &[], serde_json::json!([]))
+                ]))
+            ]))]
+        }))
+        .unwrap();
+        let rect = |x: f32, y: f32, w: f32, h: f32| Rect {
+            x,
+            y,
+            width: w,
+            height: h,
+        };
+        let entry = |bounds: Rect, display: &str, own_text: bool| LayoutStyle {
+            style: ComputedStyle {
+                display: Some(display.into()),
+                visibility: Some("visible".into()),
+                ..ComputedStyle::default()
+            },
+            bounds: Some(bounds),
+            scroll_overflow_px: Some(0.0),
+            visually_hidden: Some(false),
+            own_text,
+            main_document: true,
+            layout: None,
+            color_pairs: None,
+            fixed_or_sticky: false,
+            overflow_clips: false,
+        };
+        let mut styles = LayoutStyles::default();
+        styles
+            .by_backend
+            .insert(3, entry(rect(0.0, 0.0, 400.0, 3000.0), "block", false));
+        styles
+            .by_backend
+            .insert(4, entry(rect(0.0, 0.0, 400.0, 40.0), "block", true));
+        styles
+            .by_backend
+            .insert(5, entry(rect(10.0, 5.0, 60.0, 16.0), "inline", true));
+        styles
+            .by_backend
+            .insert(6, entry(rect(0.0, 50.0, 80.0, 20.0), "inline", true));
+        styles
+            .by_backend
+            .insert(7, entry(rect(0.0, 80.0, 80.0, 20.0), "block", true));
+        let mut hidden = entry(rect(0.0, 100.0, 50.0, 20.0), "block", true);
+        hidden.visually_hidden = Some(true);
+        styles.by_backend.insert(8, hidden);
+        let mut banner = entry(rect(0.0, 700.0, 400.0, 100.0), "block", true);
+        banner.fixed_or_sticky = true;
+        banner.layout = Some(Layout {
+            pointer_events_none: Some(true),
+            ..Layout::default()
+        });
+        styles.by_backend.insert(9, banner);
+        styles
+            .by_backend
+            .insert(10, entry(rect(0.0, 1500.0, 100.0, 100.0), "inline", false));
+        // Paint order: hits map to their boxes; an unmeasured box stays `None`.
+        styles.top_hits = Some(HashMap::from([(4, vec![4, 5]), (5, vec![5]), (6, vec![])]));
+        let doc = build(&root, &AXTree::new(), Some(Arc::new(styles))).unwrap();
+        let rendered = doc.rendered().unwrap();
+        let base = url::Url::parse("https://example.com/seite/").unwrap();
+        let boxes = rendered.visual_boxes(rect(0.0, 0.0, 400.0, 800.0), Some(&base));
+        assert_eq!(
+            boxes[0].top_nodes.as_deref(),
+            Some(&["a (node 5)".to_string(), "p".to_string()][..])
         );
-        assert!(js.contains("data:image/png;base64,QUJD"));
-        assert!(
-            js.contains(&format!("timed out')), {SAMPLE_LOAD_TIMEOUT_MS})")),
-            "{js}"
+        assert_eq!(
+            boxes[1].top_nodes.as_deref(),
+            Some(&["a (node 5)".to_string()][..])
         );
-        assert!(js.contains("img.width / 640;"), "{js}");
-        assert!(
-            js.contains(&format!("w * h / {SAMPLES_PER_ELEMENT})")),
-            "{js}"
+        assert_eq!(boxes[2].top_nodes.as_deref(), Some(&[][..]));
+        assert_eq!(boxes[3].top_nodes, None, "not measured");
+        assert!(boxes.iter().all(|b| !b.two_dimensional));
+        let ids: Vec<&str> = boxes.iter().map(|b| b.node_id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["p", "a (node 5)", "a (node 6)", "button"],
+            "verborgenes, durchlässiges fixiertes und unterhalb liegendes fehlen"
         );
-        for placeholder in [
-            "__TASKS__",
-            "__PER__",
-            "__LOAD_MS__",
-            "__CLIP_W__",
-            "__DATA__",
-        ] {
-            assert!(!js.contains(placeholder), "{placeholder} bleibt stehen");
-        }
+        assert!(
+            !boxes[3].is_interactive,
+            "ein deaktivierter Button ist kein Ziel"
+        );
+        let by = |needle: &str| boxes.iter().find(|b| b.node_id.contains(needle)).unwrap();
+        let p = by("p");
+        assert!(p.is_text && !p.is_interactive && p.parent_id.is_none());
+        let sentence = by("node 5");
+        assert!(sentence.is_interactive && sentence.in_running_text && !sentence.inline_level);
+        assert_eq!(sentence.parent_id.as_deref(), Some("p"));
+        assert_eq!(
+            sentence.destination.as_deref(),
+            Some("https://example.com/ziel#teil")
+        );
+        let alone = by("node 6");
+        assert!(alone.inline_level && !alone.in_running_text);
+        assert_eq!(alone.destination, None, "nur Fragment");
     }
 
     #[test]
