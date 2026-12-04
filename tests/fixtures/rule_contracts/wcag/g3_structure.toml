@@ -900,7 +900,7 @@ change = "1 targeted mutation(s) of the shared rule (disable, invert, shift thre
 killed_by = "barrierlab:crates/a11y-rules/tests/korpus.rs (xtask/mutate.py --id landmarks/content-outside)"
 
 [[rule.test_strength.mutations]]
-target = "src/accessibility/dom_document.rs"
+target = "src/accessibility/dom_document/mod.rs"
 change = "host: text below an excluded subtree counts as exposed"
 find = "            None if node.kind() == NodeKind::Text => {"
 replace = "            None if false => {"

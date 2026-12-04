@@ -125,7 +125,7 @@ Optional flags:
 - **Data:** Complete AXTree with all nodes (roles, names, properties, parent-child relationships)
 - **Direction:** Chrome → auditmysite (read-only)
 
-### Computed Styles (`src/accessibility/dom_document.rs`)
+### Computed Styles (`src/accessibility/dom_document/`)
 
 - **CDP command:** `DOMSnapshot.captureSnapshot` with the required computed style values, plus a
   `Runtime.evaluate` pass (`elementFromPoint`) for covered text
