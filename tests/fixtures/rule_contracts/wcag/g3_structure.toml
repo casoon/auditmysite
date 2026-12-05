@@ -1268,7 +1268,7 @@ replace = "std::mem::drop("
 killed_by = "lib:html_content_model"
 
 [[rule.test_strength.mutations]]
-target = "src/audit/pipeline/mod.rs"
+target = "src/audit/pipeline/run_rules.rs"
 change = "host: no not-run record when html-conform declines the document"
 find = "        if hc.raw_html.is_none()\n"
 replace = "        if false && hc.raw_html.is_none()\n"

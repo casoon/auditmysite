@@ -147,7 +147,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             ),
         ),
         (
-            "src/audit/pipeline/mod.rs",
+            "src/audit/pipeline/viewport.rs",
             (
                 2,
                 Exempt(
