@@ -152,7 +152,13 @@ src/
 │   ├── dark_scheme.rs   # Second pass of the shared `contrast/*` rules under `prefers-color-scheme: dark` emulation when the page declares a dark scheme; findings keep the rule id and carry `color_scheme: dark` evidence (#917)
 │   ├── capture_collectors.rs # Capture-layer collectors (navigation, AX tree, consent, exclusion, frames, stability, rule execution, journeys) projected onto the contract
 │   ├── pipeline/        # Single page audit flow
-│   │   ├── mod.rs       # PipelineConfig (`#[non_exhaustive]`, `Default` = the default CLI run, `with_*` setters), run_single_audit/audit_page (desktop + mobile pass), rule runs, artifact persistence
+│   │   ├── mod.rs       # run_single_audit/audit_page (desktop + mobile pass), the opt-in extra page checks, artifact persistence; re-exports PipelineConfig
+│   │   ├── config.rs    # PipelineConfig (`#[non_exhaustive]`, `Default` = the default CLI run, `with_*` setters), audit signature, per-viewport module pattern
+│   │   ├── snapshot.rs  # SnapshotData of one viewport pass and its catalog-driven extraction
+│   │   ├── viewport.rs  # Per-pass page setup: viewport emulation, collector injection, pass screenshot, animation settle
+│   │   ├── navigation.rs # Navigation captures: main-document redirects and Accept-Language, certificate state, consent cookies, navigation snapshot
+│   │   ├── run_rules.rs # WCAG rules of one pass: tree rules, shared rules, iframes, HTML content model, page rules, evidence, dark-scheme contrast
+│   │   ├── tests.rs     # Unit tests of the pipeline
 │   │   ├── assembly.rs  # Sync post-processing: WCAG merge, viewport scores, report aggregation, module runs, audit quality
 │   │   └── throttled.rs # Throttled performance passes (single URL), tab recovery, canonical LhMobile adoption
 │   ├── batch.rs         # Sitemap/batch processing
