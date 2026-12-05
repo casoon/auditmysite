@@ -156,7 +156,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             ),
         ),
         (
-            "src/accessibility/dom_document.rs",
+            "src/accessibility/dom_document/passes.rs",
             (
                 4,
                 Exempt(

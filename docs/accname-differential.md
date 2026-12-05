@@ -22,7 +22,7 @@ load ends up in `failures` instead of aborting the run.
 
 ## Why this works without additional setup
 
-`CdpDocument` (`src/accessibility/dom_document.rs`) carries both side by side: the
+`CdpDocument` (`src/accessibility/dom_document/mod.rs`) carries both side by side: the
 DOM fetched via `DOM.getDocument` as an arena including attributes, and the native
 accessibility values from `Accessibility.getFullAXTree`, joined via the backend node ID.
 This means an independent second implementation of the same
@@ -149,4 +149,4 @@ subpages is one finding, not thirty.
 | `src/accessibility/accname_diff.rs` | Comparison, classification and corpus aggregate, pure functions over `CdpDocument`, unit-tested without a browser |
 | `src/cli/args.rs` | `Command::AccnameDiff` |
 | `src/cli/commands.rs` | `run_accname_diff_command`, style query for `text_transform`, terminal output |
-| `src/accessibility/dom_document.rs` | `fetch_dom_document_with_layout`, `LayoutStyles` (DOMSnapshot), `RenderedCdpDocument` (tier 3 for `name_rendered`) |
+| `src/accessibility/dom_document/` | `fetch_dom_document_with_layout` (`mod.rs`), `LayoutStyles` (DOMSnapshot, `snapshot.rs`), `RenderedCdpDocument` (tier 3 for `name_rendered`, `rendering.rs`) |
