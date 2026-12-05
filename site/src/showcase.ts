@@ -58,9 +58,15 @@ const style = `<style>
  * A castwright terminal demo: the animated SVG, its text, and a control that stops the
  * animation by showing the text instead. `id` must be unique on the page. `narrow` names a
  * second, narrower scene that replaces the SVG on screens up to 640 px, so its text stays
- * readable on phones.
+ * readable on phones. `stopLabel` is the control's label, for a page in another language.
  */
-export function castDemo(name: string, id: string, caption?: string, narrow?: string): string {
+export function castDemo(
+  name: string,
+  id: string,
+  caption?: string,
+  narrow?: string,
+  stopLabel = 'Stop animation, show as text'
+): string {
   const svgOf = (scene: string) => {
     const src = svgs[`../../assets/casts/${scene}.svg`];
     const svg = svgSources[`../../assets/casts/${scene}.svg`];
@@ -78,7 +84,7 @@ export function castDemo(name: string, id: string, caption?: string, narrow?: st
   }` +
     `<div class="cw-anim"><picture>${source}<img src="${src}" width="${width}" height="${height}" alt="" decoding="async"></picture></div>` +
     `<pre class="cw-text">${ansiToHtml(castText(name))}</pre>` +
-    `<div class="cw-controls"><input type="checkbox" class="cw-toggle" id="${id}"><label for="${id}">Stop animation, show as text</label></div></figure>`;
+    `<div class="cw-controls"><input type="checkbox" class="cw-toggle" id="${id}"><label for="${id}">${escapeAttr(stopLabel)}</label></div></figure>`;
 }
 
 const examples_ = [
