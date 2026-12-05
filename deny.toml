@@ -40,4 +40,5 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+# Only the shared detection corpus (dev-dependency `a11y-corpus`, pinned rev).
+allow-git = ["https://github.com/casoon/barrierlab"]

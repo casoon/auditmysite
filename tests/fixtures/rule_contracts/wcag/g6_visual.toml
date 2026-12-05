@@ -132,14 +132,14 @@ target = "src/accessibility/dom_document.rs"
 change = "host: a fully transparent sibling with a fill still counts as a layer behind the text"
 find = "                    && !faded[i]\n"
 replace = ""
-killed_by = "corpus:contrast_unpainted_sibling"
+killed_by = "lib:durchsichtige_ebenen_decken_den_text_nicht"
 
 [[rule.test_strength.mutations]]
 target = "src/accessibility/dom_document.rs"
 change = "host: a fully transparent sibling with a background image still counts as a layer behind the text"
 find = "            let own = !faded[i]\n                && values[i].as_ref().is_some_and(|v| {"
 replace = "            let own = values[i].as_ref().is_some_and(|v| {"
-killed_by = "corpus:contrast_unpainted_sibling"
+killed_by = "lib:durchsichtige_ebenen_decken_den_text_nicht"
 
 [[rule]]
 id = "contrast/text-enhanced"
