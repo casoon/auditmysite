@@ -36,7 +36,7 @@ use web_checks::third_party::{
 };
 
 use super::first_visit::{CapturedLink, FirstVisitCapture};
-use crate::audit::collection::{Collected, CollectionState};
+use crate::contracts::collection::{Collected, CollectionState};
 
 /// How sure a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

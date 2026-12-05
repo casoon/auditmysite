@@ -2,7 +2,7 @@
 
 use chromiumoxide::Page;
 
-use crate::audit::collection::{
+use crate::contracts::collection::{
     evaluate_js, CollectionLog, CollectionMethod, CollectorSpec, JsObject,
 };
 
@@ -226,7 +226,7 @@ fn nonzero_u64(value: &serde_json::Value) -> Option<u64> {
 /// page-health block is withheld (`analyze_page_health` returns `None`).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<JsObject>(serde_json::json!({}));
+    crate::contracts::collection::assert_js_contract::<JsObject>(serde_json::json!({}));
 }
 
 #[cfg(test)]

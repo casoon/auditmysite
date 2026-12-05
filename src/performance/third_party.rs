@@ -88,11 +88,11 @@ impl ThirdPartyAttribution {
 pub async fn analyze_third_party_attribution(
     page: &Page,
     page_url: &str,
-) -> crate::audit::collection::Collected<ThirdPartyAttribution> {
+) -> crate::contracts::collection::Collected<ThirdPartyAttribution> {
     info!("Analyzing third-party attribution...");
 
     let js = include_str!("js/third_party.js");
-    let entries: Vec<ResourceEntry> = match crate::audit::collection::evaluate_js(page, js)
+    let entries: Vec<ResourceEntry> = match crate::contracts::collection::evaluate_js(page, js)
         .await
         .into_measurement()
     {
@@ -167,7 +167,7 @@ pub async fn analyze_third_party_attribution(
         total_bytes as f64 / 1024.0
     );
 
-    crate::audit::collection::Collected::Measured(ThirdPartyAttribution {
+    crate::contracts::collection::Collected::Measured(ThirdPartyAttribution {
         origins,
         total_origins,
         total_bytes,
@@ -246,11 +246,11 @@ async fn set_blocked_urls(page: &Page, patterns: &[String]) -> Result<()> {
 /// invoke this when both performance checking and the explicit
 /// `--isolate-third-party-impact` opt-in are active (see `PipelineConfig`).
 /// One reload per blocked third-party origin (opt-in).
-pub(crate) static ISOLATION: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static ISOLATION: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "performance.third_party_isolation",
         module: "performance",
-        method: crate::audit::collection::CollectionMethod::Cdp,
+        method: crate::contracts::collection::CollectionMethod::Cdp,
         method_version: 1,
         scoring: false,
     };
@@ -264,8 +264,8 @@ pub async fn isolate_third_party_impact(
     url: &str,
     origins: &[ThirdPartyOrigin],
     baseline_tbt_ms: f64,
-) -> crate::audit::collection::Collected<Vec<ThirdPartyImpact>> {
-    use crate::audit::collection::CollectionLog;
+) -> crate::contracts::collection::Collected<Vec<ThirdPartyImpact>> {
+    use crate::contracts::collection::CollectionLog;
     let mut results = Vec::new();
     let mut attempted = 0usize;
 
@@ -328,8 +328,8 @@ pub async fn isolate_third_party_impact(
 fn isolation_outcome(
     attempted: usize,
     results: Vec<ThirdPartyImpact>,
-) -> crate::audit::collection::Collected<Vec<ThirdPartyImpact>> {
-    use crate::audit::collection::{reason, Collected};
+) -> crate::contracts::collection::Collected<Vec<ThirdPartyImpact>> {
+    use crate::contracts::collection::{reason, Collected};
     if attempted == 0 {
         Collected::NotApplicable("no_third_party_origin")
     } else if results.is_empty() {
@@ -435,8 +435,8 @@ fn classify_origin(host: &str) -> (Option<String>, Option<String>) {
 /// the impact list partial instead of silently short.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::CollectionState;
-    crate::audit::collection::assert_js_contract::<Vec<ResourceEntry>>(serde_json::json!([]));
+    use crate::contracts::collection::CollectionState;
+    crate::contracts::collection::assert_js_contract::<Vec<ResourceEntry>>(serde_json::json!([]));
     let impact = compute_isolated_impact("https://cdn.example", "*cdn*", 300.0, 100.0);
     assert_eq!(
         isolation_outcome(0, vec![]).state(),

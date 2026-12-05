@@ -4,7 +4,9 @@
 //! bots by category (search engines, verified AI crawlers, unverified AI
 //! crawlers, generic crawlers) and surfaces key findings in the report.
 
-use crate::audit::collection::{reason, Collected, CollectionLog, CollectionMethod, CollectorSpec};
+use crate::contracts::collection::{
+    reason, Collected, CollectionLog, CollectionMethod, CollectorSpec,
+};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -699,7 +701,7 @@ pub fn localize_policy_label(canonical: &str, en: bool) -> String {
 /// (#1270).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::{CollectionLog, CollectionState};
+    use crate::contracts::collection::{CollectionLog, CollectionState};
     fn block_on<F: std::future::Future>(f: F) -> F::Output {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()

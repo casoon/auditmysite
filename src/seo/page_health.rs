@@ -505,7 +505,7 @@ where
 pub async fn analyze_page_health(
     page: &Page,
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Option<PageHealthAnalysis> {
     let mut analysis = PageHealthAnalysis {
         html_validator_status: "delegated".to_string(),

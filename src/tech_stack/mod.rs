@@ -11,7 +11,7 @@ use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
-use crate::audit::collection::{Collected, CollectionLog, CollectionMethod, CollectorSpec};
+use crate::contracts::collection::{Collected, CollectionLog, CollectionMethod, CollectorSpec};
 use crate::error::Result;
 
 /// Technology fingerprints on the page (globals, markup, asset paths).
@@ -82,7 +82,7 @@ const DETECT_JS: &str = include_str!("js/detect.js");
 /// The detected technologies. A script that did not answer is a failure,
 /// not a page without a recognizable stack (#777).
 pub(crate) async fn detect_technologies(page: &Page) -> Collected<Vec<DetectedTech>> {
-    let val = match crate::audit::collection::evaluate_js_value::<
+    let val = match crate::contracts::collection::evaluate_js_value::<
         serde_json::Map<String, serde_json::Value>,
     >(page, DETECT_JS)
     .await
@@ -172,7 +172,7 @@ pub(crate) async fn analyze_tech_stack(
 /// failure, not a page without a recognizable stack.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::assert_js_value_contract;
+    use crate::contracts::collection::assert_js_value_contract;
     assert_js_value_contract::<serde_json::Map<String, serde_json::Value>>(serde_json::json!({}));
 }
 

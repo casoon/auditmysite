@@ -90,11 +90,11 @@ const CONTENT_LENGTH_JS: &str = "(document.body ? document.body.innerText : '').
 
 /// Visible text length with and without JavaScript, from two loads of the
 /// audited URL.
-pub(crate) static SSR_GAP: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static SSR_GAP: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "content_visibility.ssr_gap",
         module: "content_visibility",
-        method: crate::audit::collection::CollectionMethod::Cdp,
+        method: crate::contracts::collection::CollectionMethod::Cdp,
         method_version: 2,
         scoring: false,
     };
@@ -102,7 +102,7 @@ pub(crate) static SSR_GAP: crate::audit::collection::CollectorSpec =
 /// A missing length is no measurement — `0` would read as an empty page and
 /// turn into a gap (#777).
 async fn read_visible_content_chars(page: &Page) -> Option<usize> {
-    crate::audit::collection::evaluate_js_value::<u64>(page, CONTENT_LENGTH_JS)
+    crate::contracts::collection::evaluate_js_value::<u64>(page, CONTENT_LENGTH_JS)
         .await
         .into_value()
         .map(|chars| chars as usize)
@@ -137,8 +137,8 @@ pub async fn measure_ssr_content_gap(
     page: &Page,
     browser: &BrowserManager,
     url: &str,
-) -> crate::audit::collection::Collected<SsrContentGap> {
-    use crate::audit::collection::{reason, Collected};
+) -> crate::contracts::collection::Collected<SsrContentGap> {
+    use crate::contracts::collection::{reason, Collected};
     if let Err(e) = browser.navigate(page, url).await {
         warn!("Navigation with JS enabled failed for SSR check: {}", e);
         return Collected::Failed(reason::CDP_COMMAND_FAILED);
@@ -180,7 +180,7 @@ pub async fn measure_ssr_content_gap(
 /// number is no measurement.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_value_contract::<u64>(serde_json::json!(0));
+    crate::contracts::collection::assert_js_value_contract::<u64>(serde_json::json!(0));
 }
 
 #[cfg(test)]

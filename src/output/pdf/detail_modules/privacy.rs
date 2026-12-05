@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::audit::collection::CollectionState;
+use crate::contracts::collection::CollectionState;
 use crate::privacy::aggregate::Spread;
 use crate::privacy::{
     finding_text, CheckOutcome, ConfidenceClass, Evidence, EvidenceSource, PolicyDocument,

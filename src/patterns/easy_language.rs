@@ -126,11 +126,11 @@ pub(crate) fn message_text(en: bool) -> String {
 /// single `EasyLanguage` positive signal to `out`. Idempotent — does nothing
 /// if an `EasyLanguage` signal is already recognized.
 /// Easy-language markers in the DOM (`lang` tags, CSS classes).
-pub(crate) static EASY_LANGUAGE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static EASY_LANGUAGE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "accessibility.easy_language",
         module: "accessibility",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: false,
     };
@@ -139,7 +139,7 @@ pub(crate) async fn detect(
     page: &Page,
     tree: &AXTree,
     out: &mut PatternAnalysis,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) {
     if out.has_recognized("EasyLanguage") {
         return;
@@ -153,7 +153,8 @@ pub(crate) async fn detect(
     match log
         .record(
             &EASY_LANGUAGE,
-            crate::audit::collection::evaluate_js_value::<RawSignals>(page, EASY_LANGUAGE_JS).await,
+            crate::contracts::collection::evaluate_js_value::<RawSignals>(page, EASY_LANGUAGE_JS)
+                .await,
         )
         .into_value()
     {
@@ -186,7 +187,7 @@ pub(crate) async fn detect(
 /// Counter-cases of [`EASY_LANGUAGE`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::decode_js_value;
+    use crate::contracts::collection::decode_js_value;
     for input in [
         None,
         Some(serde_json::Value::Null),

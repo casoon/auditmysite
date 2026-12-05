@@ -35,7 +35,7 @@ pub struct BestPracticesAnalysis {
 /// before navigation for results to be meaningful.
 pub async fn analyze_best_practices(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<BestPracticesAnalysis> {
     let console_errors = log
         .record(&console_errors::CONSOLE, take_console_results(page).await)

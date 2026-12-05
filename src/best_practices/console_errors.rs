@@ -56,11 +56,11 @@ pub async fn prepare_console_collection(page: &Page) -> Result<()> {
 
 /// Console errors and warnings captured since navigation; the best-practices
 /// score reads them.
-pub(crate) static CONSOLE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static CONSOLE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "best_practices.console",
         module: "best_practices",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -76,12 +76,12 @@ pub(crate) struct RawMsg {
 /// measurement — not a clean console (#777).
 pub async fn take_console_results(
     page: &Page,
-) -> crate::audit::collection::Collected<ConsoleErrorsAnalysis> {
+) -> crate::contracts::collection::Collected<ConsoleErrorsAnalysis> {
     info!("Taking console error results...");
 
     let js = include_str!("js/console_errors_read.js");
 
-    crate::audit::collection::evaluate_js(page, js)
+    crate::contracts::collection::evaluate_js(page, js)
         .await
         .map(console_analysis)
 }
@@ -124,7 +124,7 @@ pub(crate) fn console_analysis(raw: Vec<RawMsg>) -> ConsoleErrorsAnalysis {
 /// a malformed list are failures; an empty list is a clean console.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::{assert_js_contract, decode_js, CollectionState};
+    use crate::contracts::collection::{assert_js_contract, decode_js, CollectionState};
     assert_js_contract::<Vec<RawMsg>>(serde_json::json!([{"level": "error", "msg": "x"}]));
     let empty = decode_js::<Vec<RawMsg>>(Some(&serde_json::json!("[]"))).map(console_analysis);
     assert_eq!(empty.state(), CollectionState::Measured);

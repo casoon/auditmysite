@@ -288,21 +288,21 @@ pub async fn prepare_coverage_collection(page: &Page) -> Result<()> {
 
 /// Read JS and CSS coverage results **after** the page has loaded.
 /// JS coverage via `Profiler.takePreciseCoverage`.
-pub(crate) static JS_COVERAGE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static JS_COVERAGE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "performance.js_coverage",
         module: "performance",
-        method: crate::audit::collection::CollectionMethod::Cdp,
+        method: crate::contracts::collection::CollectionMethod::Cdp,
         method_version: 1,
         scoring: false,
     };
 
 /// CSS rule usage via `CSS.stopRuleUsageTracking`.
-pub(crate) static CSS_COVERAGE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static CSS_COVERAGE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "performance.css_coverage",
         module: "performance",
-        method: crate::audit::collection::CollectionMethod::Cdp,
+        method: crate::contracts::collection::CollectionMethod::Cdp,
         method_version: 1,
         scoring: false,
     };
@@ -312,8 +312,8 @@ pub(crate) static CSS_COVERAGE: crate::audit::collection::CollectorSpec =
 fn js_coverage_state(
     js_measured: bool,
     total_bytes: u64,
-) -> crate::audit::collection::Collected<()> {
-    use crate::audit::collection::{reason, Collected};
+) -> crate::contracts::collection::Collected<()> {
+    use crate::contracts::collection::{reason, Collected};
     if !js_measured {
         Collected::Failed(reason::CDP_COMMAND_FAILED)
     } else if total_bytes == 0 {
@@ -325,8 +325,11 @@ fn js_coverage_state(
 
 /// CSS coverage from its `measurement` label: rule tracking that never
 /// answered is a failure, tracking without countable rules empty.
-fn css_coverage_state(measurement: &str, tracked: bool) -> crate::audit::collection::Collected<()> {
-    use crate::audit::collection::{reason, Collected};
+fn css_coverage_state(
+    measurement: &str,
+    tracked: bool,
+) -> crate::contracts::collection::Collected<()> {
+    use crate::contracts::collection::{reason, Collected};
     match measurement {
         "measured" => Collected::Measured(()),
         "partial" => Collected::Partial {
@@ -342,7 +345,7 @@ fn css_coverage_state(measurement: &str, tracked: bool) -> crate::audit::collect
 /// without an answer is no "100 % used".
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::CollectionState;
+    use crate::contracts::collection::CollectionState;
     assert_eq!(js_coverage_state(false, 0).state(), CollectionState::Failed);
     assert_eq!(js_coverage_state(true, 0).state(), CollectionState::Empty);
     assert_eq!(
@@ -365,7 +368,7 @@ pub(crate) fn counter_cases() {
 
 pub async fn take_coverage_results(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<CoverageAnalysis> {
     info!("Taking JS and CSS coverage results...");
 

@@ -13,10 +13,10 @@
 use async_trait::async_trait;
 use tracing::warn;
 
-use crate::audit::collection::{CollectionMethod, CollectorSpec};
 use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::PerformanceResults;
 use crate::audit::{Module, PipelineConfig};
+use crate::contracts::collection::{CollectionMethod, CollectorSpec};
 use crate::error::Result;
 
 use super::{

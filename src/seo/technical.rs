@@ -249,9 +249,9 @@ pub struct FormSecurityAnalysis {
 
 const fn technical_collector(
     id: &'static str,
-    method: crate::audit::collection::CollectionMethod,
-) -> crate::audit::collection::CollectorSpec {
-    crate::audit::collection::CollectorSpec {
+    method: crate::contracts::collection::CollectionMethod,
+) -> crate::contracts::collection::CollectorSpec {
+    crate::contracts::collection::CollectorSpec {
         id,
         module: "seo",
         method,
@@ -261,38 +261,40 @@ const fn technical_collector(
 }
 
 /// Browser cookie jar (`Network.getCookies`); names and flags, never values.
-pub(crate) static COOKIE_INVENTORY: crate::audit::collection::CollectorSpec = technical_collector(
-    "seo.cookie_inventory",
-    crate::audit::collection::CollectionMethod::Cdp,
-);
+pub(crate) static COOKIE_INVENTORY: crate::contracts::collection::CollectorSpec =
+    technical_collector(
+        "seo.cookie_inventory",
+        crate::contracts::collection::CollectionMethod::Cdp,
+    );
 /// Same-origin link targets, checked with HEAD (GET fallback).
-pub(crate) static BROKEN_LINKS: crate::audit::collection::CollectorSpec = technical_collector(
+pub(crate) static BROKEN_LINKS: crate::contracts::collection::CollectorSpec = technical_collector(
     "seo.broken_links",
-    crate::audit::collection::CollectionMethod::Http,
+    crate::contracts::collection::CollectionMethod::Http,
 );
 /// `navigator.serviceWorker.getRegistrations()`.
-pub(crate) static SERVICE_WORKERS: crate::audit::collection::CollectorSpec = technical_collector(
-    "seo.service_worker_registrations",
-    crate::audit::collection::CollectionMethod::Cdp,
-);
+pub(crate) static SERVICE_WORKERS: crate::contracts::collection::CollectorSpec =
+    technical_collector(
+        "seo.service_worker_registrations",
+        crate::contracts::collection::CollectionMethod::Cdp,
+    );
 /// The linked web app manifest.
-pub(crate) static WEB_MANIFEST: crate::audit::collection::CollectorSpec = technical_collector(
+pub(crate) static WEB_MANIFEST: crate::contracts::collection::CollectorSpec = technical_collector(
     "seo.web_manifest",
-    crate::audit::collection::CollectionMethod::Http,
+    crate::contracts::collection::CollectionMethod::Http,
 );
 /// HEAD of the www / non-www alternative host.
-pub(crate) static WWW_REDIRECT: crate::audit::collection::CollectorSpec = technical_collector(
+pub(crate) static WWW_REDIRECT: crate::contracts::collection::CollectorSpec = technical_collector(
     "seo.www_redirect",
-    crate::audit::collection::CollectionMethod::Http,
+    crate::contracts::collection::CollectionMethod::Http,
 );
 
 /// Technical SEO script (transport, canonical, lang, robots, …); the SEO
 /// score reads it.
-pub(crate) static TECHNICAL: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static TECHNICAL: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.technical",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -301,7 +303,7 @@ pub(crate) static TECHNICAL: crate::audit::collection::CollectorSpec =
 pub async fn analyze_technical_seo(
     page: &Page,
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<TechnicalSeo> {
     info!("Analyzing technical SEO...");
 
@@ -310,7 +312,7 @@ pub async fn analyze_technical_seo(
     let parsed = serde_json::Value::Object(
         log.record(
             &TECHNICAL,
-            crate::audit::collection::evaluate_js::<crate::audit::collection::JsObject>(
+            crate::contracts::collection::evaluate_js::<crate::contracts::collection::JsObject>(
                 page, js_code,
             )
             .await,
@@ -424,7 +426,7 @@ pub async fn analyze_technical_seo(
         &WEB_MANIFEST,
         match web_manifest_url.as_deref() {
             Some(manifest_url) => fetch_web_manifest(manifest_url).await,
-            None => crate::audit::collection::Collected::NotApplicable("no_manifest_linked"),
+            None => crate::contracts::collection::Collected::NotApplicable("no_manifest_linked"),
         },
     );
     let pwa = analyze_pwa(
@@ -534,10 +536,10 @@ async fn check_www_redirect(
     url: &str,
     canonical: Option<&str>,
 ) -> (
-    crate::audit::collection::Collected<WwwRedirectCheck>,
+    crate::contracts::collection::Collected<WwwRedirectCheck>,
     Option<WwwAlternateUnanswered>,
 ) {
-    use crate::audit::collection::{reason, Collected};
+    use crate::contracts::collection::{reason, Collected};
     let Some((primary, alternative)) = alternate_host(url) else {
         return (Collected::NotApplicable(NOT_APEX_OR_WWW), None);
     };
@@ -731,7 +733,7 @@ fn parse_amp_analysis(value: &serde_json::Value) -> AmpAnalysis {
 async fn collect_cookie_inventory(
     page: &Page,
     page_url: &str,
-) -> crate::audit::collection::Collected<Vec<CookieInventoryItem>> {
+) -> crate::contracts::collection::Collected<Vec<CookieInventoryItem>> {
     let page_host = url::Url::parse(page_url)
         .ok()
         .and_then(|url| url.host_str().map(str::to_ascii_lowercase))
@@ -741,8 +743,8 @@ async fn collect_cookie_inventory(
         Ok(cookies) => cookies,
         Err(e) => {
             warn!("cookie inventory collection failed: {}", e);
-            return crate::audit::collection::Collected::Failed(
-                crate::audit::collection::reason::CDP_COMMAND_FAILED,
+            return crate::contracts::collection::Collected::Failed(
+                crate::contracts::collection::reason::CDP_COMMAND_FAILED,
             );
         }
     };
@@ -775,7 +777,7 @@ async fn collect_cookie_inventory(
             }
         })
         .collect();
-    crate::audit::collection::Collected::Measured(inventory).empty_if(Vec::is_empty)
+    crate::contracts::collection::Collected::Measured(inventory).empty_if(Vec::is_empty)
 }
 
 fn parse_mixed_content_resources(value: &serde_json::Value) -> Vec<MixedContentResource> {
@@ -821,7 +823,7 @@ fn parse_form_security_analysis(value: &serde_json::Value) -> FormSecurityAnalys
 /// leaves `manifest_valid` unset (#777).
 fn analyze_pwa(
     manifest_url: Option<String>,
-    manifest: crate::audit::collection::Collected<serde_json::Value>,
+    manifest: crate::contracts::collection::Collected<serde_json::Value>,
     theme_color: Option<String>,
     service_worker_supported: bool,
     service_worker_controlled: bool,
@@ -878,8 +880,8 @@ fn analyze_pwa(
 /// request that did not complete is a failure.
 async fn fetch_web_manifest(
     manifest_url: &str,
-) -> crate::audit::collection::Collected<serde_json::Value> {
-    use crate::audit::collection::{reason, Collected};
+) -> crate::contracts::collection::Collected<serde_json::Value> {
+    use crate::contracts::collection::{reason, Collected};
     let Ok(client) = Client::builder()
         .timeout(std::time::Duration::from_secs(5))
         .redirect(Policy::limited(4))
@@ -911,8 +913,8 @@ async fn fetch_web_manifest(
 
 async fn read_service_worker_registration_count(
     page: &Page,
-) -> crate::audit::collection::Collected<u32> {
-    use crate::audit::collection::{reason, Collected};
+) -> crate::contracts::collection::Collected<u32> {
+    use crate::contracts::collection::{reason, Collected};
     let expression = include_str!("js/service_worker_registrations.js");
     let Ok(params) = EvaluateParams::builder()
         .expression(expression.to_string())
@@ -946,7 +948,7 @@ pub fn is_optional_hint(issue_type: &str) -> bool {
 async fn check_broken_internal_links(
     source_url: &str,
     targets: &[String],
-) -> crate::audit::collection::Collected<Vec<String>> {
+) -> crate::contracts::collection::Collected<Vec<String>> {
     check_broken_internal_links_within(source_url, targets, LINK_CHECK_BUDGET).await
 }
 
@@ -960,8 +962,8 @@ async fn check_broken_internal_links_within(
     source_url: &str,
     targets: &[String],
     budget: std::time::Duration,
-) -> crate::audit::collection::Collected<Vec<String>> {
-    use crate::audit::collection::{reason, Collected};
+) -> crate::contracts::collection::Collected<Vec<String>> {
+    use crate::contracts::collection::{reason, Collected};
     let Some(source_origin) = url_origin(source_url) else {
         return Collected::NotApplicable("no_http_origin");
     };
@@ -1624,14 +1626,16 @@ mod tests {
 /// Counter-cases of [`TECHNICAL`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<crate::audit::collection::JsObject>(
+    crate::contracts::collection::assert_js_contract::<crate::contracts::collection::JsObject>(
         serde_json::json!({"https": true}),
     );
     // A failed collection stops the module instead of yielding a default.
     assert!(
-        crate::audit::collection::Collected::<crate::audit::collection::JsObject>::Failed("x")
-            .into_result(&TECHNICAL)
-            .is_err()
+        crate::contracts::collection::Collected::<crate::contracts::collection::JsObject>::Failed(
+            "x"
+        )
+        .into_result(&TECHNICAL)
+        .is_err()
     );
 }
 
@@ -1639,7 +1643,7 @@ pub(crate) fn counter_cases() {
 #[cfg(test)]
 pub(crate) mod counter_cases {
     use super::*;
-    use crate::audit::collection::{reason, Collected, CollectionState};
+    use crate::contracts::collection::{reason, Collected, CollectionState};
     use crate::seo::issues::technical::{collect as collect_technical_issues, collect_pwa_issues};
     use crate::taxonomy::Severity;
 

@@ -56,18 +56,19 @@ impl RenderBlockingAnalysis {
 pub async fn analyze_render_blocking(
     page: &Page,
     page_url: &str,
-) -> crate::audit::collection::Collected<RenderBlockingAnalysis> {
+) -> crate::contracts::collection::Collected<RenderBlockingAnalysis> {
     info!("Analyzing render-blocking resources...");
 
     let js = include_str!("js/render_blocking.js");
-    let parsed =
-        match crate::audit::collection::evaluate_js::<crate::audit::collection::JsObject>(page, js)
-            .await
-            .into_measurement()
-        {
-            Ok(object) => serde_json::Value::Object(object),
-            Err(failure) => return failure,
-        };
+    let parsed = match crate::contracts::collection::evaluate_js::<
+        crate::contracts::collection::JsObject,
+    >(page, js)
+    .await
+    .into_measurement()
+    {
+        Ok(object) => serde_json::Value::Object(object),
+        Err(failure) => return failure,
+    };
 
     let timing = parsed["resourceTiming"]
         .as_object()
@@ -154,7 +155,7 @@ pub async fn analyze_render_blocking(
         blocking_transfer_bytes / 1024,
     );
 
-    crate::audit::collection::Collected::Measured(RenderBlockingAnalysis {
+    crate::contracts::collection::Collected::Measured(RenderBlockingAnalysis {
         blocking_scripts,
         blocking_css,
         blocking_transfer_bytes,
@@ -244,7 +245,7 @@ pub fn render_blocking_suggestions(
 /// Counter-cases of this collector (#769): an unread resource timing is no page without blocking resources.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<crate::audit::collection::JsObject>(
+    crate::contracts::collection::assert_js_contract::<crate::contracts::collection::JsObject>(
         serde_json::json!({}),
     );
 }

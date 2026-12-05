@@ -237,11 +237,11 @@ impl MetaTags {
 }
 
 /// Meta tag script; the SEO score reads it.
-pub(crate) static META: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static META: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.meta",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -249,7 +249,7 @@ pub(crate) static META: crate::audit::collection::CollectorSpec =
 /// Extract meta tags from a page
 pub async fn extract_meta_tags(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<MetaTags> {
     info!("Extracting meta tags...");
 
@@ -258,7 +258,7 @@ pub async fn extract_meta_tags(
     let meta: MetaTags = log
         .record(
             &META,
-            crate::audit::collection::evaluate_js(page, js_code).await,
+            crate::contracts::collection::evaluate_js(page, js_code).await,
         )
         .into_result(&META)?;
 
@@ -275,11 +275,13 @@ pub async fn extract_meta_tags(
 /// Counter-cases of [`META`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<MetaTags>(serde_json::json!({}));
+    crate::contracts::collection::assert_js_contract::<MetaTags>(serde_json::json!({}));
     // A failed collection stops the module instead of yielding a default.
-    assert!(crate::audit::collection::Collected::<MetaTags>::Failed("x")
-        .into_result(&META)
-        .is_err());
+    assert!(
+        crate::contracts::collection::Collected::<MetaTags>::Failed("x")
+            .into_result(&META)
+            .is_err()
+    );
 }
 
 #[cfg(test)]
