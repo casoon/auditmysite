@@ -83,6 +83,13 @@ src/
 │   ├── enrichment.rs    # AXNode enrichment (roles, computed properties)
 │   ├── code_gen.rs      # Selector/snippet generation for findings
 │   ├── element_capture.rs # CDP screenshot capture + element highlighting for evidence
+│   ├── dom_document/    # CDP DOM as an `a11y-dom` document for the shared rules
+│   │   ├── mod.rs       # `CdpDocument` (Document + Semantics from Chrome's native AX values), fetch API, `DomCapture`
+│   │   ├── tree.rs      # CDP node tree → arena (flat tree: shadow roots, slots, whitespace text nodes)
+│   │   ├── snapshot.rs  # `DOMSnapshot` → `LayoutStyles` (computed styles, geometry, backdrop, colour pairs, visually hidden)
+│   │   ├── passes.rs    # In-page passes: obscured/animating/paint order, backdrop sampling, stylesheets
+│   │   ├── rendering.rs # `RenderedCdpDocument`: tier 3 (`Rendering`) and `visual_boxes`
+│   │   └── tests/       # Unit tests (snapshot/rendering, tree/semantics)
 │   ├── snapshot.rs      # AXSnapshot: tree + focus + url + title at one point in time
 │   ├── diff.rs          # AXTreeDiff between two snapshots, matched by backend node id
 │   └── accname_diff.rs  # Differential: own accname crate vs. Chrome's native computation
