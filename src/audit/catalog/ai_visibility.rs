@@ -11,7 +11,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{AuditReport, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_ai_visibility;
+use crate::ai_visibility::analyze_ai_visibility;
 
 pub struct AiVisibilityModule;
 

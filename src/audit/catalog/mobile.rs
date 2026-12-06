@@ -7,7 +7,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_mobile_friendliness;
+use crate::mobile::analyze_mobile_friendliness;
 
 pub(crate) struct MobileModule;
 

@@ -11,7 +11,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_html_conform;
+use crate::html_conform::analyze_html_conform;
 
 pub(crate) struct HtmlConformModule;
 

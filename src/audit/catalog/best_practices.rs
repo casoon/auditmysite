@@ -9,9 +9,9 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_best_practices;
+use crate::best_practices::analyze_best_practices;
 
-pub struct BestPracticesModule;
+pub(crate) struct BestPracticesModule;
 
 /// Whether best practices (console and library checks) are collected.
 /// Security alone is enough: the library check is a security check and must

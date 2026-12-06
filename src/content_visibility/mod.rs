@@ -19,9 +19,7 @@
 //! [`ContentSignalValues`], so the PDF layer can re-derive localized text via
 //! [`content_visibility_signal_text`] in the run language.
 
-pub mod module;
 pub mod ssr_gap;
-pub use module::ContentVisibilityModule;
 
 use serde::{Deserialize, Serialize};
 

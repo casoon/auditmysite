@@ -172,7 +172,7 @@ src/
 │   ├── batch.rs         # Sitemap/batch processing
 │   ├── access_block.rs  # Bot walls/access denials: blocked pages fail instead of being scored
 │   ├── module.rs        # AuditModule trait + AuditCatalog registry (topo-sorted)
-│   ├── catalog.rs       # Module registration/wiring
+│   ├── catalog/         # Module registration/wiring: `AuditCatalog` (mod.rs) and one `AuditModule` adapter per analysis module (performance.rs, seo.rs, security.rs, mobile.rs, html_conform.rs, privacy.rs, tech_stack.rs, best_practices.rs; experimental: ux.rs, page_flow.rs, source_quality.rs, ai_visibility.rs, content_visibility.rs, commerce.rs). The adapters name the pipeline types, so the analysis modules do not import `audit`. `privacy.rs` is enabled by `--privacy-check`; the capture itself runs in `pipeline::run_extra_page_checks`
 │   ├── report.rs        # AuditReport structure (raw data)
 │   ├── normalized/      # NormalizedReport (enriched, score-corrected); every item is reachable as `audit::normalized::*`
 │   │   ├── mod.rs       # NormalizedReport, AuditContext, SeverityCounts, AccessibilityAssessment, AuditFlag, `normalize`; re-exports its submodules and the two modules below
@@ -352,7 +352,7 @@ src/
 │   └── linearizer.rs    # AXTree DFS reading-order linearization
 │
 ├── best_practices/      # Console errors and vulnerable JS library detection
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── console_errors.rs # CDP-based console error/warning collection
 │   ├── vulnerable_libs.rs # Known-CVE JS library detection (jQuery, Bootstrap, ...)
 │   └── advisories.json  # Versioned advisory data read by vulnerable_libs (validated on load)
@@ -367,7 +367,7 @@ src/
 │   └── third_party.rs   # Third-party resource attribution per origin
 │
 ├── seo/                 # Meta, headings, schema, social, technical SEO
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── issue.rs         # `SeoIssue` (+ `SeoIssue::localized`, Fluent `num`/`txt` helpers), the one issue type of the technical and page-health collectors (#939)
 │   ├── issues/          # The SEO issue collector (#939): `collect_seo_issues` is the one entry point and returns `seo.technical.issues` and `seo.page_health.issues`; technical.rs and page_health.rs are its sections (thresholds, severities and arguments; the texts are `seo-technical-*` in `locales/<lang>/seo-issues.ftl` and `page-health-*` in `locales/<lang>/page-health.ftl`, #936)
 │   ├── canonical.rs     # Everything that judges the canonical link: www match, `no_canonical`/`canonical_domain_mismatch` issues, meta validation, SERP self-reference check (#939)
@@ -391,53 +391,52 @@ src/
 │   └── ...
 │
 ├── security/            # Security header analysis
-│   ├── mod.rs, module.rs  # finding texts and category labels: `security-*` in `locales/<lang>/security-issues.ftl` (#936)
+│   ├── mod.rs  # finding texts and category labels: `security-*` in `locales/<lang>/security-issues.ftl` (#936)
 │   └── issue_texts_export.rs, issue_texts_guard.rs  # ignored text-export test and guards of security-issues.ftl
 │
 ├── mobile/              # Mobile friendliness analysis
-│   ├── mod.rs, module.rs  # finding texts and touch-target context labels: `mobile-*` in `locales/<lang>/mobile-issues.ftl` (#936)
+│   ├── mod.rs  # finding texts and touch-target context labels: `mobile-*` in `locales/<lang>/mobile-issues.ftl` (#936)
 │   └── issue_texts_export.rs, issue_texts_guard.rs  # ignored text-export test and guards of mobile-issues.ftl
 │
 ├── html_conform/        # HTML5 spec-conformance checking via the html-conform crate (scored, part of --full)
 │   ├── recommendation.rs # written fix hint per checker rule family (action plan, key measures)
 │   ├── message.rs        # run-language text of checker messages (mapped by rule id, family title as fallback)
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── privacy/             # Privacy indicators (tracking #875): technical findings, no score, no legal verdict
 │   ├── first_visit.rs   # First-visit capture in a clean browser context: requests, cookies, storage keys, consent/legal-link traces of the document (raw, EN, no values); collector `privacy.first_visit`
-│   ├── module.rs        # Catalog entry (`PrivacyModule`, enabled by `--privacy-check`); the capture itself runs in `pipeline::run_extra_page_checks`
 │   ├── findings.rs      # `analyze_privacy` (#871): six checks, confidence classes, `not_measured`; classification via web-checks `third_party`; `finding_text(kind, .., en)` is the only text source (the `privacy-finding-*` messages of `locales/<lang>/privacy-findings.ftl`, #936). Runs from `run_extra_page_checks` (needs the BrowserManager), result in `experience.privacy`, JSON `detail.modules.privacy`
 │   ├── aggregate.rs     # `aggregate_privacy` (#872): batch roll-up (indicators/providers by affected pages, check distribution, per-page matrix); pure data, no text. PDF: single chapter `output/pdf/detail_modules/privacy.rs`, batch section `output/pdf/batch_report/privacy.rs`
 │   └── text_export.rs, text_guard.rs # ignored text-export test and guards of privacy-findings.ftl (`findings.rs`)
 │
 ├── ux/                  # UX analysis (5 dimensions, saturation curves)
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── analysis.rs
 │   ├── heuristics.rs    # `analyze_ux_heuristics` (#1035): advisory AXTree hints (cookie banner, dialog not modal, several dialogs, no / many call-to-action); `ux_heuristic_text(kind, count, en)` is the only text source (`ux-heuristic-*` in `locales/<lang>/ux-heuristics.ftl`). Computed in `audit::pipeline::assembly::aggregate_report` when the `ux` indicator ran, stored in `ExperimentalIndicators.ux_heuristics`, JSON `experimental.ux.heuristics`, terminal lines after the UX line
 │   └── scoring.rs
 │
 ├── page_flow/           # AXTree user-flow heuristic (page intent, friction points; indicator `journey`, #938). Not `a11y_journey`
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── analysis.rs
 │   ├── page_intent.rs   # page-intent labels: `labels-page-intent-*` in `locales/<lang>/labels.ftl` (#936)
 │   ├── scoring.rs
 │   └── js/early_text.js # Visible text in the first viewport (embedded script)
 │
 ├── ai_visibility/       # AI/LLM discoverability analysis
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── chunks.rs, citation.rs, knowledge_graph.rs, readability.rs
 │
 ├── content_visibility/  # Cross-module signal aggregation (SEO+AI+Quality)
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── commerce/            # Shop audit (derive-only, shop-gated): product schema-completeness,
-│   └── mod.rs, module.rs # mandatory/trust-page links, page-kind (PDP/Category only), batch roll-up
+│   └── mod.rs # mandatory/trust-page links, page-kind (PDP/Category only), batch roll-up
 │
 ├── source_quality/      # Technical preparation indicator (publisher/security signals, on-page consistency)
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── tech_stack/          # CMS/framework detection from in-page signals
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── patterns/            # UI pattern detection (nav, accordion, modal, ..., help-mechanism inventory): phase 1 (detect), imports neither `a11y_journey` nor `interaction`
 │   ├── mod.rs           # PatternKind/JourneyKind registry, analyze(); the pattern messages (`pattern_message_text`: `a11y-analysis-pattern-*` in `locales/<lang>/a11y-analysis.ftl`, #936)

@@ -12,14 +12,18 @@ use crate::wcag::{Violation, WcagResults};
 fn security_without_performance_collects_best_practices_in_both_passes() {
     let cfg = PipelineConfig::default().with_modules(ModuleSet::none().with(Module::Security));
     for viewport in [Viewport::Desktop, Viewport::Mobile] {
-        assert!(crate::best_practices::module::collects_best_practices(
-            &cfg.for_viewport(viewport)
-        ));
+        assert!(
+            crate::audit::catalog::best_practices::collects_best_practices(
+                &cfg.for_viewport(viewport)
+            )
+        );
     }
     let seo_only = PipelineConfig::default().with_modules(ModuleSet::none().with(Module::Seo));
-    assert!(!crate::best_practices::module::collects_best_practices(
-        &seo_only.for_viewport(Viewport::Mobile)
-    ));
+    assert!(
+        !crate::audit::catalog::best_practices::collects_best_practices(
+            &seo_only.for_viewport(Viewport::Mobile)
+        )
+    );
 }
 use crate::browser::ThrottleProfile;
 use crate::seo::HtmlValidationKind;

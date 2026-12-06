@@ -28,7 +28,6 @@
 mod chunks;
 mod citation;
 mod knowledge_graph;
-pub mod module;
 mod readability;
 
 pub use chunks::{
@@ -40,7 +39,6 @@ pub use knowledge_graph::{
     ai_kg_link_suggestion_reason, EntityRelationship, EntitySource, GraphEntity, KgSuggestionKind,
     KnowledgeGraphAnalysis, LinkSuggestion,
 };
-pub use module::AiVisibilityModule;
 pub use readability::ReadabilityAnalysis;
 
 use serde::{Deserialize, Serialize};

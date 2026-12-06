@@ -10,7 +10,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{AuditReport, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_source_quality;
+use crate::source_quality::analyze_source_quality;
 
 pub struct SourceQualityModule;
 
