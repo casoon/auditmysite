@@ -374,7 +374,7 @@ mod tests {
         ] {
             let measured = !matches!(
                 analysis.measurement.state,
-                crate::audit::collection::CollectionState::Failed
+                crate::contracts::collection::CollectionState::Failed
             );
             let tag = format!("single-{locale}-{}", if measured { "m" } else { "x" });
             let report = page("https://a.example/", analysis);

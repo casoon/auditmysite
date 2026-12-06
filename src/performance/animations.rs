@@ -47,13 +47,13 @@ pub struct AnimationAnalysis {
 /// Detect non-composited CSS animations and transitions on the loaded page.
 pub async fn analyze_non_composited_animations(
     page: &Page,
-) -> crate::audit::collection::Collected<AnimationAnalysis> {
+) -> crate::contracts::collection::Collected<AnimationAnalysis> {
     info!("Analyzing non-composited CSS animations...");
 
     // Properties that trigger layout (expensive) when animated.
     // `transform` and `opacity` are the only truly composited properties in Chrome.
     let js = include_str!("js/animations.js");
-    let raw: Vec<RawFinding> = match crate::audit::collection::evaluate_js(page, js)
+    let raw: Vec<RawFinding> = match crate::contracts::collection::evaluate_js(page, js)
         .await
         .into_measurement()
     {
@@ -87,7 +87,7 @@ pub async fn analyze_non_composited_animations(
         affected_properties.len()
     );
 
-    crate::audit::collection::Collected::Measured(AnimationAnalysis {
+    crate::contracts::collection::Collected::Measured(AnimationAnalysis {
         findings,
         total_count,
         affected_properties,
@@ -107,7 +107,7 @@ struct RawFinding {
 /// Counter-cases of this collector (#769): an unread style scan is no page without animations.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<Vec<RawFinding>>(serde_json::json!([]));
+    crate::contracts::collection::assert_js_contract::<Vec<RawFinding>>(serde_json::json!([]));
 }
 
 #[cfg(test)]

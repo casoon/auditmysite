@@ -32,6 +32,7 @@ src/
 │   └── auditmysite-dev.rs # Maintainer binary, `dev-tools` feature (not installed by `cargo install`, #912)
 │
 ├── model/               # Shared value types (#934): named by cli, audit, analysis modules and output; imports nothing else from the crate
+├── contracts/           # Leaf contract types below `audit` (WP4): `collection.rs` holds `Collected<T>`, `CollectionState`, `CollectionLog`, `CollectorSpec`, `decode_js`/`evaluate_js`; imports only `model` and `error`
 │   ├── mod.rs
 │   ├── wcag_level.rs    # `WcagLevel` (re-exported by `wcag` and `cli`)
 │   ├── interactive_mode.rs # `InteractiveMode` (`--interactive`, `audit_scope.interactive_mode`)
@@ -155,7 +156,7 @@ src/
 │   ├── mod.rs
 │   ├── validation.rs    # Format-independent page/batch contracts and capture-gap policy
 │   ├── baseline.rs      # Findings baseline (#930): file format, digest, known/new/fixed classification and the gate inputs the verdict reads; `BatchReport::with_baseline`
-│   ├── collection.rs    # Collection contract: Collected<T> states, per-page CollectionLog, COLLECTORS inventory
+│   ├── collection.rs    # COLLECTORS inventory and fold_records; re-exports the leaf types of `contracts/collection.rs`
 │   ├── dark_scheme.rs   # Second pass of the shared `contrast/*` rules under `prefers-color-scheme: dark` emulation when the page declares a dark scheme; findings keep the rule id and carry `color_scheme: dark` evidence (#917)
 │   ├── capture_collectors.rs # Capture-layer collectors (navigation, AX tree, consent, exclusion, frames, stability, rule execution, journeys) projected onto the contract
 │   ├── pipeline/        # Single page audit flow
@@ -623,7 +624,7 @@ The validation boundary is the consistency gate; the contracts behind it are in
 place. One directed processing chain inside the application, no service split and
 no additional score model. Details per contract live in `docs/OUTPUT_CONTRACT.md`.
 
-- **Collection contract** (`audit/collection.rs`): every collector is declared once
+- **Collection contract** (types in `contracts/collection.rs`, inventory in `audit/collection.rs`; analysis modules import the types from `crate::contracts::collection`): every collector is declared once
   in `COLLECTORS` and reports `measured`, `empty`, `partial`, `failed`,
   `unsupported` or `not_applicable` in `module_runs[].subchecks[]`. Missing data
   never becomes an empty success. *Side checks* (`SIDE_CHECKS`: the other host

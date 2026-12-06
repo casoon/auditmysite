@@ -7,9 +7,9 @@ use tracing::{info, warn};
 use web_checks::site_structure::Date;
 
 use super::{assemble, base_path_of, sample_urls, Observed, PageObservation, Run, SiteProfile};
-use crate::audit::collection::{evaluate_js_value, Collected};
 use crate::audit::parse_sitemap_entries;
 use crate::browser::{BrowserManager, BrowserOptions};
+use crate::contracts::collection::{evaluate_js_value, Collected};
 use crate::error::Result;
 
 const PAGE_SIGNALS_JS: &str = include_str!("js/page_signals.js");

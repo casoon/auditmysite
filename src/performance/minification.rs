@@ -68,11 +68,11 @@ pub struct MinificationAnalysis {
 /// Detect unminified JS and CSS resources on the loaded page.
 pub async fn analyze_minification(
     page: &Page,
-) -> crate::audit::collection::Collected<MinificationAnalysis> {
+) -> crate::contracts::collection::Collected<MinificationAnalysis> {
     info!("Analyzing unminified JS/CSS assets...");
 
     let js = include_str!("js/minification.js");
-    let entries: Vec<RawEntry> = match crate::audit::collection::evaluate_js(page, js)
+    let entries: Vec<RawEntry> = match crate::contracts::collection::evaluate_js(page, js)
         .await
         .into_measurement()
     {
@@ -172,7 +172,7 @@ pub async fn analyze_minification(
         legacy_scripts.len()
     );
 
-    crate::audit::collection::Collected::Measured(MinificationAnalysis {
+    crate::contracts::collection::Collected::Measured(MinificationAnalysis {
         unminified_scripts,
         unminified_styles,
         total_savings_bytes,
@@ -254,7 +254,7 @@ fn legacy_wasted_bytes(decoded_bytes: u64, transfer_bytes: u64) -> u64 {
 /// Counter-cases of this collector (#769): an unread asset list is no fully minified page.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<Vec<RawEntry>>(serde_json::json!([]));
+    crate::contracts::collection::assert_js_contract::<Vec<RawEntry>>(serde_json::json!([]));
 }
 
 #[cfg(test)]

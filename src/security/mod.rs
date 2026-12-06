@@ -83,42 +83,42 @@ pub struct HeaderFetch {
 }
 
 /// The security headers of the audited URL, fetched outside the browser.
-pub(crate) static HEADERS: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static HEADERS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.headers",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Http,
+        method: crate::contracts::collection::CollectionMethod::Http,
         method_version: 2,
         scoring: true,
     };
 
 /// Public source maps of the page's assets.
-pub(crate) static SOURCE_MAPS: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static SOURCE_MAPS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.source_maps",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Http,
+        method: crate::contracts::collection::CollectionMethod::Http,
         method_version: 2,
         scoring: true,
     };
 
 /// TLS certificate state as the browser saw it.
-pub(crate) static CERTIFICATE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static CERTIFICATE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.certificate",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Cdp,
+        method: crate::contracts::collection::CollectionMethod::Cdp,
         method_version: 1,
         scoring: false,
     };
 
 /// Whether the probe's final document is the one the browser audited:
 /// same scheme and host after redirects (#775).
-pub(crate) static DOCUMENT_MATCH: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static DOCUMENT_MATCH: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.document_match",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Http,
+        method: crate::contracts::collection::CollectionMethod::Http,
         method_version: 1,
         scoring: true,
     };
@@ -130,8 +130,8 @@ pub(crate) static DOCUMENT_MATCH: crate::audit::collection::CollectorSpec =
 pub(crate) async fn fetch_headers(
     client: &reqwest::Client,
     url: &str,
-) -> crate::audit::collection::Collected<(HeaderMap, HeaderFetch)> {
-    use crate::audit::collection::Collected;
+) -> crate::contracts::collection::Collected<(HeaderMap, HeaderFetch)> {
+    use crate::contracts::collection::Collected;
     let head = client.head(url).send().await;
     let head_status = match &head {
         Ok(response) if response.status().is_success() => None,
@@ -145,7 +145,7 @@ pub(crate) async fn fetch_headers(
             Err(error) if error.is_timeout() => return Collected::Failed("http_timeout"),
             Err(error) if error.is_connect() => return Collected::Failed("http_connect_failed"),
             Err(_) => {
-                return Collected::Failed(crate::audit::collection::reason::HTTP_REQUEST_FAILED)
+                return Collected::Failed(crate::contracts::collection::reason::HTTP_REQUEST_FAILED)
             }
         },
     };
@@ -169,8 +169,8 @@ pub(crate) async fn fetch_headers(
 pub(crate) fn document_match(
     fetch: &HeaderFetch,
     browser_final_url: Option<&str>,
-) -> crate::audit::collection::Collected<()> {
-    use crate::audit::collection::Collected;
+) -> crate::contracts::collection::Collected<()> {
+    use crate::contracts::collection::Collected;
     let Some(browser) = browser_final_url.and_then(|u| url::Url::parse(u).ok()) else {
         return Collected::Failed("browser_final_url_unknown");
     };
@@ -724,7 +724,7 @@ fn security_issue(
 /// Analyze security headers of a URL
 pub async fn analyze_security(
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SecurityAnalysis> {
     analyze_security_trusting(url, log, &[]).await
 }
@@ -737,7 +737,7 @@ pub async fn analyze_security(
 #[doc(hidden)]
 pub async fn analyze_security_trusting(
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
     extra_roots: &[reqwest::Certificate],
 ) -> Result<SecurityAnalysis> {
     info!("Analyzing security headers for {}...", url);
@@ -1659,7 +1659,7 @@ fn calculate_grade(score: u32) -> String {
 /// successful `GET` fallback and the redirect target.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::{Collected, CollectionState};
+    use crate::contracts::collection::{Collected, CollectionState};
     use std::io::{Read, Write};
 
     /// Answers `(method, path)` with a raw response; `None` hangs.
@@ -1770,7 +1770,7 @@ pub(crate) fn counter_cases() {
     // analysis (no headers, no score) and leaves a failed `security.headers`
     // record that the module run keeps; a 405 `HEAD` is answered by `GET`.
     let analyze = |url: &str| {
-        let log = crate::audit::collection::CollectionLog::new();
+        let log = crate::contracts::collection::CollectionLog::new();
         let result = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

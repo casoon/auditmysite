@@ -98,6 +98,7 @@ pub(crate) mod compare;
 #[cfg(feature = "experimental")]
 #[doc(hidden)]
 pub mod content_visibility;
+pub(crate) mod contracts;
 pub(crate) mod display;
 pub mod error;
 pub(crate) mod html_conform;

@@ -360,18 +360,18 @@ fn mobile_score_from_penalty(raw_penalty: u32) -> u32 {
 
 /// Viewport, touch targets, font sizes and content width; the mobile score
 /// reads all of it.
-pub(crate) static MOBILE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static MOBILE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "mobile.friendliness",
         module: "mobile",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
 
 pub async fn analyze_mobile_friendliness(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<MobileFriendliness> {
     info!("Analyzing mobile friendliness...");
 
@@ -380,7 +380,7 @@ pub async fn analyze_mobile_friendliness(
     let parsed = serde_json::Value::Object(
         log.record(
             &MOBILE,
-            crate::audit::collection::evaluate_js::<crate::audit::collection::JsObject>(
+            crate::contracts::collection::evaluate_js::<crate::contracts::collection::JsObject>(
                 page, js_code,
             )
             .await,
@@ -562,7 +562,7 @@ pub async fn analyze_mobile_friendliness(
 /// mobile analysis, not a page without viewport.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<crate::audit::collection::JsObject>(
+    crate::contracts::collection::assert_js_contract::<crate::contracts::collection::JsObject>(
         serde_json::json!({"viewport": {}}),
     );
 }

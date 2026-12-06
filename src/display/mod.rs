@@ -215,11 +215,11 @@ struct RawDetection {
 }
 
 /// The display-mode convention (`data-display`, `figure[data-viz]`).
-pub(crate) static DISPLAY_MODES: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static DISPLAY_MODES: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "accessibility.display_modes",
         module: "accessibility",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: false,
     };
@@ -230,12 +230,12 @@ pub(crate) static DISPLAY_MODES: crate::audit::collection::CollectorSpec =
 /// the detection failed, which the collection record tells apart (#777).
 pub(crate) async fn detect(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Option<DisplayModesInfo> {
     let raw: RawDetection = log
         .record(
             &DISPLAY_MODES,
-            crate::audit::collection::evaluate_js(page, DETECT_JS).await,
+            crate::contracts::collection::evaluate_js(page, DETECT_JS).await,
         )
         .into_value()?;
     info_from_raw(raw)
@@ -324,7 +324,7 @@ pub(crate) fn offered_modes_text(info: Option<&DisplayModesInfo>, en: bool) -> S
 /// Counter-cases of [`DISPLAY_MODES`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<RawDetection>(serde_json::json!({
+    crate::contracts::collection::assert_js_contract::<RawDetection>(serde_json::json!({
         "active": null, "toggle": false, "offered": [], "kinds": {},
         "observed": false, "atBody": null, "reducedMotion": false
     }));

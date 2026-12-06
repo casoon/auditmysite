@@ -3,7 +3,9 @@
 
 use tracing::debug;
 
-use crate::audit::collection::{reason, Collected, CollectionLog, CollectionMethod, CollectorSpec};
+use crate::contracts::collection::{
+    reason, Collected, CollectionLog, CollectionMethod, CollectorSpec,
+};
 
 use super::{
     ContentTypeFinding, Custom404Check, PageHealthAnalysis, RedirectHop, ResourceCacheAudit,
@@ -731,7 +733,7 @@ pub(crate) mod counter_cases {
         let audit = tokio_test_block_on(audit_resource_cache(&[]));
         assert_eq!(
             audit.state(),
-            crate::audit::collection::CollectionState::Empty
+            crate::contracts::collection::CollectionState::Empty
         );
     }
 
@@ -747,7 +749,7 @@ pub(crate) mod counter_cases {
         let canonical = tokio_test_block_on(check_url_canonicalization("http://localhost/"));
         assert_eq!(
             canonical.state(),
-            crate::audit::collection::CollectionState::NotApplicable
+            crate::contracts::collection::CollectionState::NotApplicable
         );
     }
 

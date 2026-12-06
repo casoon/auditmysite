@@ -227,7 +227,7 @@ const NON_EXHAUSTIVE_FILES: &[&str] = &[
     "src/audit/batch.rs",
     "src/audit/batch_consistency.rs",
     "src/audit/budget.rs",
-    "src/audit/collection.rs",
+    "src/contracts/collection.rs",
     "src/audit/exclusion.rs",
     "src/audit/experimental.rs",
     "src/audit/finding_contract.rs",

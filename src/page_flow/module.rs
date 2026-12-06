@@ -29,21 +29,21 @@ use super::analyze_journey_with_page_context;
 const EARLY_TEXT_JS: &str = include_str!("js/early_text.js");
 
 /// `<main>` in the DOM when the accessibility tree shows none.
-pub(crate) static DOM_MAIN: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static DOM_MAIN: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "journey.dom_main",
         module: "journey",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: false,
     };
 
 /// Visible text length above the fold.
-pub(crate) static EARLY_TEXT: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static EARLY_TEXT: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "journey.early_text",
         module: "journey",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: false,
     };
@@ -52,8 +52,8 @@ pub(crate) static EARLY_TEXT: crate::audit::collection::CollectorSpec =
 /// mistyped answer is a failure, not `false` or `0`.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_value_contract::<bool>(serde_json::json!(true));
-    crate::audit::collection::assert_js_value_contract::<u64>(serde_json::json!(0));
+    crate::contracts::collection::assert_js_value_contract::<bool>(serde_json::json!(true));
+    crate::contracts::collection::assert_js_value_contract::<u64>(serde_json::json!(0));
 }
 
 pub struct JourneyModule;
@@ -86,7 +86,7 @@ impl AuditModule for JourneyModule {
             ctx.collection
                 .record(
                     &DOM_MAIN,
-                    crate::audit::collection::evaluate_js_value::<bool>(
+                    crate::contracts::collection::evaluate_js_value::<bool>(
                         ctx.page,
                         "!!document.querySelector('main, [role=\"main\"]')",
                     )
@@ -109,7 +109,7 @@ impl AuditModule for JourneyModule {
             .collection
             .record(
                 &EARLY_TEXT,
-                crate::audit::collection::evaluate_js_value::<u64>(
+                crate::contracts::collection::evaluate_js_value::<u64>(
                     ctx.page,
                     early_text_js.as_str(),
                 )

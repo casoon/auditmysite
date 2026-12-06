@@ -146,7 +146,7 @@ impl IndexabilityCheck {
 pub async fn analyze_seo(
     page: &Page,
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SeoAnalysis> {
     // Extract all SEO data in parallel where possible
     let meta = extract_meta_tags(page, log).await?;
