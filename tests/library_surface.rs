@@ -233,7 +233,7 @@ const NON_EXHAUSTIVE_FILES: &[&str] = &[
     "src/audit/finding_contract.rs",
     "src/audit/finding_derive.rs",
     "src/audit/frames.rs",
-    "src/audit/interactive_finding.rs",
+    "src/a11y_journey/finding.rs",
     "src/audit/interpretation.rs",
     "src/audit/normalized/findings.rs",
     "src/audit/normalized/mod.rs",

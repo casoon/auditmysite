@@ -21,7 +21,7 @@ mod finding_derive;
 pub mod finding_text;
 pub mod finding_titles;
 pub mod frames;
-mod interactive_finding;
+pub(crate) use crate::a11y_journey::finding as interactive_finding;
 pub mod interpretation;
 pub mod management_risk;
 pub mod module;

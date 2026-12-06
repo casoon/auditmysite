@@ -364,7 +364,7 @@ surface that owns its lifecycle:
   `report.ftl` messages (`priority-*`, `role-*`, `effort-*`), which word some of
   them differently; the `labels-` prefix keeps the two apart.
 - `locales/{de,en}/interactive.ftl`: the texts of the interactive (journey)
-  findings (`audit::interactive_finding::interactive_finding_text`): one
+  findings (`a11y_journey::finding::interactive_finding_text`): one
   message `interactive-<kind>` and one `interactive-<kind>-fix` per finding
   kind, plural agreement as a Fluent select, plus the uncertainty note
   (`finding_uncertainty_text`, `interactive-uncertainty-*`). The function keeps

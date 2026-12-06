@@ -64,7 +64,7 @@ pub struct JourneyExecution {
 #[non_exhaustive]
 pub struct JourneyRun {
     pub journey: String,
-    pub status: crate::audit::ExecutionStatus,
+    pub status: crate::model::ExecutionStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason_code: Option<String>,
 }
