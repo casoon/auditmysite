@@ -23,14 +23,14 @@
 #![cfg(feature = "experimental")]
 
 use auditmysite::accessibility::{AXNode, AXTree};
-use auditmysite::ai_visibility::AiVisibilityModule;
+use auditmysite::audit::catalog::{
+    AiVisibilityModule, ContentVisibilityModule, JourneyModule, SourceQualityModule, UxModule,
+};
 use auditmysite::audit::module::AuditModule;
 use auditmysite::audit::AuditReport;
-use auditmysite::content_visibility::ContentVisibilityModule;
-use auditmysite::page_flow::{analyze_journey_with_dom_check, JourneyModule};
+use auditmysite::page_flow::analyze_journey_with_dom_check;
 use auditmysite::seo::SeoAnalysis;
-use auditmysite::source_quality::SourceQualityModule;
-use auditmysite::ux::{analyze_ux, UxModule};
+use auditmysite::ux::analyze_ux;
 use auditmysite::wcag::WcagResults;
 use auditmysite::WcagLevel;
 

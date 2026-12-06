@@ -2,13 +2,10 @@
 //!
 //! Analyzes viewport, touch targets, font sizes, and responsive layout.
 
-pub(crate) mod module;
-
 #[cfg(test)]
 mod issue_texts_export;
 #[cfg(test)]
 mod issue_texts_guard;
-pub(crate) use module::MobileModule;
 
 use chromiumoxide::Page;
 use fluent_bundle::FluentValue;

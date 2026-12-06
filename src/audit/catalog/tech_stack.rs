@@ -7,7 +7,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_tech_stack;
+use crate::tech_stack::analyze_tech_stack;
 
 pub(crate) struct TechStackModule;
 

@@ -11,7 +11,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{AuditReport, Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_content_visibility;
+use crate::content_visibility::analyze_content_visibility;
 
 pub struct ContentVisibilityModule;
 

@@ -12,9 +12,9 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{AuditReport, Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_seo;
+use crate::seo::analyze_seo;
 
-pub struct SeoModule;
+pub(crate) struct SeoModule;
 
 #[async_trait]
 impl AuditModule for SeoModule {
@@ -54,13 +54,13 @@ impl AuditModule for SeoModule {
         if let Some(seo) = report.discoverability.seo.as_mut() {
             if seo.technical.https != https {
                 seo.technical.https = https;
-                super::issues::bake(seo);
+                crate::seo::issues::bake(seo);
             }
-            super::headings::apply_shared_findings(
+            crate::seo::headings::apply_shared_findings(
                 &mut seo.headings,
                 &report.accessibility.wcag_results,
             );
-            super::rescore(seo, report.run_context.indexability);
+            crate::seo::rescore(seo, report.run_context.indexability);
             seo.content_profile = Some(crate::seo::profile::build_content_profile(seo, "en"));
             seo.serp = Some(crate::seo::serp::build_serp_analysis(seo, &url, "en"));
         }

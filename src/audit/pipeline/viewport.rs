@@ -57,7 +57,7 @@ pub(super) async fn prepare_pass_collection(page: &Page, pass: &str, config: &Pi
             warn!("Coverage collection setup failed ({pass}): {}", e);
         }
     }
-    if crate::best_practices::module::collects_best_practices(config) {
+    if crate::audit::catalog::best_practices::collects_best_practices(config) {
         if let Err(e) = prepare_console_collection(page).await {
             warn!("Console collection setup failed ({pass}): {}", e);
         }

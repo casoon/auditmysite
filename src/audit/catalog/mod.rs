@@ -1,6 +1,11 @@
 //! Audit catalog — registry of `AuditModule` implementations with
 //! deterministic topological ordering (Phase A2-A4 / #331-#333).
 //!
+//! Each adapter lives in a file of its own here, named after the analysis
+//! module it wraps (`performance.rs`, `seo.rs`, …). The adapters name the
+//! pipeline types (`PipelineConfig`, `ModuleContext`, `ModuleData`), so they
+//! sit on the audit side: the analysis modules do not import `audit`.
+//!
 //! Drives both phases of the audit:
 //! - `collect_all` runs `collect` on every enabled module in topo order
 //!   (called from `extract_snapshot`).
@@ -16,6 +21,35 @@
 //!   signatures stable across catalog refactors.
 
 use std::collections::{BTreeMap, BTreeSet};
+
+#[cfg(feature = "experimental")]
+mod ai_visibility;
+pub(crate) mod best_practices;
+#[cfg(feature = "experimental")]
+mod commerce;
+#[cfg(feature = "experimental")]
+mod content_visibility;
+mod html_conform;
+mod mobile;
+#[cfg(feature = "experimental")]
+pub(crate) mod page_flow;
+pub(crate) mod performance;
+mod privacy;
+mod security;
+mod seo;
+#[cfg(feature = "experimental")]
+mod source_quality;
+mod tech_stack;
+#[cfg(feature = "experimental")]
+mod ux;
+
+// The experimental adapters `tests/module_fixtures.rs` drives (#335).
+#[cfg(feature = "experimental")]
+#[doc(hidden)]
+pub use self::{
+    ai_visibility::AiVisibilityModule, content_visibility::ContentVisibilityModule,
+    page_flow::JourneyModule, source_quality::SourceQualityModule, ux::UxModule,
+};
 
 use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::pipeline::PipelineConfig;
@@ -34,25 +68,25 @@ impl AuditCatalog {
     /// `collect`, source/AI/content visibility via `derive`).
     pub fn standard() -> Self {
         #[cfg(feature = "experimental")]
-        use crate::ai_visibility::AiVisibilityModule;
-        use crate::best_practices::BestPracticesModule;
+        use self::ai_visibility::AiVisibilityModule;
+        use self::best_practices::BestPracticesModule;
         #[cfg(feature = "experimental")]
-        use crate::commerce::CommerceModule;
+        use self::commerce::CommerceModule;
         #[cfg(feature = "experimental")]
-        use crate::content_visibility::ContentVisibilityModule;
-        use crate::html_conform::HtmlConformModule;
-        use crate::mobile::MobileModule;
+        use self::content_visibility::ContentVisibilityModule;
+        use self::html_conform::HtmlConformModule;
+        use self::mobile::MobileModule;
         #[cfg(feature = "experimental")]
-        use crate::page_flow::JourneyModule;
-        use crate::performance::PerformanceModule;
-        use crate::privacy::PrivacyModule;
-        use crate::security::SecurityModule;
-        use crate::seo::SeoModule;
+        use self::page_flow::JourneyModule;
+        use self::performance::PerformanceModule;
+        use self::privacy::PrivacyModule;
+        use self::security::SecurityModule;
+        use self::seo::SeoModule;
         #[cfg(feature = "experimental")]
-        use crate::source_quality::SourceQualityModule;
-        use crate::tech_stack::TechStackModule;
+        use self::source_quality::SourceQualityModule;
+        use self::tech_stack::TechStackModule;
         #[cfg(feature = "experimental")]
-        use crate::ux::UxModule;
+        use self::ux::UxModule;
 
         let catalog = Self::empty()
             .with_module(Box::new(PerformanceModule))

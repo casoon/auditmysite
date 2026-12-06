@@ -13,9 +13,9 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_security;
+use crate::security::analyze_security;
 
-pub struct SecurityModule;
+pub(crate) struct SecurityModule;
 
 #[async_trait]
 impl AuditModule for SecurityModule {

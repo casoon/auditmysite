@@ -12,9 +12,7 @@
 //! writes the run-language text; see [`message`].
 
 pub(crate) mod message;
-pub(crate) mod module;
 pub(crate) mod recommendation;
-pub(crate) use module::HtmlConformModule;
 
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};

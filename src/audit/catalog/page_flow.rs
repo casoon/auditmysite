@@ -14,7 +14,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_journey_with_page_context;
+use crate::page_flow::analyze_journey_with_page_context;
 
 /// Sums the visible text that a visitor actually meets first: text whose box
 /// lies within the first viewport height.
@@ -26,7 +26,7 @@ use super::analyze_journey_with_page_context;
 /// wrappers, and its `article` elements appear as empty shells before their
 /// own text. Measuring it in the page is measuring what the
 /// sentence claims.
-const EARLY_TEXT_JS: &str = include_str!("js/early_text.js");
+const EARLY_TEXT_JS: &str = include_str!("../../page_flow/js/early_text.js");
 
 /// `<main>` in the DOM when the accessibility tree shows none.
 pub(crate) static DOM_MAIN: crate::contracts::collection::CollectorSpec =
