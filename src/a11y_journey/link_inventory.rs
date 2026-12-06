@@ -16,10 +16,10 @@
 
 use std::collections::HashMap;
 
-use crate::accessibility::AXTree;
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues,
 };
+use crate::accessibility::AXTree;
 use crate::i18n::I18n;
 use crate::taxonomy::Severity;
 

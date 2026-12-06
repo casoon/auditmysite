@@ -6,8 +6,8 @@
 
 use chromiumoxide::Page;
 
+use crate::a11y_journey::finding::{JourneyStep, JourneyTrace};
 use crate::accessibility::FocusSnapshot;
-use crate::audit::normalized::{JourneyStep, JourneyTrace};
 use crate::error::Result;
 use crate::interaction::{focus, keyboard, stability};
 
