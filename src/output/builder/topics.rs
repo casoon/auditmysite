@@ -39,7 +39,7 @@ fn topic_stopwords() -> HashSet<String> {
         .collect()
 }
 
-pub fn extract_page_topics(report: &AuditReport) -> Vec<String> {
+pub(super) fn extract_page_topics(report: &AuditReport) -> Vec<String> {
     let mut weighted_segments: Vec<(String, usize)> = Vec::new();
     if let Some(ref seo) = report.discoverability.seo {
         if let Some(ref title) = seo.meta.title {
@@ -76,7 +76,7 @@ fn site_wide_terms(url_details: &[CompactUrlSummary]) -> HashSet<&str> {
 
 /// The most common topic terms across pages. Site-wide terms (brand names,
 /// boilerplate) are no topic and stay out.
-pub fn derive_domain_topics(url_details: &[CompactUrlSummary]) -> Vec<(String, usize)> {
+pub(super) fn derive_domain_topics(url_details: &[CompactUrlSummary]) -> Vec<(String, usize)> {
     let site_wide = site_wide_terms(url_details);
     let mut counts: HashMap<String, usize> = HashMap::new();
     for detail in url_details {
@@ -95,7 +95,9 @@ pub fn derive_domain_topics(url_details: &[CompactUrlSummary]) -> Vec<(String, u
 /// Pairs of pages with strongly overlapping topic terms. Terms found on at
 /// least 80% of five or more pages (brand names, boilerplate) tell no pages
 /// apart and are left out of the comparison.
-pub fn derive_topic_overlap_pairs(url_details: &[CompactUrlSummary]) -> Vec<TopicOverlapPair> {
+pub(super) fn derive_topic_overlap_pairs(
+    url_details: &[CompactUrlSummary],
+) -> Vec<TopicOverlapPair> {
     let site_wide = site_wide_terms(url_details);
 
     let mut pairs = Vec::new();
@@ -154,16 +156,6 @@ pub fn derive_topic_overlap_pairs(url_details: &[CompactUrlSummary]) -> Vec<Topi
             .then_with(|| a.url_b.cmp(&b.url_b))
     });
     pairs.into_iter().take(6).collect()
-}
-
-pub fn average_page_semantic_score(
-    classification: &crate::seo::profile::PageClassification,
-) -> u32 {
-    let total = classification.content_depth_score
-        + classification.structural_richness_score
-        + classification.media_text_balance_score
-        + classification.intent_fit_score;
-    total / 4
 }
 
 fn top_terms_from_segments(segments: &[(String, usize)], limit: usize) -> Vec<String> {

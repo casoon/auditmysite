@@ -101,7 +101,7 @@ src/
 │   ├── expectation.rs   # Expected rule outcomes per level/filter/viewport, derived from the registrations; counting unit of checks (#778)
 │   ├── types.rs         # Violation, Severity, WcagResults
 │   ├── coverage.rs      # WCAG success-criterion coverage accounting
-│   ├── en301549.rs      # EN 301 549 (chapter 9, Web) clause mapping + annex derivation
+│   ├── en301549.rs      # EN 301 549 (chapter 9, Web) clause table (the roll-up over findings is `audit/annex/en301549.rs`, WP6)
 │   └── rules/           # Local WCAG rules that need the browser or have no shared id (16 files; the rest runs via wcag::shared)
 │       ├── keyboard.rs           # 2.1.2 keyboard-trap note (2.1.1 is shared since #694)
 │       ├── headings.rs           # 2.4.6
@@ -154,6 +154,7 @@ src/
 │
 ├── audit/               # Audit orchestration (`experimental.rs`: `--experimental` indicator names, always compiled, and the `ExperimentalIndicators` result block, #916; the block exists only with the Cargo feature `experimental`)
 │   ├── mod.rs
+│   ├── annex/           # Annex derivations over `NormalizedFinding` (WP6): `en301549.rs` (clause roll-up; the clause table stays in `wcag/en301549.rs`), `bik_guide.rs`
 │   ├── validation.rs    # Format-independent page/batch contracts and capture-gap policy
 │   ├── baseline.rs      # Findings baseline (#930): file format, digest, known/new/fixed classification and the gate inputs the verdict reads; `BatchReport::with_baseline`
 │   ├── collection.rs    # COLLECTORS inventory and fold_records; re-exports the leaf types of `contracts/collection.rs`
@@ -225,6 +226,7 @@ src/
 │   │   │                    # (ignored test: exports them in both languages, written together with
 │   │   │                    # the detail-module texts of pdf/detail_modules/module_text_export.rs)
 │   │   ├── batch_focus.rs   # Which audited page of a batch deserves a single report (#1212): per-page finding-type weights, the recommended page, the spread of the finding types; pure, measured, deterministic
+│   │   ├── topics.rs    # Page/domain topic terms and topic-overlap pairs of the batch report (moved from `seo`, WP6)
 │   │   ├── finding_group.rs # The one `report_model::FindingGroup` builder, shared by single and batch reports (#937); a group holds the `NormalizedFinding` it presents (a page's finding, or a cross-page aggregate with its `affected_urls`) plus the run-language texts
 │   │   └── single/      # Single-report builder (findings, etc.)
 │   │       ├── mod.rs, executive.rs, positive.rs, serp.rs, modules_block.rs,

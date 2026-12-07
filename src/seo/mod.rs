@@ -21,7 +21,6 @@ pub mod schema_rules;
 pub mod serp;
 pub(crate) mod social;
 pub mod technical;
-pub mod topics;
 
 pub use headings::{analyze_heading_structure, HeadingInfo, HeadingStructure};
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};
@@ -34,7 +33,7 @@ pub use page_health::{
     analyze_page_health, HtmlValidationIssue, HtmlValidationKind, PageHealthAnalysis,
     UrlCanonicalizationCheck,
 };
-pub use profile::{build_content_profile, SeoContentProfile};
+pub use profile::{average_page_semantic_score, build_content_profile, SeoContentProfile};
 pub use robots::{audit_robots_txt, infer_robots_policy, BotClass, RobotsAudit, RobotsGroup};
 pub use schema::{detect_structured_data, SchemaType, StructuredData};
 pub use schema_fit::{
@@ -48,10 +47,6 @@ pub use schema_rules::{
 pub use serp::{build_serp_analysis, SerpAnalysis, SerpSignal, SerpSignalStatus};
 pub use social::{extract_social_tags, OpenGraph, SocialTags, TwitterCard};
 pub use technical::{analyze_technical_seo, is_optional_hint, TechnicalSeo};
-pub use topics::{
-    average_page_semantic_score, derive_domain_topics, derive_topic_overlap_pairs,
-    extract_page_topics,
-};
 
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};

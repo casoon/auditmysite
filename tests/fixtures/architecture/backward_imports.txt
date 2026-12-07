@@ -3,4 +3,3 @@
 # The baseline may only shrink: lower a count when a file loses imports, drop the line at zero.
 src/ai_visibility/mod.rs 7
 src/content_visibility/mod.rs 5
-src/seo/topics.rs 2
