@@ -181,7 +181,6 @@ src/
 │   │   ├── scores.rs    # ModuleScoreEntry, SecurityCategoryScoreEntry, ScoreBreakdown, weighted site-quality score
 │   │   ├── risk.rs      # RiskLevel, RiskAssessment types (computed in `risk_assessment.rs`)
 │   │   └── tests/       # Unit tests: findings, scores and risk, batch and origin
-│   ├── interactive_finding.rs # Journey/trace types, InteractiveFinding + interactive_finding_text (#406 en/de; the texts: `interactive-*` in `locales/<lang>/interactive.ftl`, #936; `interactive_finding/text_export.rs` and `text_guard.rs` beside it are the ignored text-export test and the guards of that file)
 │   ├── finding_contract.rs # One finding contract for every domain: domain adapters, cause/scoring responsibility, finding inventory, indexability expectation
 │   ├── finding_text.rs  # MessageText: a finding message as a function of the language (module `*_text(kind, values, en)` bound to kind + raw values); `localized_report` / `localized_context` return the run-language copy of a report the PDF builders read (shared-rule texts, then `localize_domain_texts` for non-WCAG findings; #898, #406, #937)
 │   ├── finding_titles.rs # Titles of non-WCAG findings by rule_id from locales/*/finding-titles.ftl (English in the JSON), and their fixes from locales/*/finding-fixes.ftl (page health, mobile)
@@ -327,7 +326,7 @@ src/
 │   ├── renderer.rs      # Top-level format dispatch
 │   └── snapshot_export.rs # AXTree + journey traces → YAML (`auditmysite-dev --export-snapshot`)
 │
-├── a11y_journey/        # Accessibility Journey Layer (--interactive): phase 2 of detect → exercise → primitives, drives the candidates of `patterns` with the primitives of `interaction`
+├── a11y_journey/        # Accessibility Journey Layer (--interactive): phase 2 of detect → exercise → primitives, drives the candidates of `patterns` with the primitives of `interaction`; `finding.rs` holds the journey/trace types and `InteractiveFinding` + `interactive_finding_text` (#406 en/de; texts: `interactive-*` in `locales/<lang>/interactive.ftl`, #936; `finding/text_export.rs` and `text_guard.rs` are the ignored text-export test and the guards), re-exported at `audit::normalized`
 │   ├── mod.rs           # Orchestrator: run() single entry point, commerce gating
 │   ├── tab_walk.rs      # Tab-order recording + focus evaluation
 │   ├── skip_link.rs     # Skip-link activation journey

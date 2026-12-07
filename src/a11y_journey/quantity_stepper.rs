@@ -23,7 +23,7 @@ use chromiumoxide::cdp::browser_protocol::dom::{BackendNodeId, ResolveNodeParams
 use chromiumoxide::cdp::js_protocol::runtime::CallFunctionOnParams;
 use chromiumoxide::Page;
 
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyStep, JourneyTrace,
 };
 use crate::error::Result;

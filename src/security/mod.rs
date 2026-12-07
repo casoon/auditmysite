@@ -1765,7 +1765,8 @@ pub(crate) fn counter_cases() {
     // The path the pipeline and `SecurityModule::collect` take: through
     // `analyze_security` and the collection log. A failed fetch is no
     // analysis (no headers, no score) and leaves a failed `security.headers`
-    // record that the module run keeps; a 405 `HEAD` is answered by `GET`.
+    // record (the module run keeping it is covered in `audit::collection`);
+    // a 405 `HEAD` is answered by `GET`.
     let analyze = |url: &str| {
         let log = crate::contracts::collection::CollectionLog::new();
         let result = tokio::runtime::Builder::new_current_thread()
@@ -1786,19 +1787,6 @@ pub(crate) fn counter_cases() {
         headers_record.reason_code.as_deref(),
         Some("http_error_status")
     );
-    let mut runs = vec![crate::audit::ModuleRun {
-        module: "security".to_string(),
-        status: crate::audit::ExecutionStatus::Failed,
-        reason_code: Some("security_analysis_failed".to_string()),
-        ..Default::default()
-    }];
-    crate::audit::collection::fold_records(&mut runs, records);
-    assert_eq!(runs[0].status, crate::audit::ExecutionStatus::Failed);
-    assert!(runs[0]
-        .subchecks
-        .iter()
-        .any(|s| s.subcheck == "security.headers" && s.state == Some(CollectionState::Failed)));
-
     let (result, _) = analyze(&format!("{head_rejected}/"));
     let analysis = result.expect("the GET fallback is analysed");
     assert_eq!(analysis.fetch.method, "GET");

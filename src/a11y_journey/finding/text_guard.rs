@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 const EN: &str = include_str!("../../../locales/en/interactive.ftl");
 const DE: &str = include_str!("../../../locales/de/interactive.ftl");
-const SOURCE: &str = include_str!("../interactive_finding.rs");
+const SOURCE: &str = include_str!("../finding.rs");
 
 /// The message ids of a file (column-0 `id =` lines), each only once.
 fn ids(ftl: &str) -> Vec<String> {
@@ -37,7 +37,7 @@ fn every_message_is_used_by_the_code() {
     for id in ids(EN) {
         assert!(
             SOURCE.contains(&format!("\"{id}\"")),
-            "{id} is not used in interactive_finding.rs"
+            "{id} is not used in finding.rs"
         );
     }
 }
