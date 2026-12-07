@@ -28,6 +28,7 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Accessibility:** SVG text (`<text>`, `<tspan>`, `<textPath>`) is measured with its `fill` instead of the inherited CSS `color`, which SVG text ignores. White labels on a dark `<svg>` background were reported as `contrast/text-insufficient` at 1.1:1 because the page's dark text colour was compared with the SVG background; a `fill` of `none` or a gradient leaves the text colour undetermined (#1305).
 - **SEO:** the other host variant (www or apex) is probed once instead of twice (#939). A variant that served content without redirecting raised both `seo.technical.www_no_redirect` and `seo.page_health.www_not_consolidated`; the page-health finding, its probe and the JSON field `seo.page_health.www_consolidation` (and its side-check id) are gone. `www_no_redirect` now follows redirects that stay on the variant's own host, relative ones included, asks again with `GET` when `HEAD` is refused, and also reports a variant that answers with an error status or redirects to a third host, naming the status. The PDF's www row shows the variant and its status.
 - **Best practices:** a run with the security module but without performance (`--modules security,...`) no longer reports `best_practices` as failed with `requested_module_has_no_run_record` and no longer lowers the audit quality to partial; the library check runs in both viewport passes.
 

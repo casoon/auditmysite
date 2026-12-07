@@ -116,7 +116,7 @@ fn snapshot_mit_namen(
 }
 
 /// Werte in der Reihenfolge von [`SNAPSHOT_STYLES`].
-fn werte<'a>(display: &'a str, color: &'a str, bg: &'a str, bg_image: &'a str) -> [&'a str; 35] {
+fn werte<'a>(display: &'a str, color: &'a str, bg: &'a str, bg_image: &'a str) -> [&'a str; 37] {
     [
         display,
         "visible",
@@ -153,11 +153,13 @@ fn werte<'a>(display: &'a str, color: &'a str, bg: &'a str, bg_image: &'a str) -
         "auto",
         "auto",
         "auto",
+        "none",
+        "rgb(0, 0, 0)",
     ]
 }
 
 /// Setzt einen Wert aus [`SNAPSHOT_STYLES`] beim Namen.
-fn mit<'a>(mut v: [&'a str; 35], property: &str, value: &'a str) -> [&'a str; 35] {
+fn mit<'a>(mut v: [&'a str; 37], property: &str, value: &'a str) -> [&'a str; 37] {
     v[SNAPSHOT_STYLES.iter().position(|p| *p == property).unwrap()] = value;
     v
 }
@@ -237,13 +239,13 @@ fn layout_felder_aus_dem_snapshot() {
 
 /// `body` > `div` je Muster > `span` mit Text. Gemeldet wird, ob der
 /// `span` als optisch verborgen gilt.
-fn verborgen(div: [&str; 35], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
+fn verborgen(div: [&str; 37], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
     let span = werte("inline", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
     verborgen_mit(div, div_rect, span, span_rect)
 }
 
 /// Wie [`verborgen`], der `span` absolut positioniert.
-fn verborgen_absolut(div: [&str; 35], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
+fn verborgen_absolut(div: [&str; 37], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
     let span = mit(
         werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none"),
         "position",
@@ -253,9 +255,9 @@ fn verborgen_absolut(div: [&str; 35], div_rect: [f64; 4], span_rect: [f64; 4]) -
 }
 
 fn verborgen_mit(
-    div: [&str; 35],
+    div: [&str; 37],
     div_rect: [f64; 4],
-    span: [&str; 35],
+    span: [&str; 37],
     span_rect: [f64; 4],
 ) -> Option<bool> {
     let body = werte("block", "rgb(0, 0, 0)", "rgb(255, 255, 255)", "none");
@@ -333,15 +335,15 @@ fn optisch_verborgener_text_wird_erkannt() {
 /// `figcaption` > `p` mit Text). Überschneidet der Wrapper den Text, ist
 /// der Hintergrund nicht bestimmbar (#716 Fall 6, spiegel.de
 /// Bildnachweis).
-fn hintergrund_neben(wrapper: [&str; 35], wrapper_rect: [f64; 4]) -> Option<Color> {
+fn hintergrund_neben(wrapper: [&str; 37], wrapper_rect: [f64; 4]) -> Option<Color> {
     let figure = werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
     hintergrund_unter(wrapper, wrapper_rect, figure)
 }
 
 fn hintergrund_unter(
-    wrapper: [&str; 35],
+    wrapper: [&str; 37],
     wrapper_rect: [f64; 4],
-    caption: [&str; 35],
+    caption: [&str; 37],
 ) -> Option<Color> {
     let body = werte("block", "rgb(0, 0, 0)", "rgb(255, 255, 255)", "none");
     let figure = werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
@@ -400,6 +402,65 @@ fn positioniertes_bild_unter_dem_text_macht_den_hintergrund_unbestimmbar() {
     assert!(
         hintergrund_unter(im_fluss, ganz, deckend).is_some(),
         "eine eigene deckende Fläche bestimmt den Hintergrund"
+    );
+}
+
+/// `body` > `svg` (dunkler Hintergrund) > `text` mit Textknoten. SVG-Text wird
+/// mit `fill` gemalt, nicht mit `color` (geographia.eu `text.band-label`,
+/// #1305): Die Textfarbe ist die `fill`, nicht die vererbte dunkle `color`.
+fn svg_textfarbe(fill: &str) -> (Option<Color>, Option<Color>) {
+    let body = werte("block", "rgb(21, 32, 25)", "rgb(241, 243, 239)", "none");
+    let svg = werte("block", "rgb(21, 32, 25)", "rgb(11, 16, 32)", "none");
+    let text = mit(
+        werte("block", "rgb(21, 32, 25)", "rgba(0, 0, 0, 0)", "none"),
+        "fill",
+        fill,
+    );
+    let snapshot = snapshot_mit_namen(
+        &[-1, 0, 1, 2, 3],
+        &[9, 1, 1, 1, 3],
+        &["#document", "BODY", "svg", "text", "#text"],
+        &[
+            (1, &body, [0.0, 0.0, 800.0, 600.0]),
+            (2, &svg, [0.0, 0.0, 400.0, 200.0]),
+            (3, &text, [10.0, 10.0, 100.0, 20.0]),
+            (4, &text, [10.0, 10.0, 100.0, 20.0]),
+        ],
+    );
+    let styles = LayoutStyles::from_snapshot(&snapshot);
+    let style = &styles.by_backend[&4].style;
+    (style.color, style.background_color)
+}
+
+#[test]
+fn svg_text_wird_mit_fill_gemalt() {
+    let weiss = Color {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
+    let (farbe, hintergrund) = svg_textfarbe("rgb(255, 255, 255)");
+    assert_eq!(farbe, Some(weiss), "fill statt der vererbten color");
+    assert_eq!(
+        hintergrund,
+        Some(Color {
+            r: 11,
+            g: 16,
+            b: 32,
+            a: 255
+        }),
+        "der Hintergrund des svg-Elements"
+    );
+    assert_eq!(
+        svg_textfarbe("none").0,
+        None,
+        "ohne Füllung gibt es keine bestimmbare Textfarbe"
+    );
+    assert_eq!(
+        svg_textfarbe("url(\"#verlauf\")").0,
+        None,
+        "ein Farbverlauf als Füllung ist unbestimmt"
     );
 }
 
