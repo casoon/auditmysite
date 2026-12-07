@@ -154,6 +154,8 @@ src/
 │
 ├── audit/               # Audit orchestration (`experimental.rs`: `--experimental` indicator names, always compiled, and the `ExperimentalIndicators` result block, #916; the block exists only with the Cargo feature `experimental`)
 │   ├── mod.rs
+│   ├── ai_visibility/   # (experimental) AI/LLM discoverability analysis over the whole `AuditReport`: mod.rs, chunks.rs, citation.rs, knowledge_graph.rs, readability.rs; re-exported at the crate root as `ai_visibility` (WP6)
+│   ├── content_visibility/ # (experimental) cross-module signal aggregation (SEO+AI+Quality) over the whole `AuditReport`; re-exported at the crate root as `content_visibility` (WP6)
 │   ├── annex/           # Annex derivations over `NormalizedFinding` (WP6): `en301549.rs` (clause roll-up; the clause table stays in `wcag/en301549.rs`), `bik_guide.rs`
 │   ├── validation.rs    # Format-independent page/batch contracts and capture-gap policy
 │   ├── baseline.rs      # Findings baseline (#930): file format, digest, known/new/fixed classification and the gate inputs the verdict reads; `BatchReport::with_baseline`
@@ -422,13 +424,6 @@ src/
 │   ├── page_intent.rs   # page-intent labels: `labels-page-intent-*` in `locales/<lang>/labels.ftl` (#936)
 │   ├── scoring.rs
 │   └── js/early_text.js # Visible text in the first viewport (embedded script)
-│
-├── ai_visibility/       # AI/LLM discoverability analysis
-│   ├── mod.rs
-│   ├── chunks.rs, citation.rs, knowledge_graph.rs, readability.rs
-│
-├── content_visibility/  # Cross-module signal aggregation (SEO+AI+Quality)
-│   └── mod.rs
 │
 ├── commerce/            # Shop audit (derive-only, shop-gated): product schema-completeness,
 │   └── mod.rs # mandatory/trust-page links, page-kind (PDP/Category only), batch roll-up

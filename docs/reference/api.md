@@ -120,10 +120,8 @@ Consumers: S = Studio, B = the two binaries, T(n) = n integration-test targets, 
 | `util` | crate | narrowed in slice 5; `cli::{build_browser_client, truncate_url}` re-export the two helpers the binaries share with the library | none | the other helpers are crate-internal |
 | `a11y_journey` | hidden | Chrome integration test drives it; narrowing needs the Chrome tests moved next to the code, not decided | T(1) | forced by a Chrome-driven test |
 | `accessibility` | hidden | tests read AX-tree internals and the dev binary's `accname-diff` uses them; `AXTree` is also at the root | B (dev), T(6) | forced by tests and the dev binary |
-| `ai_visibility` | hidden | experimental indicator (#891), otherwise untouched | T(1) | a browser test reads its types; its `AuditModule` adapter is `audit::catalog::AiVisibilityModule` |
 | `annotations` | hidden | the report writers of the binaries and the dev binary import it | B, T(2) | forced by the binary side and tests |
 | `best_practices` | hidden | the rule-contract and detection corpus tests import it | T(31) | forced by the corpus |
-| `content_visibility` | hidden | experimental indicator (#891), otherwise untouched | none | no test imports it since its `AuditModule` adapter moved to `audit::catalog::ContentVisibilityModule`; narrowing waits for #891 |
 | `interaction` | hidden | Chrome integration tests drive it; narrowing needs the Chrome tests moved next to the code, not decided | T(2) | forced by Chrome-driven tests |
 | `page_flow` | hidden | experimental indicator (#891), otherwise untouched | T(5) | the tests drive its analysis; its `AuditModule` adapter is `audit::catalog::JourneyModule` |
 | `patterns` | hidden | Chrome integration tests drive it | T(3) | forced by Chrome-driven tests |
@@ -150,9 +148,10 @@ in the files of the modules, methods included):
    `accessibility`, `annotations`, `best_practices`, `interaction`, `patterns`, `performance`,
    `privacy`, `registry`, `screen_reader`, `security`, `seo`, `taxonomy`, `wcag` (the corpora, the
    rule contracts, the Chrome integration tests and the dev binary) and the five experimental
-   `AuditModule` modules `ai_visibility`, `content_visibility`, `page_flow`, `source_quality` and
+   `AuditModule` modules `page_flow`, `source_quality` and
    `ux` (only because `tests/module_fixtures.rs` drove them; the experimental modules stay
-   otherwise untouched until #891 is decided). Their `AuditModule` adapters have since moved to
+   otherwise untouched until #891 is decided). `ai_visibility` and `content_visibility` read the whole
+   `AuditReport`, so they live in `audit/` and are only re-exported at the crate root (hidden; WP6). Their `AuditModule` adapters have since moved to
    `audit::catalog` with all the others, where `tests/module_fixtures.rs` imports them. The guard checks that the table and the attribute
    agree. `a11y_journey` and `interaction` could become `pub(crate)` once their Chrome tests move
    next to the code; that is not decided.
