@@ -11,7 +11,7 @@
 #    src/commerce, src/content_visibility, output/builder/single/module_details/commerce.rs):
 #    parked until the calibration decision #891 (#916); moved text by text once they stay.
 # 2. Texts owned by a data table of another module, which carries one title per language
-#    (`wcag::en301549`, `wcag::bik_guide`, `wcag::coverage`): output/pdf/en301549.rs, bik_guide.rs,
+#    (`wcag::en301549`, `audit::annex::bik_guide`, `wcag::coverage`): output/pdf/en301549.rs, bik_guide.rs,
 #    wcag_coverage.rs, batch_report/overview.rs, batch_report/consistency.rs. The table has to
 #    become Fluent first; the branch only picks the field.
 # 3. Barrierlab boundary (CLAUDE.md "Boundary to barrierlab"), fixed there, not here:

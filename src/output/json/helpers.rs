@@ -136,10 +136,10 @@ pub(super) fn build_en301549_batch_rollup(
 }
 
 fn bik_status_kind(
-    status: crate::wcag::bik_guide::BikChapterStatus,
+    status: crate::audit::annex::bik_guide::BikChapterStatus,
 ) -> crate::output::json::BikChapterStatusKind {
+    use crate::audit::annex::bik_guide::BikChapterStatus;
     use crate::output::json::BikChapterStatusKind as Kind;
-    use crate::wcag::bik_guide::BikChapterStatus;
     match status {
         BikChapterStatus::FindingsPresent => Kind::FindingsPresent,
         BikChapterStatus::NoFindingsDetected => Kind::NoFindingsDetected,
@@ -147,8 +147,8 @@ fn bik_status_kind(
     }
 }
 
-fn bik_chapter_id_str(id: crate::wcag::bik_guide::BikChapterId) -> &'static str {
-    use crate::wcag::bik_guide::BikChapterId;
+fn bik_chapter_id_str(id: crate::audit::annex::bik_guide::BikChapterId) -> &'static str {
+    use crate::audit::annex::bik_guide::BikChapterId;
     match id {
         BikChapterId::Images => "images",
         BikChapterId::LinkText => "link_text",
@@ -163,14 +163,14 @@ fn bik_chapter_id_str(id: crate::wcag::bik_guide::BikChapterId) -> &'static str 
 /// AND batch (same rule as `fix_guidance`/`en301549_annex`). Pure projection;
 /// nothing stored in `NormalizedReport`. `seo_technical_issues`/`easy_language_detected` are only available from a
 /// live single-report audit's raw module data — callers without it (cached,
-/// batch) pass empty slices / `false`, see `wcag::bik_guide` module doc.
+/// batch) pass empty slices / `false`, see `audit::annex::bik_guide` module doc.
 pub(super) fn build_bik_guide_annex(
     normalized: &NormalizedReport,
     seo_technical_issues: &[crate::seo::SeoIssue],
     easy_language_detected: bool,
 ) -> crate::output::json::BikGuideAnnex {
+    use crate::audit::annex::bik_guide::{derive_bik_chapters, BIK_GUIDE_SOURCE};
     use crate::output::json::{BikChapterEntry, BikFindingRefEntry, BikGuideAnnex};
-    use crate::wcag::bik_guide::{derive_bik_chapters, BIK_GUIDE_SOURCE};
 
     let screen_reader_issues: &[crate::screen_reader::SrAuditIssue] = normalized
         .screen_reader

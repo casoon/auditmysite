@@ -55,7 +55,7 @@ mod tests {
         // Opt-in "BIK für Alle" chapter mapping (--annex bik). The fixture's
         // 1.1.1 violation should land in the annex's "Images & alt text"
         // chapter; this is a rendering smoke test only (structure/content is
-        // covered by `wcag::bik_guide`'s own unit tests).
+        // covered by `audit::annex::bik_guide`'s own unit tests).
         let report = pdf_fixture_report();
         let config = ReportConfig {
             level: ReportLevel::Technical,
