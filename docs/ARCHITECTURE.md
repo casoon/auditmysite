@@ -32,7 +32,7 @@ src/
 │   └── auditmysite-dev.rs # Maintainer binary, `dev-tools` feature (not installed by `cargo install`, #912)
 │
 ├── model/               # Shared value types (#934): named by cli, audit, analysis modules and output; imports nothing else from the crate
-├── contracts/           # Leaf contract types below `audit` (WP4): `collection.rs` holds `Collected<T>`, `CollectionState`, `CollectionLog`, `CollectorSpec`, `decode_js`/`evaluate_js`; imports only `model` and `error`
+├── contracts/           # Leaf contract types below `audit` (WP4): `indexability.rs` holds `IndexabilityExpectation` (re-exported by `audit::finding_contract`); `collection.rs` holds `Collected<T>`, `CollectionState`, `CollectionLog`, `CollectorSpec`, `decode_js`/`evaluate_js`; imports only `model` and `error`
 │   ├── mod.rs
 │   ├── wcag_level.rs    # `WcagLevel` (re-exported by `wcag` and `cli`)
 │   ├── interactive_mode.rs # `InteractiveMode` (`--interactive`, `audit_scope.interactive_mode`)
