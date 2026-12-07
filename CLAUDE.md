@@ -260,8 +260,8 @@ Whenever a new module is added, renamed, or removed, update `docs/ARCHITECTURE.m
   own type (`PipelineConfig`, `BatchConfig`, `output::terminal::TerminalOptions`), built in
   `src/cli/from_args.rs`. Do not add more backward edges — the rework proceeds step by step,
   not on the side in feature PRs. `cargo test --test architecture_test` enforces both: the
-  `cli` rule is strict, and `tests/fixtures/architecture/backward_imports.txt` counts the
-  analysis-module imports as a baseline that may only shrink.
+  `cli` rule and the `audit`/`output` rule are strict: no analysis module imports them (WP6, zero
+  baseline). A module that needs the whole `AuditReport` lives under `audit/`.
 
 ## Current State (v2.3.0)
 `CHANGELOG.md` follows Keep a Changelog (skill `keep-a-changelog`): every user-facing change gets
