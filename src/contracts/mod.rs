@@ -6,3 +6,4 @@
 //! reaching up into `crate::audit`. `crate::contracts::collection` re-exports them.
 
 pub(crate) mod collection;
+pub(crate) mod indexability;

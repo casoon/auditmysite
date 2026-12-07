@@ -5,7 +5,7 @@
 //! know from the Bundesfachstelle für Barrierefreiheit's "Barrierefreie
 //! Redaktion" guide (reviewed 2026-09-03): Bilder/Alt-Text, Linktext,
 //! Struktur, Leichte Sprache, PDFs, Videos. Same pattern as the EN 301 549
-//! annex (`wcag::en301549`): a pure projection function, no I/O, nothing new
+//! annex (`wcag::en301549` (table) and `audit::annex::en301549`): a pure projection function, no I/O, nothing new
 //! stored on `NormalizedReport`.
 //!
 //! ## Why this takes more than `&[NormalizedFinding]`

@@ -11,7 +11,7 @@
 #    src/commerce, src/content_visibility, output/builder/single/module_details/commerce.rs):
 #    parked until the calibration decision #891 (#916); moved text by text once they stay.
 # 2. Texts owned by a data table of another module, which carries one title per language
-#    (`wcag::en301549`, `wcag::bik_guide`, `wcag::coverage`): output/pdf/en301549.rs, bik_guide.rs,
+#    (`wcag::en301549`, `audit::annex::bik_guide`, `wcag::coverage`): output/pdf/en301549.rs, bik_guide.rs,
 #    wcag_coverage.rs, batch_report/overview.rs, batch_report/consistency.rs. The table has to
 #    become Fluent first; the branch only picks the field.
 # 3. Barrierlab boundary (CLAUDE.md "Boundary to barrierlab"), fixed there, not here:
@@ -25,18 +25,18 @@
 #    audit/finding_contract.rs, audit/normalized/risk.rs, output/builder/{actions,batch,modules}.rs,
 #    builder/single/{mod,diagnosis}.rs, module_details/{experience,seo}.rs, output/terminal.rs,
 #    registry/bands.rs. `registry/bands.rs` is a public table and needs its own slice.
-src/ai_visibility/chunks.rs 20
-src/ai_visibility/citation.rs 24
-src/ai_visibility/knowledge_graph.rs 11
-src/ai_visibility/mod.rs 18
-src/ai_visibility/readability.rs 27
+src/audit/ai_visibility/chunks.rs 20
+src/audit/ai_visibility/citation.rs 24
+src/audit/ai_visibility/knowledge_graph.rs 11
+src/audit/ai_visibility/mod.rs 18
+src/audit/ai_visibility/readability.rs 27
 src/audit/finding_contract.rs 1
 src/audit/finding_titles.rs 1
 src/audit/interpretation.rs 1
 src/audit/normalized/risk.rs 1
 src/audit/performance_interpretation.rs 1
 src/commerce/mod.rs 1
-src/content_visibility/mod.rs 1
+src/audit/content_visibility/mod.rs 1
 src/html_conform/message.rs 2
 src/i18n/number.rs 2
 src/output/builder/batch.rs 1

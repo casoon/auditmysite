@@ -32,7 +32,7 @@ src/
 │   └── auditmysite-dev.rs # Maintainer binary, `dev-tools` feature (not installed by `cargo install`, #912)
 │
 ├── model/               # Shared value types (#934): named by cli, audit, analysis modules and output; imports nothing else from the crate
-├── contracts/           # Leaf contract types below `audit` (WP4): `collection.rs` holds `Collected<T>`, `CollectionState`, `CollectionLog`, `CollectorSpec`, `decode_js`/`evaluate_js`; imports only `model` and `error`
+├── contracts/           # Leaf contract types below `audit` (WP4): `indexability.rs` holds `IndexabilityExpectation` (re-exported by `audit::finding_contract`); `collection.rs` holds `Collected<T>`, `CollectionState`, `CollectionLog`, `CollectorSpec`, `decode_js`/`evaluate_js`; imports only `model` and `error`
 │   ├── mod.rs
 │   ├── wcag_level.rs    # `WcagLevel` (re-exported by `wcag` and `cli`)
 │   ├── interactive_mode.rs # `InteractiveMode` (`--interactive`, `audit_scope.interactive_mode`)
@@ -101,7 +101,7 @@ src/
 │   ├── expectation.rs   # Expected rule outcomes per level/filter/viewport, derived from the registrations; counting unit of checks (#778)
 │   ├── types.rs         # Violation, Severity, WcagResults
 │   ├── coverage.rs      # WCAG success-criterion coverage accounting
-│   ├── en301549.rs      # EN 301 549 (chapter 9, Web) clause mapping + annex derivation
+│   ├── en301549.rs      # EN 301 549 (chapter 9, Web) clause table (the roll-up over findings is `audit/annex/en301549.rs`, WP6)
 │   └── rules/           # Local WCAG rules that need the browser or have no shared id (16 files; the rest runs via wcag::shared)
 │       ├── keyboard.rs           # 2.1.2 keyboard-trap note (2.1.1 is shared since #694)
 │       ├── headings.rs           # 2.4.6
@@ -154,6 +154,9 @@ src/
 │
 ├── audit/               # Audit orchestration (`experimental.rs`: `--experimental` indicator names, always compiled, and the `ExperimentalIndicators` result block, #916; the block exists only with the Cargo feature `experimental`)
 │   ├── mod.rs
+│   ├── ai_visibility/   # (experimental) AI/LLM discoverability analysis over the whole `AuditReport`: mod.rs, chunks.rs, citation.rs, knowledge_graph.rs, readability.rs; re-exported at the crate root as `ai_visibility` (WP6)
+│   ├── content_visibility/ # (experimental) cross-module signal aggregation (SEO+AI+Quality) over the whole `AuditReport`; re-exported at the crate root as `content_visibility` (WP6)
+│   ├── annex/           # Annex derivations over `NormalizedFinding` (WP6): `en301549.rs` (clause roll-up; the clause table stays in `wcag/en301549.rs`), `bik_guide.rs`
 │   ├── validation.rs    # Format-independent page/batch contracts and capture-gap policy
 │   ├── baseline.rs      # Findings baseline (#930): file format, digest, known/new/fixed classification and the gate inputs the verdict reads; `BatchReport::with_baseline`
 │   ├── collection.rs    # COLLECTORS inventory and fold_records; re-exports the leaf types of `contracts/collection.rs`
@@ -225,6 +228,7 @@ src/
 │   │   │                    # (ignored test: exports them in both languages, written together with
 │   │   │                    # the detail-module texts of pdf/detail_modules/module_text_export.rs)
 │   │   ├── batch_focus.rs   # Which audited page of a batch deserves a single report (#1212): per-page finding-type weights, the recommended page, the spread of the finding types; pure, measured, deterministic
+│   │   ├── topics.rs    # Page/domain topic terms and topic-overlap pairs of the batch report (moved from `seo`, WP6)
 │   │   ├── finding_group.rs # The one `report_model::FindingGroup` builder, shared by single and batch reports (#937); a group holds the `NormalizedFinding` it presents (a page's finding, or a cross-page aggregate with its `affected_urls`) plus the run-language texts
 │   │   └── single/      # Single-report builder (findings, etc.)
 │   │       ├── mod.rs, executive.rs, positive.rs, serp.rs, modules_block.rs,
@@ -420,13 +424,6 @@ src/
 │   ├── page_intent.rs   # page-intent labels: `labels-page-intent-*` in `locales/<lang>/labels.ftl` (#936)
 │   ├── scoring.rs
 │   └── js/early_text.js # Visible text in the first viewport (embedded script)
-│
-├── ai_visibility/       # AI/LLM discoverability analysis
-│   ├── mod.rs
-│   ├── chunks.rs, citation.rs, knowledge_graph.rs, readability.rs
-│
-├── content_visibility/  # Cross-module signal aggregation (SEO+AI+Quality)
-│   └── mod.rs
 │
 ├── commerce/            # Shop audit (derive-only, shop-gated): product schema-completeness,
 │   └── mod.rs # mandatory/trust-page links, page-kind (PDP/Category only), batch roll-up
