@@ -2,14 +2,11 @@
 //!
 //! Analyzes HTTP security headers and SSL/TLS configuration.
 
-pub mod module;
-
 #[cfg(test)]
 mod issue_texts_export;
 #[cfg(test)]
 mod issue_texts_guard;
 pub(crate) mod sourcemap;
-pub use module::SecurityModule;
 pub use sourcemap::{audit_source_maps, SourceMapLeak, SourceMapLeakAudit};
 
 use fluent_bundle::FluentValue;

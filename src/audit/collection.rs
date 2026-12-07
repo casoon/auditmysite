@@ -88,9 +88,9 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     #[cfg(feature = "experimental")]
     &crate::content_visibility::ssr_gap::SSR_GAP,
     #[cfg(feature = "experimental")]
-    &crate::page_flow::module::DOM_MAIN,
+    &crate::audit::catalog::page_flow::DOM_MAIN,
     #[cfg(feature = "experimental")]
-    &crate::page_flow::module::EARLY_TEXT,
+    &crate::audit::catalog::page_flow::EARLY_TEXT,
     &crate::tech_stack::DETECTION,
     &crate::best_practices::console_errors::CONSOLE,
     &crate::best_practices::vulnerable_libs::LIBRARIES,
@@ -101,12 +101,12 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     &crate::performance::vitals::FCP,
     &crate::performance::vitals::CLS,
     &crate::performance::vitals::TBT,
-    &crate::performance::module::CONTENT_WEIGHT,
-    &crate::performance::module::RENDER_BLOCKING,
-    &crate::performance::module::THIRD_PARTY,
-    &crate::performance::module::CRITICAL_CHAIN,
-    &crate::performance::module::MINIFICATION,
-    &crate::performance::module::ANIMATIONS,
+    &crate::audit::catalog::performance::CONTENT_WEIGHT,
+    &crate::audit::catalog::performance::RENDER_BLOCKING,
+    &crate::audit::catalog::performance::THIRD_PARTY,
+    &crate::audit::catalog::performance::CRITICAL_CHAIN,
+    &crate::audit::catalog::performance::MINIFICATION,
+    &crate::audit::catalog::performance::ANIMATIONS,
     &crate::performance::coverage::JS_COVERAGE,
     &crate::performance::coverage::CSS_COVERAGE,
     &crate::performance::third_party::ISOLATION,
@@ -270,11 +270,14 @@ mod tests {
                 crate::content_visibility::ssr_gap::counter_cases,
             ),
             #[cfg(feature = "experimental")]
-            ("journey.dom_main", crate::page_flow::module::counter_cases),
+            (
+                "journey.dom_main",
+                crate::audit::catalog::page_flow::counter_cases,
+            ),
             #[cfg(feature = "experimental")]
             (
                 "journey.early_text",
-                crate::page_flow::module::counter_cases,
+                crate::audit::catalog::page_flow::counter_cases,
             ),
             ("tech_stack.detection", crate::tech_stack::counter_cases),
             (

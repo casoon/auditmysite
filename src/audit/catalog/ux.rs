@@ -9,7 +9,7 @@ use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::{Module, PipelineConfig};
 use crate::error::Result;
 
-use super::analyze_ux;
+use crate::ux::analyze_ux;
 
 pub struct UxModule;
 

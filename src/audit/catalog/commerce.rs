@@ -12,7 +12,7 @@ use crate::audit::{AuditReport, Module, PipelineConfig};
 use crate::error::Result;
 use crate::tech_stack::TechCategory;
 
-use super::analyze_commerce;
+use crate::commerce::analyze_commerce;
 
 pub(crate) struct CommerceModule;
 

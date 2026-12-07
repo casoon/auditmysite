@@ -10,7 +10,6 @@ pub mod interpretation;
 pub mod issue;
 pub mod issues;
 pub(crate) mod meta;
-pub mod module;
 pub mod page_health;
 pub mod profile;
 pub mod robots;
@@ -23,8 +22,6 @@ pub mod serp;
 pub(crate) mod social;
 pub mod technical;
 pub mod topics;
-
-pub use module::SeoModule;
 
 pub use headings::{analyze_heading_structure, HeadingInfo, HeadingStructure};
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};

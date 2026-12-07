@@ -19,13 +19,13 @@ use crate::audit::{Module, PipelineConfig};
 use crate::contracts::collection::{CollectionMethod, CollectorSpec};
 use crate::error::Result;
 
-use super::{
+use crate::performance::{
     analyze_content_weight, analyze_critical_chain, analyze_minification,
     analyze_non_composited_animations, analyze_render_blocking, analyze_third_party_attribution,
     calculate_performance_score, extract_web_vitals, take_coverage_results, validate_metrics,
 };
 
-pub struct PerformanceModule;
+pub(crate) struct PerformanceModule;
 
 #[async_trait]
 impl AuditModule for PerformanceModule {

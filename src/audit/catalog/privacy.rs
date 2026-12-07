@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use crate::audit::module::AuditModule;
 use crate::audit::{Module, PipelineConfig};
 
-pub struct PrivacyModule;
+pub(crate) struct PrivacyModule;
 
 #[async_trait]
 impl AuditModule for PrivacyModule {

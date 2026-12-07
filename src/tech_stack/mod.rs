@@ -4,9 +4,6 @@
 //! generator, script URL patterns). Read-only and score-neutral: the module
 //! sends no request of its own to the audited host.
 
-pub(crate) mod module;
-pub(crate) use module::TechStackModule;
-
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
