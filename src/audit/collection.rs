@@ -527,6 +527,35 @@ mod tests {
         assert_eq!(status([Failed, Failed]), (ExecutionStatus::Failed, 2));
     }
 
+    /// The failed `security.headers` record that `analyze_security` leaves on
+    /// a refused fetch stays on the module run as a failed subcheck.
+    #[test]
+    fn fold_keeps_the_failed_security_headers_record() {
+        use crate::audit::{ExecutionStatus, ModuleRun};
+        let mut runs = vec![ModuleRun {
+            module: "security".to_string(),
+            status: ExecutionStatus::Failed,
+            reason_code: Some("security_analysis_failed".to_string()),
+            ..Default::default()
+        }];
+        let records = vec![CollectionRecord {
+            collector: "security.headers".into(),
+            module: "security".into(),
+            state: CollectionState::Failed,
+            method: CollectionMethod::JavaScript,
+            method_version: 1,
+            scoring: true,
+            reason_code: Some("http_error_status".into()),
+            gaps: vec![],
+        }];
+        fold_records(&mut runs, records);
+        assert_eq!(runs[0].status, ExecutionStatus::Failed);
+        assert!(runs[0]
+            .subchecks
+            .iter()
+            .any(|s| s.subcheck == "security.headers" && s.state == Some(CollectionState::Failed)));
+    }
+
     #[test]
     fn inventory_ids_are_unique_and_scoped_to_their_module() {
         let mut seen = std::collections::HashSet::new();
