@@ -110,7 +110,7 @@ pub const INDEXABILITY_BLOCKER_CAP: u32 = 39;
 /// intended noindex page is not an SEO defect.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexabilityCheck {
-    pub expectation: crate::audit::finding_contract::IndexabilityExpectation,
+    pub expectation: crate::contracts::indexability::IndexabilityExpectation,
     /// The robots meta tag carries `noindex`.
     pub noindex: bool,
     /// Meant to be indexed, but `noindex`: a technical blocker that caps the
@@ -121,7 +121,7 @@ pub struct IndexabilityCheck {
 impl IndexabilityCheck {
     pub fn assess(
         technical: &TechnicalSeo,
-        expectation: crate::audit::finding_contract::IndexabilityExpectation,
+        expectation: crate::contracts::indexability::IndexabilityExpectation,
     ) -> Self {
         let noindex = technical
             .robots_meta
@@ -232,7 +232,7 @@ pub async fn analyze_seo(
 /// (#780).
 pub(crate) fn rescore(
     seo: &mut SeoAnalysis,
-    expectation: crate::audit::finding_contract::IndexabilityExpectation,
+    expectation: crate::contracts::indexability::IndexabilityExpectation,
 ) {
     seo.indexability = IndexabilityCheck::assess(&seo.technical, expectation);
     let score = calculate_seo_score(
