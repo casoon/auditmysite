@@ -1647,6 +1647,14 @@ fn count_techniques(seo: &SeoAnalysis) -> u32 {
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
+pub fn average_page_semantic_score(classification: &PageClassification) -> u32 {
+    let total = classification.content_depth_score
+        + classification.structural_richness_score
+        + classification.media_text_balance_score
+        + classification.intent_fit_score;
+    total / 4
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2141,12 +2149,4 @@ mod tests {
             }
         }
     }
-}
-
-pub fn average_page_semantic_score(classification: &PageClassification) -> u32 {
-    let total = classification.content_depth_score
-        + classification.structural_richness_score
-        + classification.media_text_balance_score
-        + classification.intent_fit_score;
-    total / 4
 }
