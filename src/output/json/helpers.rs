@@ -5,10 +5,10 @@ pub(super) fn build_wcag_coverage_summary(normalized: &NormalizedReport) -> Wcag
 }
 
 fn en301549_status_kind(
-    status: crate::wcag::en301549::ClauseStatus,
+    status: crate::audit::annex::en301549::ClauseStatus,
 ) -> crate::output::json::En301549ClauseStatusKind {
+    use crate::audit::annex::en301549::ClauseStatus;
     use crate::output::json::En301549ClauseStatusKind as Kind;
-    use crate::wcag::en301549::ClauseStatus;
     match status {
         ClauseStatus::ViolationsFound => Kind::ViolationsFound,
         ClauseStatus::NoViolationsAutomated => Kind::NoViolationsAutomated,
@@ -22,12 +22,12 @@ fn en301549_status_kind(
 pub(super) fn build_en301549_annex(
     normalized: &NormalizedReport,
 ) -> crate::output::json::En301549Annex {
+    use crate::audit::annex::en301549::{derive_annex, out_of_standard_finding_count};
     use crate::output::json::{
         En301549Annex, En301549ClauseEntry, En301549FindingRef, OutOfScopeChapterEntry,
     };
     use crate::wcag::en301549::{
-        derive_annex, out_of_standard_finding_count, EN301549_DISCLAIMER_EN,
-        EN301549_MAPPING_VERSION, EN301549_VERSION, OUT_OF_SCOPE_CHAPTERS,
+        EN301549_DISCLAIMER_EN, EN301549_MAPPING_VERSION, EN301549_VERSION, OUT_OF_SCOPE_CHAPTERS,
     };
 
     let clauses = derive_annex(&normalized.findings)
@@ -96,41 +96,43 @@ pub(super) fn build_en301549_batch_rollup(
 ) -> Vec<crate::output::json::En301549BatchClauseRollup> {
     use crate::output::json::En301549BatchClauseRollup;
 
-    crate::wcag::en301549::derive_batch_rollup(reports.iter().map(|r| r.findings.as_slice()))
-        .into_iter()
-        .map(|r| {
-            let failed = reports.iter().any(|report| {
-                report.rule_outcomes.iter().any(|outcome| {
-                    outcome.wcag.iter().any(|c| c == r.clause.wcag)
-                        && crate::wcag::rule_run_unmeasured(outcome)
-                })
-            });
-            let completed = reports.iter().any(|report| {
-                report.rule_outcomes.iter().any(|outcome| {
-                    outcome.wcag.iter().any(|c| c == r.clause.wcag)
-                        && !crate::wcag::rule_run_unmeasured(outcome)
-                })
-            });
-            let base = en301549_status_kind(r.status);
-            let status = if base == crate::output::json::En301549ClauseStatusKind::ViolationsFound {
-                base
-            } else if failed && completed {
-                crate::output::json::En301549ClauseStatusKind::PartialAutomatedEvaluation
-            } else if failed {
-                crate::output::json::En301549ClauseStatusKind::NotEvaluated
-            } else {
-                base
-            };
-            En301549BatchClauseRollup {
-                en_clause: r.clause.en_clause,
-                wcag: r.clause.wcag,
-                level: r.clause.wcag_level,
-                title: r.clause.title_en,
-                status,
-                affected_pages: r.affected_pages,
-            }
-        })
-        .collect()
+    crate::audit::annex::en301549::derive_batch_rollup(
+        reports.iter().map(|r| r.findings.as_slice()),
+    )
+    .into_iter()
+    .map(|r| {
+        let failed = reports.iter().any(|report| {
+            report.rule_outcomes.iter().any(|outcome| {
+                outcome.wcag.iter().any(|c| c == r.clause.wcag)
+                    && crate::wcag::rule_run_unmeasured(outcome)
+            })
+        });
+        let completed = reports.iter().any(|report| {
+            report.rule_outcomes.iter().any(|outcome| {
+                outcome.wcag.iter().any(|c| c == r.clause.wcag)
+                    && !crate::wcag::rule_run_unmeasured(outcome)
+            })
+        });
+        let base = en301549_status_kind(r.status);
+        let status = if base == crate::output::json::En301549ClauseStatusKind::ViolationsFound {
+            base
+        } else if failed && completed {
+            crate::output::json::En301549ClauseStatusKind::PartialAutomatedEvaluation
+        } else if failed {
+            crate::output::json::En301549ClauseStatusKind::NotEvaluated
+        } else {
+            base
+        };
+        En301549BatchClauseRollup {
+            en_clause: r.clause.en_clause,
+            wcag: r.clause.wcag,
+            level: r.clause.wcag_level,
+            title: r.clause.title_en,
+            status,
+            affected_pages: r.affected_pages,
+        }
+    })
+    .collect()
 }
 
 fn bik_status_kind(
