@@ -116,12 +116,14 @@ fn snapshot_mit_namen(
 }
 
 /// Werte in der Reihenfolge von [`SNAPSHOT_STYLES`].
-fn werte<'a>(display: &'a str, color: &'a str, bg: &'a str, bg_image: &'a str) -> [&'a str; 35] {
+fn werte<'a>(display: &'a str, color: &'a str, bg: &'a str, bg_image: &'a str) -> [&'a str; 37] {
     [
         display,
         "visible",
         color,
         color,
+        "rgb(0, 0, 0)",
+        "1",
         bg,
         bg_image,
         "16px",
@@ -157,7 +159,7 @@ fn werte<'a>(display: &'a str, color: &'a str, bg: &'a str, bg_image: &'a str) -
 }
 
 /// Setzt einen Wert aus [`SNAPSHOT_STYLES`] beim Namen.
-fn mit<'a>(mut v: [&'a str; 35], property: &str, value: &'a str) -> [&'a str; 35] {
+fn mit<'a>(mut v: [&'a str; 37], property: &str, value: &'a str) -> [&'a str; 37] {
     v[SNAPSHOT_STYLES.iter().position(|p| *p == property).unwrap()] = value;
     v
 }
@@ -237,13 +239,13 @@ fn layout_felder_aus_dem_snapshot() {
 
 /// `body` > `div` je Muster > `span` mit Text. Gemeldet wird, ob der
 /// `span` als optisch verborgen gilt.
-fn verborgen(div: [&str; 35], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
+fn verborgen(div: [&str; 37], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
     let span = werte("inline", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
     verborgen_mit(div, div_rect, span, span_rect)
 }
 
 /// Wie [`verborgen`], der `span` absolut positioniert.
-fn verborgen_absolut(div: [&str; 35], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
+fn verborgen_absolut(div: [&str; 37], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
     let span = mit(
         werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none"),
         "position",
@@ -253,9 +255,9 @@ fn verborgen_absolut(div: [&str; 35], div_rect: [f64; 4], span_rect: [f64; 4]) -
 }
 
 fn verborgen_mit(
-    div: [&str; 35],
+    div: [&str; 37],
     div_rect: [f64; 4],
-    span: [&str; 35],
+    span: [&str; 37],
     span_rect: [f64; 4],
 ) -> Option<bool> {
     let body = werte("block", "rgb(0, 0, 0)", "rgb(255, 255, 255)", "none");
@@ -333,15 +335,15 @@ fn optisch_verborgener_text_wird_erkannt() {
 /// `figcaption` > `p` mit Text). Überschneidet der Wrapper den Text, ist
 /// der Hintergrund nicht bestimmbar (#716 Fall 6, spiegel.de
 /// Bildnachweis).
-fn hintergrund_neben(wrapper: [&str; 35], wrapper_rect: [f64; 4]) -> Option<Color> {
+fn hintergrund_neben(wrapper: [&str; 37], wrapper_rect: [f64; 4]) -> Option<Color> {
     let figure = werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
     hintergrund_unter(wrapper, wrapper_rect, figure)
 }
 
 fn hintergrund_unter(
-    wrapper: [&str; 35],
+    wrapper: [&str; 37],
     wrapper_rect: [f64; 4],
-    caption: [&str; 35],
+    caption: [&str; 37],
 ) -> Option<Color> {
     let body = werte("block", "rgb(0, 0, 0)", "rgb(255, 255, 255)", "none");
     let figure = werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
@@ -812,7 +814,7 @@ fn farbpaare_aus_verlauf_deckkraft_und_schatten() {
         farbwerte(&[("color", "rgb(0, 0, 0)"), ("opacity", "0.3")]),
         farbwerte(&[("background-color", "rgb(255, 255, 255)")]),
     ];
-    let p = color_pairs(0, &werte, werte[0].as_ref(), &[1, -1]).unwrap();
+    let p = color_pairs(0, &werte, werte[0].as_ref(), false, &[1, -1]).unwrap();
     assert_eq!(
         p.pairs,
         vec![(
@@ -833,7 +835,7 @@ fn farbpaare_aus_verlauf_deckkraft_und_schatten() {
             "linear-gradient(to right, rgb(255, 255, 255), rgb(0, 0, 255))",
         ),
     ])];
-    let p = color_pairs(0, &werte, werte[0].as_ref(), &[-1]).unwrap();
+    let p = color_pairs(0, &werte, werte[0].as_ref(), false, &[-1]).unwrap();
     assert_eq!(p.pairs.len(), 3);
 
     let werte = [farbwerte(&[
@@ -841,7 +843,7 @@ fn farbpaare_aus_verlauf_deckkraft_und_schatten() {
         ("background-color", "rgb(115, 115, 115)"),
         ("text-shadow", "rgb(255, 255, 255) 0px 0px 3px"),
     ])];
-    let p = color_pairs(0, &werte, werte[0].as_ref(), &[-1]).unwrap();
+    let p = color_pairs(0, &werte, werte[0].as_ref(), false, &[-1]).unwrap();
     assert_eq!(p.halo, vec![weiss]);
 
     let werte = [farbwerte(&[
@@ -849,14 +851,20 @@ fn farbpaare_aus_verlauf_deckkraft_und_schatten() {
         ("background-color", "rgb(255, 255, 255)"),
         ("text-shadow", "none"),
     ])];
-    assert_eq!(color_pairs(0, &werte, werte[0].as_ref(), &[-1]), None);
+    assert_eq!(
+        color_pairs(0, &werte, werte[0].as_ref(), false, &[-1]),
+        None
+    );
 
     // Ein Bild ist kein Verlauf: Abtastung statt Paaren.
     let werte = [farbwerte(&[
         ("color", "rgb(0, 0, 0)"),
         ("background-image", "url(\"a.png\")"),
     ])];
-    assert_eq!(color_pairs(0, &werte, werte[0].as_ref(), &[-1]), None);
+    assert_eq!(
+        color_pairs(0, &werte, werte[0].as_ref(), false, &[-1]),
+        None
+    );
 }
 
 /// Ein Kasten von 30px Höhe mit 152px Inhalt: Überhang 122px bei
@@ -924,4 +932,73 @@ fn farben_werden_aus_chromes_schreibweise_gelesen() {
     );
     assert_eq!(parse_color("oklch(0.5 0.1 200)"), None);
     assert_eq!(parse_color("color(srgb 1 0 0)"), None);
+}
+
+/// SVG-Text malt mit `fill`, nicht mit `color` (#1305): weißer Text auf dem
+/// dunklen Hintergrund der `<svg>`, dessen CSS-`color` dunkel ist.
+#[test]
+fn svg_text_wird_mit_fill_gemessen() {
+    let svg = werte("block", "rgb(21, 32, 25)", "rgb(11, 16, 32)", "none");
+    let text = mit(
+        werte("block", "rgb(21, 32, 25)", "rgba(0, 0, 0, 0)", "none"),
+        "fill",
+        "rgb(255, 255, 255)",
+    );
+    let snapshot = snapshot_mit_namen(
+        &[-1, 0, 1],
+        &[9, 1, 1],
+        &["", "svg", "text"],
+        &[
+            (1, &svg, [0.0, 0.0, 400.0, 300.0]),
+            (2, &text, [10.0, 10.0, 100.0, 13.0]),
+        ],
+    );
+    let styles = LayoutStyles::from_snapshot(&snapshot);
+    let style = &styles.by_backend[&3].style;
+    assert_eq!(
+        style.color,
+        Some(Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255
+        })
+    );
+    assert_eq!(
+        style.background_color,
+        Some(Color {
+            r: 11,
+            g: 16,
+            b: 32,
+            a: 255
+        }),
+        "the <svg> background is the backdrop"
+    );
+    let halb = mit(text, "fill-opacity", "0.5");
+    let snapshot = snapshot_mit_namen(
+        &[-1, 0, 1],
+        &[9, 1, 1],
+        &["", "svg", "text"],
+        &[
+            (1, &svg, [0.0, 0.0, 400.0, 300.0]),
+            (2, &halb, [10.0, 10.0, 100.0, 13.0]),
+        ],
+    );
+    let styles = LayoutStyles::from_snapshot(&snapshot);
+    assert_eq!(styles.by_backend[&3].style.color.map(|c| c.a), Some(128));
+    let verlauf = mit(text, "fill", "url(#g)");
+    let snapshot = snapshot_mit_namen(
+        &[-1, 0, 1],
+        &[9, 1, 1],
+        &["", "svg", "text"],
+        &[
+            (1, &svg, [0.0, 0.0, 400.0, 300.0]),
+            (2, &verlauf, [10.0, 10.0, 100.0, 13.0]),
+        ],
+    );
+    let styles = LayoutStyles::from_snapshot(&snapshot);
+    assert_eq!(
+        styles.by_backend[&3].style.color, None,
+        "a paint server is not a colour"
+    );
 }

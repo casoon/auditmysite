@@ -86,6 +86,8 @@ pub(super) const SNAPSHOT_STYLES: &[&str] = &[
     "visibility",
     "color",
     "-webkit-text-fill-color",
+    "fill",
+    "fill-opacity",
     "background-color",
     "background-image",
     "font-size",
@@ -223,6 +225,7 @@ pub(super) fn color_pairs(
     i: usize,
     values: &[Option<SnapshotValues>],
     text: Option<&SnapshotValues>,
+    svg_text: bool,
     parents: &[i64],
 ) -> Option<ColorPairs> {
     let mut layers = Vec::new();
@@ -245,7 +248,7 @@ pub(super) fn color_pairs(
         }
         at = parents.get(k).and_then(|p| usize::try_from(*p).ok());
     }
-    let color = text.and_then(painted_color);
+    let color = text.and_then(|t| painted_color(t, svg_text));
     let halo = match (text.and_then(|t| t.get("text-shadow")), color) {
         (None, _) => Some(Vec::new()),
         (Some(shadow), Some(c)) => style_cascade::shadow_colors(shadow, c, false),
@@ -513,11 +516,27 @@ fn parse_px(value: &str) -> Option<f32> {
     value.trim().strip_suffix("px")?.parse().ok()
 }
 
+/// Ob der Knoten ein SVG-Textelement ist. Der Snapshot behält die Schreibweise
+/// bei: SVG-Elemente stehen klein (`text`), HTML-Elemente groß.
+fn is_svg_text(name: &str) -> bool {
+    matches!(name, "text" | "tspan" | "textPath")
+}
+
 /// Die Textfarbe, mit der tatsächlich gezeichnet wird. `-webkit-text-fill-color`
 /// geht `color` vor; ist sie durchsichtig, malt meist ein Hintergrund durch
 /// den Text (`background-clip: text`, #640) — dann gibt es keine bestimmbare
-/// Farbe.
-fn painted_color(values: &SnapshotValues) -> Option<Color> {
+/// Farbe. SVG-Text malt mit `fill` (mal `fill-opacity`), nicht mit `color`
+/// (#1305); ein Verlauf oder `none` ist nicht bestimmbar.
+fn painted_color(values: &SnapshotValues, svg_text: bool) -> Option<Color> {
+    if svg_text {
+        let fill = values.get("fill").and_then(parse_color)?;
+        let opacity = values
+            .get("fill-opacity")
+            .and_then(|o| o.trim().parse::<f32>().ok())
+            .map_or(1.0, |o| o.clamp(0.0, 1.0));
+        let a = (f32::from(fill.a) * opacity).round() as u8;
+        return Some(Color { a, ..fill }).filter(|c| c.a > 0);
+    }
     values
         .get("-webkit-text-fill-color")
         .or_else(|| values.get("color"))
@@ -529,11 +548,12 @@ fn computed_style(
     display: String,
     values: Option<&SnapshotValues>,
     background: Option<Color>,
+    svg_text: bool,
 ) -> ComputedStyle {
     let get = |p: &str| values.and_then(|v| v.get(p));
     let owned = |p: &str| get(p).map(str::to_string);
     ComputedStyle {
-        color: values.and_then(painted_color),
+        color: values.and_then(|v| painted_color(v, svg_text)),
         background_color: background,
         font_size_px: get("font-size").and_then(parse_px),
         font_weight: get("font-weight").and_then(|w| w.trim().parse().ok()),
@@ -880,6 +900,7 @@ impl LayoutStyles {
                         v.get("display").unwrap_or_default().to_string(),
                         Some(v),
                         background,
+                        is_svg_text(names[i]),
                     ),
                     // Ein Element ohne eigenen Kasten: `display: contents`
                     // (etwa ein `<slot>`) zeichnet seinen Text mit den
@@ -888,8 +909,9 @@ impl LayoutStyles {
                         "contents".to_string(),
                         first_text[i].and_then(|t| text_values[t].as_ref()),
                         background,
+                        false,
                     ),
-                    None => computed_style("none".to_string(), None, None),
+                    None => computed_style("none".to_string(), None, None, false),
                 };
                 let pairs = if overlap.covers(i) {
                     None
@@ -897,7 +919,7 @@ impl LayoutStyles {
                     let text = element_values[i]
                         .as_ref()
                         .or_else(|| first_text[i].and_then(|t| text_values[t].as_ref()));
-                    color_pairs(i, &element_values, text, parents)
+                    color_pairs(i, &element_values, text, is_svg_text(names[i]), parents)
                 };
                 let visually_hidden =
                     (style.display.as_deref() != Some("none")).then(|| overlap.visually_hidden(i));
