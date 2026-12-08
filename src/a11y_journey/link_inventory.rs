@@ -196,16 +196,18 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
 
 fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
     let mut findings = Vec::new();
-    let mut headings = tree.headings();
+    // `headings()` is in document order; the outline must be read in it.
+    let headings = tree.headings();
 
     if headings.is_empty() {
         return findings;
     }
 
-    // Sort by DOM order via node_id (lexicographic is approximate but sufficient).
-    headings.sort_by_key(|h| h.node_id.as_str());
-
-    let levels: Vec<u8> = headings.iter().filter_map(|h| h.heading_level()).collect();
+    let leveled: Vec<(u8, &str)> = headings
+        .iter()
+        .filter_map(|h| Some((h.heading_level()?, h.name.as_deref().unwrap_or(""))))
+        .collect();
+    let levels: Vec<u8> = leveled.iter().map(|(level, _)| *level).collect();
 
     // Check: no h1.
     if !levels.contains(&1) {
@@ -240,11 +242,12 @@ fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
     }
 
     // Check: level skips (e.g. h1 -> h3 without h2).
-    let mut skips: Vec<(u8, u8)> = Vec::new();
+    // Each skip names the heading it lands on, so the report can be checked.
+    let mut skips: Vec<(u8, u8, &str)> = Vec::new();
     let mut prev: u8 = 0;
-    for &level in &levels {
+    for &(level, name) in &leveled {
         if level > prev.saturating_add(1) && prev != 0 {
-            skips.push((prev, level));
+            skips.push((prev, level, name));
         }
         prev = level;
     }
@@ -253,7 +256,10 @@ fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
         let examples: Vec<_> = skips
             .iter()
             .take(3)
-            .map(|(from, to)| format!("H{from}→H{to}"))
+            .map(|(from, to, name)| {
+                let name: String = name.chars().take(60).collect();
+                format!("H{from}→H{to} ('{name}')")
+            })
             .collect();
         findings.push(InteractiveFinding::new(
             "HeadingOutline",
@@ -485,6 +491,34 @@ mod tests {
         assert!(findings
             .iter()
             .any(|f| f.category == "HeadingOutline" && f.message.contains("H1")));
+    }
+
+    /// #1309: node ids are not in document order as strings ("10" < "2"); the
+    /// outline H1, H2, H3 must not turn into H1→H3 by sorting them.
+    #[test]
+    fn heading_order_is_the_document_order_not_the_id_order() {
+        let mut nodes = vec![
+            make_heading(1, "Mars"),
+            make_heading(2, "Aufbau"),
+            make_heading(3, "Kruste"),
+        ];
+        for (node, id) in nodes.iter_mut().zip(["1", "2", "10"]) {
+            node.node_id = id.to_string();
+        }
+        let findings = check_heading_outline(&tree_from(nodes));
+        assert!(findings.is_empty(), "{findings:#?}");
+    }
+
+    #[test]
+    fn a_skip_names_the_heading_it_lands_on() {
+        let tree = tree_from(vec![make_heading(1, "Mars"), make_heading(3, "Kruste")]);
+        let findings = check_heading_outline(&tree);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.message.contains("H1→H3 ('Kruste')")),
+            "{findings:#?}"
+        );
     }
 
     #[test]
