@@ -28,6 +28,7 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Contrast:** text in a transparent header that is `position: sticky` over a sticky hero block (geographia.eu) is no longer measured against the page background (`contrast/text-insufficient` at 1.04:1, #1304). A `sticky` sibling now counts as painting over the text, like an absolute or fixed one, so the backdrop is sampled from the screenshot. The suspected cause in the issue, `color(srgb …)` read as 0–255, was not the cause.
 - **SEO:** the other host variant (www or apex) is probed once instead of twice (#939). A variant that served content without redirecting raised both `seo.technical.www_no_redirect` and `seo.page_health.www_not_consolidated`; the page-health finding, its probe and the JSON field `seo.page_health.www_consolidation` (and its side-check id) are gone. `www_no_redirect` now follows redirects that stay on the variant's own host, relative ones included, asks again with `GET` when `HEAD` is refused, and also reports a variant that answers with an error status or redirects to a third host, naming the status. The PDF's www row shows the variant and its status.
 - **Best practices:** a run with the security module but without performance (`--modules security,...`) no longer reports `best_practices` as failed with `requested_module_has_no_run_record` and no longer lowers the audit quality to partial; the library check runs in both viewport passes.
 

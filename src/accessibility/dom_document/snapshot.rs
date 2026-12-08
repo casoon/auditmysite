@@ -286,7 +286,8 @@ struct Overlap<'s> {
     bounds: &'s [Option<Rect>],
     parents: &'s [i64],
     children: Vec<Vec<usize>>,
-    /// Je Knoten, ob er absolut oder fest positioniert ist.
+    /// Je Knoten, ob er absolut, fest oder `sticky` positioniert ist: Er malt
+    /// über Geschwistern im Fluss, auch wenn er selbst im Fluss steht (#1304).
     lifted: Vec<bool>,
     /// Je Knoten, ob er sichtbar ist und etwas malt, er selbst oder darunter.
     paints: Vec<bool>,
@@ -309,9 +310,9 @@ impl<'s> Overlap<'s> {
         }
         let lifted = (0..n)
             .map(|i| {
-                values[i]
-                    .as_ref()
-                    .is_some_and(|v| matches!(v.get("position"), Some("absolute" | "fixed")))
+                values[i].as_ref().is_some_and(|v| {
+                    matches!(v.get("position"), Some("absolute" | "fixed" | "sticky"))
+                })
             })
             .collect();
         // Ganz durchsichtig (`opacity: 0` am Knoten oder einem Vorfahren): Er

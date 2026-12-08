@@ -376,6 +376,15 @@ fn positioniertes_bild_unter_dem_text_macht_den_hintergrund_unbestimmbar() {
         hintergrund_neben(bild, [0.0, 0.0, 400.0, 200.0]).is_some(),
         "ohne Überschneidung gilt der Hintergrund der Vorfahren"
     );
+    // Ein klebender Kopf über einer Bühne (#1304): beide `sticky`, der
+    // Kopf durchsichtig. Der Hintergrund der Vorfahren (Body) ist nicht der
+    // gemalte.
+    let klebend = mit(bild, "position", "sticky");
+    assert_eq!(
+        hintergrund_neben(klebend, ganz),
+        None,
+        "ein `sticky` positioniertes Geschwister malt über dem Text"
+    );
     let im_fluss = mit(bild, "position", "static");
     assert!(
         hintergrund_neben(im_fluss, ganz).is_some(),
