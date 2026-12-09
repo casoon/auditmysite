@@ -265,7 +265,9 @@ fn overlaps(a: Rect, b: Rect) -> bool {
 /// den des Textelements überschneidet, das etwas malt — eine deckende
 /// Hintergrundfarbe, ein Hintergrundbild oder ein `<img>`, `<picture>`,
 /// `<video>`, `<canvas>` irgendwo darunter — und bei dem einer von beiden
-/// absolut oder fest positioniert ist, sie also übereinanderliegen können:
+/// absolut, fest oder klebend (`sticky`) positioniert ist, sie also
+/// übereinanderliegen können (#1304: der klebende Kopfbereich über der dunklen,
+/// ebenfalls klebenden Bühne):
 /// das positionierte Aufmacherbild hinter einer Überschrift (wetter.com
 /// `h4.newsCarousel__headline`) wie der absolut positionierte Bildnachweis
 /// über dem Bild im Fluss (spiegel.de `figcaption > p`). Welches von beiden
@@ -286,7 +288,7 @@ struct Overlap<'s> {
     bounds: &'s [Option<Rect>],
     parents: &'s [i64],
     children: Vec<Vec<usize>>,
-    /// Je Knoten, ob er absolut oder fest positioniert ist.
+    /// Je Knoten, ob er absolut, fest oder klebend positioniert ist.
     lifted: Vec<bool>,
     /// Je Knoten, ob er sichtbar ist und etwas malt, er selbst oder darunter.
     paints: Vec<bool>,
@@ -309,9 +311,9 @@ impl<'s> Overlap<'s> {
         }
         let lifted = (0..n)
             .map(|i| {
-                values[i]
-                    .as_ref()
-                    .is_some_and(|v| matches!(v.get("position"), Some("absolute" | "fixed")))
+                values[i].as_ref().is_some_and(|v| {
+                    matches!(v.get("position"), Some("absolute" | "fixed" | "sticky"))
+                })
             })
             .collect();
         // Ganz durchsichtig (`opacity: 0` am Knoten oder einem Vorfahren): Er
