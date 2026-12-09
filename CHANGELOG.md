@@ -28,6 +28,7 @@ and verification for each change is in the
 
 ### Fixed
 
+- **SEO:** the LCP image checks (`lcp_image_lazy_loaded`, `lcp_image_without_preload`, `lcp_image_without_fetchpriority`) take the element of the measured largest-contentful-paint entry instead of the largest `<img>` in the viewport; a text or CSS-background LCP has no LCP image, and a small lazy icon or a below-the-fold `<img>` with the same URL is no longer reported (#1308, #1318).
 - **Accessibility:** SVG text (`<text>`, `<tspan>`, `<textPath>`) is measured with its `fill` instead of the inherited CSS `color`, which SVG text ignores. White labels on a dark `<svg>` background were reported as `contrast/text-insufficient` at 1.1:1 because the page's dark text colour was compared with the SVG background; a `fill` of `none` or a gradient leaves the text colour undetermined (#1305).
 - **Accessibility:** text in a `position: sticky` header that overlaps a sticky dark section no longer gets measured against the page background (`contrast/text-insufficient` at 1.04:1 on geographia.eu). A sticky box now counts as positioned for the overlap check, so the backdrop is sampled from the rendered page instead (#1304).
 - **SEO:** `missing_compression` no longer fires on a compressed page whose document comes from the browser cache (e.g. with `Cache-Control: max-age=86400`) (#1323). The header probe lost `Content-Encoding` to reqwest's own gzip decoding and relied on the browser's transfer size alone; it now decodes nothing and asks for `gzip, br, zstd` itself.

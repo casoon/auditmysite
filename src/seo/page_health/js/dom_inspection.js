@@ -207,14 +207,13 @@
                 .filter(Boolean)
         )).slice(0, 30);
 
-        // LCP image candidate: largest visible img by display area
-        let lcpImg = null, lcpArea = 0;
-        document.querySelectorAll('img[src]').forEach(img => {
-            const rect = img.getBoundingClientRect();
-            if (rect.top < 0 || rect.top > window.innerHeight) return;
-            const area = rect.width * rect.height;
-            if (area > lcpArea) { lcpArea = area; lcpImg = img; }
-        });
+        // LCP image candidate: the element of the measured LCP entry (#1308,
+        // #1318). When the LCP is text or a CSS background, or the entry's
+        // element is gone, there is no LCP image to report on.
+        let lcpImg = null;
+        const lcpEntries = performance.getEntriesByType('largest-contentful-paint');
+        const lcpEl = lcpEntries.length ? lcpEntries[lcpEntries.length - 1].element : null;
+        if (lcpEl && lcpEl.tagName === 'IMG' && lcpEl.src) lcpImg = lcpEl;
         if (lcpImg) {
             const lcpSrc = lcpImg.src;
             const hasPreload = [...preloadHrefs].some(h => h === lcpSrc);
