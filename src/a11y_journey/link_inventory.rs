@@ -4,9 +4,8 @@
 //! initial AXTree extraction. Detects:
 //!
 //! - Generic / ambiguous link names ("Mehr erfahren", "Read more", "here", …)
-//! - Duplicate link names with different destinations (not detectable without
-//!   DOM href access — we flag duplicates regardless of destination as a
-//!   conservative proxy)
+//! - Duplicate link names with different destinations (the AX node's resolved
+//!   `url`; a link without one counts as its own destination)
 //! - Missing or duplicate landmark regions
 //! - Heading-level skips (h1 → h3 without h2)
 //!
@@ -14,7 +13,7 @@
 //! "Landmark", "HeadingOutline") with severity Warning or Medium so they
 //! do not inflate legal_flags.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues,
@@ -117,8 +116,10 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
 
     // Collect generic-text offenders.
     let mut generic: Vec<String> = Vec::new();
-    // Count occurrences per name (lowercase) for duplicate detection.
-    let mut name_counts: HashMap<String, usize> = HashMap::new();
+    // Per name (lowercase): occurrences and the distinct targets they lead to.
+    // A link without a resolved `url` counts as a target of its own: without
+    // the destination we cannot say it equals another one.
+    let mut name_counts: HashMap<String, (usize, HashSet<String>)> = HashMap::new();
 
     for link in &links {
         let name = link.name.as_deref().unwrap_or("").trim().to_string();
@@ -126,7 +127,13 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
             continue; // Missing name is a WCAG violation, not a link-text issue.
         }
         let lower = name.to_lowercase();
-        *name_counts.entry(lower.clone()).or_insert(0) += 1;
+        let target = link
+            .get_property_str("url")
+            .filter(|u| !u.is_empty())
+            .map_or_else(|| format!("\0{}", link.node_id), str::to_string);
+        let entry = name_counts.entry(lower.clone()).or_default();
+        entry.0 += 1;
+        entry.1.insert(target);
         if is_generic(&name, stopwords) {
             generic.push(name);
         }
@@ -164,8 +171,12 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
     // Duplicate link names — aggregate once.
     let duplicates: Vec<_> = name_counts
         .iter()
-        .filter(|(name, &count)| count >= 3 && !is_generic(name, stopwords))
-        .map(|(name, count)| (name.clone(), *count))
+        .filter(|(name, (count, targets))| {
+            // Same name and same target is one destination named alike
+            // (logo, breadcrumb, nav): not ambiguous (WCAG 2.4.4, #1307).
+            *count >= 3 && targets.len() >= 2 && !is_generic(name, stopwords)
+        })
+        .map(|(name, (count, _))| (name.clone(), *count))
         .collect();
 
     if !duplicates.is_empty() {
@@ -410,6 +421,44 @@ mod tests {
         ]);
         let findings = check_link_texts(&tree, &stopwords);
         assert!(findings.iter().any(|f| f.category == "LinkText"));
+    }
+
+    fn make_link_to(name: &str, id: &str, url: &str) -> AXNode {
+        use crate::accessibility::{AXProperty, AXValue};
+        AXNode {
+            node_id: id.to_string(),
+            properties: vec![AXProperty {
+                name: "url".to_string(),
+                value: AXValue::String(url.to_string()),
+            }],
+            ..make_link(name)
+        }
+    }
+
+    fn has_duplicate(tree: &AXTree) -> bool {
+        check_link_texts(tree, &stopwords_for_page("en", "en"))
+            .iter()
+            .any(|f| matches!(f.kind, InteractiveFindingKind::LinkTextDuplicate))
+    }
+
+    #[test]
+    fn same_name_with_the_same_target_is_not_a_duplicate() {
+        let tree = tree_from(
+            (0..5)
+                .map(|i| make_link_to("Earth in space", &format!("n{i}"), "https://x.test/space/"))
+                .collect(),
+        );
+        assert!(!has_duplicate(&tree));
+    }
+
+    #[test]
+    fn same_name_with_different_targets_is_a_duplicate() {
+        let tree = tree_from(vec![
+            make_link_to("Earth in space", "a", "https://x.test/a"),
+            make_link_to("Earth in space", "b", "https://x.test/a"),
+            make_link_to("Earth in space", "c", "https://x.test/b"),
+        ]);
+        assert!(has_duplicate(&tree));
     }
 
     #[test]
