@@ -120,11 +120,11 @@ fn report_with_every_domain() -> AuditReport {
     // ── SEO: headings (2×), meta, technical, schema, page health ──────────
     let mut seo = crate::seo::SeoAnalysis::default();
     for _ in 0..2 {
-        seo.headings.issues.push(crate::seo::SeoIssue {
-            issue_type: "multiple_h1".to_string(),
-            message: "The page has more than one H1.".to_string(),
-            severity: Severity::Medium,
-        });
+        seo.headings.issues.push(crate::seo::SeoIssue::new(
+            "multiple_h1".to_string(),
+            "The page has more than one H1.".to_string(),
+            Severity::Medium,
+        ));
     }
     seo.meta_issues.push(crate::seo::meta::MetaValidation {
         field: "description".to_string(),
@@ -134,26 +134,25 @@ fn report_with_every_domain() -> AuditReport {
         kind: None,
         values: Default::default(),
     });
-    seo.technical.issues.push(crate::seo::SeoIssue {
-        issue_type: "no_canonical".to_string(),
-        message: "No canonical link.".to_string(),
-        severity: Severity::High,
-    });
+    seo.technical.issues.push(crate::seo::SeoIssue::new(
+        "no_canonical".to_string(),
+        "No canonical link.".to_string(),
+        Severity::High,
+    ));
     seo.structured_data
         .schema_issues
-        .push(crate::seo::schema::SchemaIssue {
-            schema_type: "Product".to_string(),
-            severity: crate::seo::schema::SchemaIssueSeverity::Required,
-            issue_type: "missing_offers".to_string(),
-            message: "Product schema lacks offers.".to_string(),
-            values: Vec::new(),
-        });
+        .push(crate::seo::schema::schema_issue(
+            "Product",
+            crate::taxonomy::Severity::Medium,
+            "missing_offers".to_string(),
+            "Product schema lacks offers.".to_string(),
+        ));
     seo.page_health = Some(crate::seo::page_health::PageHealthAnalysis {
-        issues: vec![crate::seo::SeoIssue {
-            issue_type: "meta_refresh".to_string(),
-            message: "The page uses a meta refresh.".to_string(),
-            severity: crate::taxonomy::Severity::Medium,
-        }],
+        issues: vec![crate::seo::SeoIssue::new(
+            "meta_refresh".to_string(),
+            "The page uses a meta refresh.".to_string(),
+            crate::taxonomy::Severity::Medium,
+        )],
         ..Default::default()
     });
     report = report.with_seo(seo);

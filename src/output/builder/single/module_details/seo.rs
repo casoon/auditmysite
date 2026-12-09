@@ -108,7 +108,7 @@ pub(super) fn build_seo_details(
 
             let mut grouped_structural_issues: std::collections::BTreeMap<
                 &str,
-                (&crate::seo::schema::SchemaIssue, usize),
+                (&crate::seo::SeoIssue, usize),
             > = std::collections::BTreeMap::new();
             for issue in &structural_issues {
                 grouped_structural_issues

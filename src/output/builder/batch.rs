@@ -2815,10 +2815,8 @@ mod action_plan_selection_tests {
             page_health: Some(PageHealthAnalysis {
                 issues: PAGE_HEALTH
                     .iter()
-                    .map(|(issue_type, severity)| SeoIssue {
-                        issue_type: issue_type.to_string(),
-                        message: issue_type.to_string(),
-                        severity: *severity,
+                    .map(|(issue_type, severity)| {
+                        SeoIssue::new(issue_type.to_string(), issue_type.to_string(), *severity)
                     })
                     .collect(),
                 ..Default::default()

@@ -370,8 +370,8 @@ src/
 │   └── third_party.rs   # Third-party resource attribution per origin
 │
 ├── seo/                 # Meta, headings, schema, social, technical SEO
-│   ├── mod.rs
-│   ├── issue.rs         # `SeoIssue` (+ `SeoIssue::localized`, Fluent `num`/`txt` helpers), the one issue type of the technical and page-health collectors (#939)
+│   ├── mod.rs, module.rs
+│   ├── issue.rs         # `SeoIssue` (+ `SeoIssue::localized`, Fluent `num`/`txt` helpers), the one SEO issue type: technical, page-health, heading, structured-data (`schema_type`) and HTML validation (`count`, `samples`) issues (#939)
 │   ├── issues/          # The SEO issue collector (#939): `collect_seo_issues` is the one entry point and returns `seo.technical.issues` and `seo.page_health.issues`; technical.rs and page_health.rs are its sections (thresholds, severities and arguments; the texts are `seo-technical-*` in `locales/<lang>/seo-issues.ftl` and `page-health-*` in `locales/<lang>/page-health.ftl`, #936)
 │   ├── canonical.rs     # Everything that judges the canonical link: www match, `no_canonical`/`canonical_domain_mismatch` issues, meta validation, SERP self-reference check (#939)
 │   ├── hreflang.rs      # Everything that judges the hreflang set (web-checks): `hreflang_invalid`, `hreflang_no_x_default`, `hreflang_no_self_reference` (#939)

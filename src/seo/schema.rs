@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use crate::error::Result;
+use crate::seo::SeoIssue;
+use crate::taxonomy::Severity;
 use web_checks::structured_data::StructuralIssue;
 
 /// Structured data analysis
@@ -24,7 +26,7 @@ pub struct StructuredData {
     pub rich_snippets_potential: Vec<String>,
     /// Validation issues: missing required properties per schema block
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub schema_issues: Vec<SchemaIssue>,
+    pub schema_issues: Vec<SeoIssue>,
     /// Feature-specific required/recommended property assessment per node.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rule_assessments: Vec<crate::seo::schema_rules::SchemaRuleAssessment>,
@@ -40,42 +42,32 @@ pub struct StructuredData {
     pub(crate) visible_facts: crate::seo::schema_parity::VisibleSchemaFacts,
 }
 
-/// A required-property validation issue for a JSON-LD block
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SchemaIssue {
-    /// The @type of the affected schema block
-    pub schema_type: String,
-    /// Whether the missing property is required or recommended for rich-result quality
-    pub severity: SchemaIssueSeverity,
-    /// Machine-readable issue key
-    pub issue_type: String,
-    /// Canonical-English description for language-independent JSON output.
-    /// PDF output re-derives localized text via [`schema_issue_text`].
-    pub message: String,
-    /// Raw values of a plausibility issue (#1271), named as the arguments of
-    /// its `seo-schema-*` message, to re-derive `message` in the run language
-    /// (#406). In-memory only; the other issues carry none.
-    #[serde(skip)]
-    pub values: Vec<(&'static str, String)>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SchemaIssueSeverity {
-    /// Objectively invalid vocabulary or contradictory entity/geo data (#1271).
-    Error,
-    Required,
-    Recommended,
+/// A structured-data issue: an [`SeoIssue`] with the JSON-LD `@type` it
+/// belongs to. Severity: `high` for objectively invalid vocabulary or
+/// contradictory entity/geo data (#1271), `medium` for a missing required
+/// property or a structural problem, `low` for a recommended property. The
+/// stored message is canonical English; the PDF re-derives it with
+/// [`schema_issue_text`] (#406).
+pub(crate) fn schema_issue(
+    schema_type: &str,
+    severity: Severity,
+    issue_type: String,
+    message: String,
+) -> SeoIssue {
+    SeoIssue {
+        schema_type: Some(schema_type.to_string()),
+        ..SeoIssue::new(issue_type, message, severity)
+    }
 }
 
 /// Localize a schema issue from its stable machine-readable key. The wording
 /// is the `seo-schema-*` message of `locales/{en,de}/seo-issues.ftl`.
-pub fn schema_issue_text(issue: &SchemaIssue, en: bool) -> String {
-    let schema_type = if issue.schema_type.is_empty() {
-        "JSON-LD"
-    } else {
-        issue.schema_type.as_str()
-    };
+pub fn schema_issue_text(issue: &SeoIssue, en: bool) -> String {
+    let schema_type = issue
+        .schema_type
+        .as_deref()
+        .filter(|t| !t.is_empty())
+        .unwrap_or("JSON-LD");
     let property_message = |key: &str, property: &str| {
         crate::i18n::text_args(
             key,
@@ -140,13 +132,13 @@ pub fn schema_issue_text(issue: &SchemaIssue, en: bool) -> String {
     crate::i18n::text(fixed, en)
 }
 
-fn has_value(issue: &SchemaIssue, name: &str) -> bool {
+fn has_value(issue: &SeoIssue, name: &str) -> bool {
     issue.values.iter().any(|(n, _)| *n == name)
 }
 
 /// Short localized label for report tables: the `seo-schema-label-*` message
 /// of `locales/{en,de}/seo-issues.ftl`.
-pub fn schema_issue_label(issue: &SchemaIssue, en: bool) -> String {
+pub fn schema_issue_label(issue: &SeoIssue, en: bool) -> String {
     let key = match issue.issue_type.as_str() {
         "jsonld_parse_error" => "seo-schema-label-jsonld-parse-error",
         "jsonld_invalid_root" => "seo-schema-label-jsonld-invalid-root",
@@ -515,7 +507,7 @@ fn build_rule_assessments(
 
 fn rule_assessment_issues(
     assessment: &crate::seo::schema_rules::SchemaRuleAssessment,
-) -> Vec<SchemaIssue> {
+) -> Vec<SeoIssue> {
     if assessment.requirement_status
         != crate::seo::schema_rules::SchemaRequirementStatus::MissingRequiredProperties
     {
@@ -525,31 +517,32 @@ fn rule_assessment_issues(
     assessment
         .missing_required
         .iter()
-        .map(|property| SchemaIssue {
-            schema_type: assessment.schema_type.clone(),
-            severity: SchemaIssueSeverity::Required,
-            issue_type: format!(
-                "schema_rule_missing_{}_{}",
-                assessment.feature.key(),
-                property
-                    .chars()
-                    .map(|character| {
-                        if character.is_ascii_alphanumeric() {
-                            character
-                        } else {
-                            '_'
-                        }
-                    })
-                    .collect::<String>()
-                    .trim_matches('_')
-            ),
-            message: format!(
-                "{}: required property condition \"{}\" is not met for {}",
-                assessment.schema_type,
-                property,
-                crate::seo::schema_rules::feature_label(assessment.feature, true)
-            ),
-            values: Vec::new(),
+        .map(|property| {
+            schema_issue(
+                &assessment.schema_type,
+                Severity::Medium,
+                format!(
+                    "schema_rule_missing_{}_{}",
+                    assessment.feature.key(),
+                    property
+                        .chars()
+                        .map(|character| {
+                            if character.is_ascii_alphanumeric() {
+                                character
+                            } else {
+                                '_'
+                            }
+                        })
+                        .collect::<String>()
+                        .trim_matches('_')
+                ),
+                format!(
+                    "{}: required property condition \"{}\" is not met for {}",
+                    assessment.schema_type,
+                    property,
+                    crate::seo::schema_rules::feature_label(assessment.feature, true)
+                ),
+            )
         })
         .collect()
 }
@@ -560,7 +553,7 @@ fn structural_issue(
     issue: StructuralIssue,
     block_index: usize,
     block: &web_checks::structured_data::Block,
-) -> SchemaIssue {
+) -> SeoIssue {
     let block_no = block_index + 1;
     let (issue_type, message) = match issue {
         StructuralIssue::InvalidJson | StructuralIssue::EmptyScript => (
@@ -598,13 +591,7 @@ fn structural_issue(
             "JSON-LD node has no @type".to_string(),
         ),
     };
-    SchemaIssue {
-        schema_type: "JSON-LD".to_string(),
-        severity: SchemaIssueSeverity::Required,
-        issue_type: issue_type.to_string(),
-        message,
-        values: Vec::new(),
-    }
+    schema_issue("JSON-LD", Severity::Medium, issue_type.to_string(), message)
 }
 
 /// Counter-cases of [`STRUCTURED_DATA`] (#777).
@@ -733,7 +720,7 @@ mod tests {
         assert!(!data
             .schema_issues
             .iter()
-            .any(|issue| issue.severity == SchemaIssueSeverity::Required));
+            .any(|issue| issue.severity == Severity::Medium));
         assert!(data.rule_assessments[0]
             .missing_recommended
             .contains(&"dateModified".to_string()));
@@ -753,7 +740,7 @@ mod tests {
         );
 
         assert!(data.schema_issues.iter().any(|issue| {
-            issue.severity == SchemaIssueSeverity::Required
+            issue.severity == Severity::Medium
                 && issue
                     .issue_type
                     .starts_with("schema_rule_missing_breadcrumb_itemListElement")
@@ -792,7 +779,7 @@ mod tests {
         assert!(!data
             .schema_issues
             .iter()
-            .any(|issue| issue.severity == SchemaIssueSeverity::Required));
+            .any(|issue| issue.severity == Severity::Medium));
     }
 
     #[test]

@@ -30,7 +30,7 @@ pub use meta::{
     extract_meta_tags, meta_issue_text, MetaIssueKind, MetaIssueValues, MetaTags, MetaValidation,
 };
 pub use page_health::{
-    analyze_page_health, HtmlValidationIssue, HtmlValidationKind, PageHealthAnalysis,
+    analyze_page_health, html_validation_issue, HtmlValidationKind, PageHealthAnalysis,
     UrlCanonicalizationCheck,
 };
 pub use profile::{average_page_semantic_score, build_content_profile, SeoContentProfile};
@@ -291,18 +291,18 @@ const SCHEMA_PENALTY_CAP: u32 = 16;
 /// Points one structured-data issue costs in the SEO score (#1271):
 /// high-severity vocabulary/country errors cost 8, structural/range/geo
 /// mismatches cost 4, recommended hints cost 0.
-pub(crate) fn schema_issue_charge(issue: &crate::seo::schema::SchemaIssue) -> u32 {
+pub(crate) fn schema_issue_charge(issue: &SeoIssue) -> u32 {
+    use crate::taxonomy::Severity;
     match issue.severity {
-        crate::seo::schema::SchemaIssueSeverity::Error => 8,
-        crate::seo::schema::SchemaIssueSeverity::Required
+        Severity::High | Severity::Critical => 8,
+        Severity::Medium
             if issue.issue_type.starts_with("jsonld_")
                 || issue.issue_type.starts_with("schema_vocab_")
                 || issue.issue_type.starts_with("schema_geo_") =>
         {
             4
         }
-        crate::seo::schema::SchemaIssueSeverity::Required
-        | crate::seo::schema::SchemaIssueSeverity::Recommended => 0,
+        Severity::Medium | Severity::Low => 0,
     }
 }
 
@@ -525,11 +525,7 @@ mod score_tests {
     }
 
     fn health_issue(issue_type: &str, severity: crate::taxonomy::Severity) -> SeoIssue {
-        SeoIssue {
-            issue_type: issue_type.to_string(),
-            message: String::new(),
-            severity,
-        }
+        SeoIssue::new(issue_type.to_string(), String::new(), severity)
     }
 
     /// Score of a page with every other signal in place, so only the

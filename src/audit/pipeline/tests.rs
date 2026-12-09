@@ -58,10 +58,10 @@ fn reconcile_image_alt_count_overwrites_page_health_with_canonical_wcag_count() 
     let seo = SeoAnalysis {
         page_health: Some(crate::seo::page_health::PageHealthAnalysis {
             images_without_alt: 42,
-            html_issues: vec![crate::seo::HtmlValidationIssue::new(
+            html_issues: vec![crate::seo::html_validation_issue(
                 HtmlValidationKind::ImagesWithoutAlt,
                 42,
-                "high",
+                crate::taxonomy::Severity::High,
                 Vec::new(),
             )],
             ..Default::default()
@@ -77,10 +77,10 @@ fn reconcile_image_alt_count_overwrites_page_health_with_canonical_wcag_count() 
     let issue = page_health
         .html_issues
         .iter()
-        .find(|i| i.kind == HtmlValidationKind::ImagesWithoutAlt)
+        .find(|i| i.issue_type == HtmlValidationKind::ImagesWithoutAlt.issue_type())
         .expect("html_issues entry should still be present");
-    assert_eq!(issue.count, 3);
-    assert_eq!(issue.detail, "3 <img> without alt");
+    assert_eq!(issue.count, Some(3));
+    assert_eq!(issue.message, "3 <img> without alt");
 }
 
 #[test]
@@ -94,10 +94,10 @@ fn reconcile_image_alt_count_removes_entry_when_canonical_count_is_zero() {
     let seo = SeoAnalysis {
         page_health: Some(crate::seo::page_health::PageHealthAnalysis {
             images_without_alt: 5,
-            html_issues: vec![crate::seo::HtmlValidationIssue::new(
+            html_issues: vec![crate::seo::html_validation_issue(
                 HtmlValidationKind::ImagesWithoutAlt,
                 5,
-                "high",
+                crate::taxonomy::Severity::High,
                 Vec::new(),
             )],
             ..Default::default()
@@ -113,7 +113,7 @@ fn reconcile_image_alt_count_removes_entry_when_canonical_count_is_zero() {
     assert!(!page_health
         .html_issues
         .iter()
-        .any(|i| i.kind == HtmlValidationKind::ImagesWithoutAlt));
+        .any(|i| i.issue_type == HtmlValidationKind::ImagesWithoutAlt.issue_type()));
 }
 
 #[test]

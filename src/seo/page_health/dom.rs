@@ -6,7 +6,9 @@ use crate::contracts::collection::{
     evaluate_js, CollectionLog, CollectionMethod, CollectorSpec, JsObject,
 };
 
-use super::{HtmlValidationIssue, HtmlValidationKind, PageHealthAnalysis};
+use super::{html_validation_issue, HtmlValidationKind, PageHealthAnalysis};
+use crate::seo::SeoIssue;
+use crate::taxonomy::Severity;
 
 pub(crate) static DOM_INSPECTION: CollectorSpec = CollectorSpec {
     id: "seo.page_health.dom",
@@ -140,7 +142,7 @@ pub(super) async fn run_dom_inspection(
 pub(super) fn build_html_issues(
     a: &PageHealthAnalysis,
     parsed: &serde_json::Value,
-) -> Vec<HtmlValidationIssue> {
+) -> Vec<SeoIssue> {
     let mut html_issues = Vec::new();
 
     if a.duplicate_id_count > 0 {
@@ -153,43 +155,43 @@ pub(super) fn build_html_issues(
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        html_issues.push(HtmlValidationIssue::new(
+        html_issues.push(html_validation_issue(
             HtmlValidationKind::DuplicateIds,
             a.duplicate_id_count,
-            "medium",
+            Severity::Medium,
             samples,
         ));
     }
 
     if a.images_without_alt > 0 {
-        html_issues.push(HtmlValidationIssue::new(
+        html_issues.push(html_validation_issue(
             HtmlValidationKind::ImagesWithoutAlt,
             a.images_without_alt,
-            "high",
+            Severity::High,
             Vec::new(),
         ));
     }
     if a.tables_without_headers > 0 {
-        html_issues.push(HtmlValidationIssue::new(
+        html_issues.push(html_validation_issue(
             HtmlValidationKind::TablesWithoutHeaders,
             a.tables_without_headers,
-            "medium",
+            Severity::Medium,
             Vec::new(),
         ));
     }
     if a.empty_headings > 0 {
-        html_issues.push(HtmlValidationIssue::new(
+        html_issues.push(html_validation_issue(
             HtmlValidationKind::EmptyHeadings,
             a.empty_headings,
-            "medium",
+            Severity::Medium,
             Vec::new(),
         ));
     }
     if a.nested_interactive_count > 0 {
-        html_issues.push(HtmlValidationIssue::new(
+        html_issues.push(html_validation_issue(
             HtmlValidationKind::NestedInteractive,
             a.nested_interactive_count,
-            "high",
+            Severity::High,
             Vec::new(),
         ));
     }

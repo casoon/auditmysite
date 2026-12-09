@@ -50,7 +50,7 @@ No (b) is left. The three that existed were outside the four listed files and ar
 | `rule_assessment_issues` | (c) | Builds `schema_rule_missing_*` issue keys and messages. |
 | `refresh_rule_assessments` | (c) | Re-runs the upstream rules with the page-derived `ProductRuleContext`. |
 | `detect_structured_data`, `STRUCTURED_DATA` collector spec, `js/structured_data.js` | (c) | Browser collection. |
-| `StructuredData`, `JsonLdSchema`, `SchemaIssue`, `SchemaIssueSeverity` | (c) | Stored report model (JSON contract). |
+| `StructuredData`, `JsonLdSchema` (issues are `SeoIssue`, #939) | (c) | Stored report model (JSON contract). |
 | `schema_issue_text`, `schema_issue_label` | (c) | Wording; the language-neutral kind stays in the stored issue (#406). |
 | `SchemaType` (enum, `Display`, `FromStr`, `as_str`) | (c) | Closed list the report and other modules (`ai_visibility`, `source_quality`) match on; not a rule. |
 | `SchemaType::is_organization_like` | (c) | Consumed by `ai_visibility` and `source_quality`; `astro-post-audit` has no such predicate. |
