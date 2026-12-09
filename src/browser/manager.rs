@@ -458,10 +458,15 @@ impl BrowserManager {
         chrome_version: Option<&str>,
     ) -> Vec<String> {
         let version = chrome_version.unwrap_or("131.0.0.0");
+        // The trailing `auditmysite/<version>` token lets a site owner keep
+        // audit runs out of their analytics (match the User-Agent), as
+        // `Chrome-Lighthouse` does. A token in the User-Agent, unlike a custom
+        // request header, triggers no CORS preflight on cross-origin requests.
         let user_agent = options.user_agent_override.clone().unwrap_or_else(|| {
             format!(
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{} Safari/537.36",
-                version
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{} Safari/537.36 auditmysite/{}",
+                version,
+                env!("CARGO_PKG_VERSION")
             )
         });
 
@@ -1394,6 +1399,20 @@ mod tests {
 
         assert!(!args.iter().any(|a| a == "--no-sandbox"));
         assert!(!args.iter().any(|a| a == "--disable-dev-shm-usage"));
+    }
+
+    /// The default User-Agent is a real Chrome one with an `auditmysite`
+    /// token at the end, so audit runs can be filtered out of analytics.
+    #[test]
+    fn launch_args_mark_the_user_agent() {
+        let args =
+            BrowserManager::build_launch_args(&BrowserOptions::default(), true, Some("140.0.0.0"));
+        let ua = args
+            .iter()
+            .find_map(|a| a.strip_prefix("--user-agent="))
+            .expect("user agent arg");
+        assert!(ua.contains("Chrome/140.0.0.0 Safari/537.36"));
+        assert!(ua.ends_with(concat!(" auditmysite/", env!("CARGO_PKG_VERSION"))));
     }
 
     /// The languages go to Chrome as the plain list it expects (#1110): a
