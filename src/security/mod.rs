@@ -2,14 +2,11 @@
 //!
 //! Analyzes HTTP security headers and SSL/TLS configuration.
 
-pub mod module;
-
 #[cfg(test)]
 mod issue_texts_export;
 #[cfg(test)]
 mod issue_texts_guard;
 pub(crate) mod sourcemap;
-pub use module::SecurityModule;
 pub use sourcemap::{audit_source_maps, SourceMapLeak, SourceMapLeakAudit};
 
 use fluent_bundle::FluentValue;
@@ -83,45 +80,51 @@ pub struct HeaderFetch {
 }
 
 /// The security headers of the audited URL, fetched outside the browser.
-pub(crate) static HEADERS: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static HEADERS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.headers",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Http,
+        method: crate::contracts::collection::CollectionMethod::Http,
         method_version: 2,
         scoring: true,
     };
 
 /// Public source maps of the page's assets.
-pub(crate) static SOURCE_MAPS: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static SOURCE_MAPS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.source_maps",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Http,
+        method: crate::contracts::collection::CollectionMethod::Http,
         method_version: 2,
         scoring: true,
     };
 
 /// TLS certificate state as the browser saw it.
-pub(crate) static CERTIFICATE: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static CERTIFICATE: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.certificate",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Cdp,
+        method: crate::contracts::collection::CollectionMethod::Cdp,
         method_version: 1,
         scoring: false,
     };
 
 /// Whether the probe's final document is the one the browser audited:
 /// same scheme and host after redirects (#775).
-pub(crate) static DOCUMENT_MATCH: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static DOCUMENT_MATCH: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "security.document_match",
         module: "security",
-        method: crate::audit::collection::CollectionMethod::Http,
+        method: crate::contracts::collection::CollectionMethod::Http,
         method_version: 1,
         scoring: true,
     };
+
+/// The `User-Agent` of the header probe, the one the other probes send.
+/// Without any, many WAFs answer 403 or 404 although the browser got 200
+/// (otto.de, postbank.de, microsoft.com, hamburg.de), and the security
+/// module went unmeasured for those sites.
+const PROBE_USER_AGENT: &str = "auditmysite-probe/1.0";
 
 /// Fetch the response whose headers are analysed: `HEAD`, and `GET` when
 /// `HEAD` fails or is rejected (405, 403, …). A request that does not
@@ -130,9 +133,14 @@ pub(crate) static DOCUMENT_MATCH: crate::audit::collection::CollectorSpec =
 pub(crate) async fn fetch_headers(
     client: &reqwest::Client,
     url: &str,
-) -> crate::audit::collection::Collected<(HeaderMap, HeaderFetch)> {
-    use crate::audit::collection::Collected;
-    let head = client.head(url).send().await;
+) -> crate::contracts::collection::Collected<(HeaderMap, HeaderFetch)> {
+    use crate::contracts::collection::Collected;
+    use reqwest::header::USER_AGENT;
+    let head = client
+        .head(url)
+        .header(USER_AGENT, PROBE_USER_AGENT)
+        .send()
+        .await;
     let head_status = match &head {
         Ok(response) if response.status().is_success() => None,
         Ok(response) => Some(response.status().as_u16()),
@@ -140,12 +148,17 @@ pub(crate) async fn fetch_headers(
     };
     let (method, response) = match head {
         Ok(response) if response.status().is_success() => ("HEAD", response),
-        _ => match client.get(url).send().await {
+        _ => match client
+            .get(url)
+            .header(USER_AGENT, PROBE_USER_AGENT)
+            .send()
+            .await
+        {
             Ok(response) => ("GET", response),
             Err(error) if error.is_timeout() => return Collected::Failed("http_timeout"),
             Err(error) if error.is_connect() => return Collected::Failed("http_connect_failed"),
             Err(_) => {
-                return Collected::Failed(crate::audit::collection::reason::HTTP_REQUEST_FAILED)
+                return Collected::Failed(crate::contracts::collection::reason::HTTP_REQUEST_FAILED)
             }
         },
     };
@@ -169,8 +182,8 @@ pub(crate) async fn fetch_headers(
 pub(crate) fn document_match(
     fetch: &HeaderFetch,
     browser_final_url: Option<&str>,
-) -> crate::audit::collection::Collected<()> {
-    use crate::audit::collection::Collected;
+) -> crate::contracts::collection::Collected<()> {
+    use crate::contracts::collection::Collected;
     let Some(browser) = browser_final_url.and_then(|u| url::Url::parse(u).ok()) else {
         return Collected::Failed("browser_final_url_unknown");
     };
@@ -724,7 +737,7 @@ fn security_issue(
 /// Analyze security headers of a URL
 pub async fn analyze_security(
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SecurityAnalysis> {
     analyze_security_trusting(url, log, &[]).await
 }
@@ -737,7 +750,7 @@ pub async fn analyze_security(
 #[doc(hidden)]
 pub async fn analyze_security_trusting(
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
     extra_roots: &[reqwest::Certificate],
 ) -> Result<SecurityAnalysis> {
     info!("Analyzing security headers for {}...", url);
@@ -1659,7 +1672,7 @@ fn calculate_grade(score: u32) -> String {
 /// successful `GET` fallback and the redirect target.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::{Collected, CollectionState};
+    use crate::contracts::collection::{Collected, CollectionState};
     use std::io::{Read, Write};
 
     /// Answers `(method, path)` with a raw response; `None` hangs.
@@ -1756,6 +1769,31 @@ pub(crate) fn counter_cases() {
         "http_error_status"
     );
 
+    // A WAF that turns away requests without a User-Agent: the probe names
+    // itself, so the site's own answer is analysed.
+    let ua_gate = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+                let answer = if request.contains("\r\nuser-agent: auditmysite-probe/") {
+                    status(200, "X-Frame-Options: DENY\r\n")
+                } else {
+                    status(403, "")
+                };
+                let _ = stream.write_all(answer.unwrap().as_bytes());
+            }
+        });
+        base
+    };
+    let collected = fetch(&format!("{ua_gate}/"));
+    assert_eq!(collected.state(), CollectionState::Measured);
+    let (headers, _) = collected.into_value().unwrap();
+    assert_eq!(headers.get("x-frame-options").unwrap(), "DENY");
+
     // Redirect: the final URL is recorded; its scheme is the transport.
     let redirect = serve(vec![
         ("HEAD", "/", status(301, "Location: /final\r\n")),
@@ -1768,9 +1806,10 @@ pub(crate) fn counter_cases() {
     // The path the pipeline and `SecurityModule::collect` take: through
     // `analyze_security` and the collection log. A failed fetch is no
     // analysis (no headers, no score) and leaves a failed `security.headers`
-    // record that the module run keeps; a 405 `HEAD` is answered by `GET`.
+    // record (the module run keeping it is covered in `audit::collection`);
+    // a 405 `HEAD` is answered by `GET`.
     let analyze = |url: &str| {
-        let log = crate::audit::collection::CollectionLog::new();
+        let log = crate::contracts::collection::CollectionLog::new();
         let result = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1789,19 +1828,6 @@ pub(crate) fn counter_cases() {
         headers_record.reason_code.as_deref(),
         Some("http_error_status")
     );
-    let mut runs = vec![crate::audit::ModuleRun {
-        module: "security".to_string(),
-        status: crate::audit::ExecutionStatus::Failed,
-        reason_code: Some("security_analysis_failed".to_string()),
-        ..Default::default()
-    }];
-    crate::audit::collection::fold_records(&mut runs, records);
-    assert_eq!(runs[0].status, crate::audit::ExecutionStatus::Failed);
-    assert!(runs[0]
-        .subchecks
-        .iter()
-        .any(|s| s.subcheck == "security.headers" && s.state == Some(CollectionState::Failed)));
-
     let (result, _) = analyze(&format!("{head_rejected}/"));
     let analysis = result.expect("the GET fallback is analysed");
     assert_eq!(analysis.fetch.method, "GET");

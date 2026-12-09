@@ -128,14 +128,14 @@ change = "2 targeted mutation(s) of the shared rule (disable, invert, shift thre
 killed_by = "barrierlab:crates/a11y-rules/tests/korpus.rs (xtask/mutate.py --id contrast/text-undetermined)"
 
 [[rule.test_strength.mutations]]
-target = "src/accessibility/dom_document.rs"
+target = "src/accessibility/dom_document/snapshot.rs"
 change = "host: a fully transparent sibling with a fill still counts as a layer behind the text"
 find = "                    && !faded[i]\n"
 replace = ""
 killed_by = "corpus:contrast_unpainted_sibling"
 
 [[rule.test_strength.mutations]]
-target = "src/accessibility/dom_document.rs"
+target = "src/accessibility/dom_document/snapshot.rs"
 change = "host: a fully transparent sibling with a background image still counts as a layer behind the text"
 find = "            let own = !faded[i]\n                && values[i].as_ref().is_some_and(|v| {"
 replace = "            let own = values[i].as_ref().is_some_and(|v| {"

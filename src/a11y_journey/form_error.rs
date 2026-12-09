@@ -35,7 +35,7 @@ use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
 use chromiumoxide::Page;
 
 use super::{eval_bool, eval_string};
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyStep, JourneyTrace,
 };
 use crate::error::Result;

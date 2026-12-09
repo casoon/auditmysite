@@ -114,7 +114,7 @@ The hooks are versioned under `.githooks/` (`git config core.hooksPath .githooks
 `pre-push` blocks, among other things, an active barrierlab `[patch]`.
 
 Common pitfall: new fields in `NormalizedReport` break struct initializers in
-`src/audit/normalized.rs` and `src/audit/summary.rs`. Always check both.
+`src/audit/normalized/mod.rs` and `src/audit/summary.rs`. Always check both.
 `PipelineConfig` is `#[non_exhaustive]` and built from `PipelineConfig::default()` (the default
 CLI run) plus `with_*` setters or field assignment (#933), so a new field no longer breaks Studio
 or the doc example in `src/lib.rs`: give it its value in `Default` and let `from_args_and_config`
@@ -260,8 +260,8 @@ Whenever a new module is added, renamed, or removed, update `docs/ARCHITECTURE.m
   own type (`PipelineConfig`, `BatchConfig`, `output::terminal::TerminalOptions`), built in
   `src/cli/from_args.rs`. Do not add more backward edges — the rework proceeds step by step,
   not on the side in feature PRs. `cargo test --test architecture_test` enforces both: the
-  `cli` rule is strict, and `tests/fixtures/architecture/backward_imports.txt` counts the
-  analysis-module imports as a baseline that may only shrink.
+  `cli` rule and the `audit`/`output` rule are strict: no analysis module imports them (WP6, zero
+  baseline). A module that needs the whole `AuditReport` lives under `audit/`.
 
 ## Current State (v2.3.0)
 `CHANGELOG.md` follows Keep a Changelog (skill `keep-a-changelog`): every user-facing change gets

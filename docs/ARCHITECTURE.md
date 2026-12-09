@@ -32,6 +32,7 @@ src/
 │   └── auditmysite-dev.rs # Maintainer binary, `dev-tools` feature (not installed by `cargo install`, #912)
 │
 ├── model/               # Shared value types (#934): named by cli, audit, analysis modules and output; imports nothing else from the crate
+├── contracts/           # Leaf contract types below `audit` (WP4): `indexability.rs` holds `IndexabilityExpectation` (re-exported by `audit::finding_contract`); `collection.rs` holds `Collected<T>`, `CollectionState`, `CollectionLog`, `CollectorSpec`, `decode_js`/`evaluate_js`; imports only `model` and `error`
 │   ├── mod.rs
 │   ├── wcag_level.rs    # `WcagLevel` (re-exported by `wcag` and `cli`)
 │   ├── interactive_mode.rs # `InteractiveMode` (`--interactive`, `audit_scope.interactive_mode`)
@@ -83,6 +84,13 @@ src/
 │   ├── enrichment.rs    # AXNode enrichment (roles, computed properties)
 │   ├── code_gen.rs      # Selector/snippet generation for findings
 │   ├── element_capture.rs # CDP screenshot capture + element highlighting for evidence
+│   ├── dom_document/    # CDP DOM as an `a11y-dom` document for the shared rules
+│   │   ├── mod.rs       # `CdpDocument` (Document + Semantics from Chrome's native AX values), fetch API, `DomCapture`
+│   │   ├── tree.rs      # CDP node tree → arena (flat tree: shadow roots, slots, whitespace text nodes)
+│   │   ├── snapshot.rs  # `DOMSnapshot` → `LayoutStyles` (computed styles, geometry, backdrop, colour pairs, visually hidden)
+│   │   ├── passes.rs    # In-page passes: obscured/animating/paint order, backdrop sampling, stylesheets
+│   │   ├── rendering.rs # `RenderedCdpDocument`: tier 3 (`Rendering`) and `visual_boxes`
+│   │   └── tests/       # Unit tests (snapshot/rendering, tree/semantics)
 │   ├── snapshot.rs      # AXSnapshot: tree + focus + url + title at one point in time
 │   ├── diff.rs          # AXTreeDiff between two snapshots, matched by backend node id
 │   └── accname_diff.rs  # Differential: own accname crate vs. Chrome's native computation
@@ -93,7 +101,7 @@ src/
 │   ├── expectation.rs   # Expected rule outcomes per level/filter/viewport, derived from the registrations; counting unit of checks (#778)
 │   ├── types.rs         # Violation, Severity, WcagResults
 │   ├── coverage.rs      # WCAG success-criterion coverage accounting
-│   ├── en301549.rs      # EN 301 549 (chapter 9, Web) clause mapping + annex derivation
+│   ├── en301549.rs      # EN 301 549 (chapter 9, Web) clause table (the roll-up over findings is `audit/annex/en301549.rs`, WP6)
 │   └── rules/           # Local WCAG rules that need the browser or have no shared id (16 files; the rest runs via wcag::shared)
 │       ├── keyboard.rs           # 2.1.2 keyboard-trap note (2.1.1 is shared since #694)
 │       ├── headings.rs           # 2.4.6
@@ -146,22 +154,36 @@ src/
 │
 ├── audit/               # Audit orchestration (`experimental.rs`: `--experimental` indicator names, always compiled, and the `ExperimentalIndicators` result block, #916; the block exists only with the Cargo feature `experimental`)
 │   ├── mod.rs
+│   ├── ai_visibility/   # (experimental) AI/LLM discoverability analysis over the whole `AuditReport`: mod.rs, chunks.rs, citation.rs, knowledge_graph.rs, readability.rs; re-exported at the crate root as `ai_visibility` (WP6)
+│   ├── content_visibility/ # (experimental) cross-module signal aggregation (SEO+AI+Quality) over the whole `AuditReport`; re-exported at the crate root as `content_visibility` (WP6)
+│   ├── annex/           # Annex derivations over `NormalizedFinding` (WP6): `en301549.rs` (clause roll-up; the clause table stays in `wcag/en301549.rs`), `bik_guide.rs`
 │   ├── validation.rs    # Format-independent page/batch contracts and capture-gap policy
 │   ├── baseline.rs      # Findings baseline (#930): file format, digest, known/new/fixed classification and the gate inputs the verdict reads; `BatchReport::with_baseline`
-│   ├── collection.rs    # Collection contract: Collected<T> states, per-page CollectionLog, COLLECTORS inventory
+│   ├── collection.rs    # COLLECTORS inventory and fold_records; re-exports the leaf types of `contracts/collection.rs`
 │   ├── dark_scheme.rs   # Second pass of the shared `contrast/*` rules under `prefers-color-scheme: dark` emulation when the page declares a dark scheme; findings keep the rule id and carry `color_scheme: dark` evidence (#917)
 │   ├── capture_collectors.rs # Capture-layer collectors (navigation, AX tree, consent, exclusion, frames, stability, rule execution, journeys) projected onto the contract
 │   ├── pipeline/        # Single page audit flow
-│   │   ├── mod.rs       # PipelineConfig (`#[non_exhaustive]`, `Default` = the default CLI run, `with_*` setters), run_single_audit/audit_page (desktop + mobile pass), rule runs, artifact persistence
+│   │   ├── mod.rs       # run_single_audit/audit_page (desktop + mobile pass), the opt-in extra page checks, artifact persistence; re-exports PipelineConfig
+│   │   ├── config.rs    # PipelineConfig (`#[non_exhaustive]`, `Default` = the default CLI run, `with_*` setters), audit signature, per-viewport module pattern
+│   │   ├── snapshot.rs  # SnapshotData of one viewport pass and its catalog-driven extraction
+│   │   ├── viewport.rs  # Per-pass page setup: viewport emulation, collector injection, pass screenshot, animation settle
+│   │   ├── navigation.rs # Navigation captures: main-document redirects and Accept-Language, certificate state, consent cookies, navigation snapshot
+│   │   ├── run_rules.rs # WCAG rules of one pass: tree rules, shared rules, iframes, HTML content model, page rules, evidence, dark-scheme contrast
+│   │   ├── tests.rs     # Unit tests of the pipeline
 │   │   ├── assembly.rs  # Sync post-processing: WCAG merge, viewport scores, report aggregation, module runs, audit quality
 │   │   └── throttled.rs # Throttled performance passes (single URL), tab recovery, canonical LhMobile adoption
 │   ├── batch.rs         # Sitemap/batch processing
 │   ├── access_block.rs  # Bot walls/access denials: blocked pages fail instead of being scored
 │   ├── module.rs        # AuditModule trait + AuditCatalog registry (topo-sorted)
-│   ├── catalog.rs       # Module registration/wiring
+│   ├── catalog/         # Module registration/wiring: `AuditCatalog` (mod.rs) and one `AuditModule` adapter per analysis module (performance.rs, seo.rs, security.rs, mobile.rs, html_conform.rs, privacy.rs, tech_stack.rs, best_practices.rs; experimental: ux.rs, page_flow.rs, source_quality.rs, ai_visibility.rs, content_visibility.rs, commerce.rs). The adapters name the pipeline types, so the analysis modules do not import `audit`. `privacy.rs` is enabled by `--privacy-check`; the capture itself runs in `pipeline::run_extra_page_checks`
 │   ├── report.rs        # AuditReport structure (raw data)
-│   ├── normalized.rs    # NormalizedReport (enriched, score-corrected); re-exports the two modules below; the SEO heading-issue texts (`seo_heading_finding_text`: `audit-heading-impact-*` in `locales/<lang>/audit-texts.ftl`, #936)
-│   ├── interactive_finding.rs # Journey/trace types, InteractiveFinding + interactive_finding_text (#406 en/de; the texts: `interactive-*` in `locales/<lang>/interactive.ftl`, #936; `interactive_finding/text_export.rs` and `text_guard.rs` beside it are the ignored text-export test and the guards of that file)
+│   ├── normalized/      # NormalizedReport (enriched, score-corrected); every item is reachable as `audit::normalized::*`
+│   │   ├── mod.rs       # NormalizedReport, AuditContext, SeverityCounts, AccessibilityAssessment, AuditFlag, `normalize`; re-exports its submodules and the two modules below
+│   │   ├── findings.rs  # NormalizedFinding (+ JSON wire form), patterns, occurrences, WCAG grouping per rule, legal-flag predicate, aria-hidden interactive filter; the SEO heading-issue texts (`seo_heading_finding_text`: `audit-heading-impact-*` in `locales/<lang>/audit-texts.ftl`, #936)
+│   │   ├── batch.rs     # Cross-page aggregation of findings (`aggregate_batch_findings`, batch top actions, simulated batch score gain)
+│   │   ├── scores.rs    # ModuleScoreEntry, SecurityCategoryScoreEntry, ScoreBreakdown, weighted site-quality score
+│   │   ├── risk.rs      # RiskLevel, RiskAssessment types (computed in `risk_assessment.rs`)
+│   │   └── tests/       # Unit tests: findings, scores and risk, batch and origin
 │   ├── finding_contract.rs # One finding contract for every domain: domain adapters, cause/scoring responsibility, finding inventory, indexability expectation
 │   ├── finding_text.rs  # MessageText: a finding message as a function of the language (module `*_text(kind, values, en)` bound to kind + raw values); `localized_report` / `localized_context` return the run-language copy of a report the PDF builders read (shared-rule texts, then `localize_domain_texts` for non-WCAG findings; #898, #406, #937)
 │   ├── finding_titles.rs # Titles of non-WCAG findings by rule_id from locales/*/finding-titles.ftl (English in the JSON), and their fixes from locales/*/finding-fixes.ftl (page health, mobile)
@@ -206,6 +228,7 @@ src/
 │   │   │                    # (ignored test: exports them in both languages, written together with
 │   │   │                    # the detail-module texts of pdf/detail_modules/module_text_export.rs)
 │   │   ├── batch_focus.rs   # Which audited page of a batch deserves a single report (#1212): per-page finding-type weights, the recommended page, the spread of the finding types; pure, measured, deterministic
+│   │   ├── topics.rs    # Page/domain topic terms and topic-overlap pairs of the batch report (moved from `seo`, WP6)
 │   │   ├── finding_group.rs # The one `report_model::FindingGroup` builder, shared by single and batch reports (#937); a group holds the `NormalizedFinding` it presents (a page's finding, or a cross-page aggregate with its `affected_urls`) plus the run-language texts
 │   │   └── single/      # Single-report builder (findings, etc.)
 │   │       ├── mod.rs, executive.rs, positive.rs, serp.rs, modules_block.rs,
@@ -307,7 +330,7 @@ src/
 │   ├── renderer.rs      # Top-level format dispatch
 │   └── snapshot_export.rs # AXTree + journey traces → YAML (`auditmysite-dev --export-snapshot`)
 │
-├── a11y_journey/        # Accessibility Journey Layer (--interactive): phase 2 of detect → exercise → primitives, drives the candidates of `patterns` with the primitives of `interaction`
+├── a11y_journey/        # Accessibility Journey Layer (--interactive): phase 2 of detect → exercise → primitives, drives the candidates of `patterns` with the primitives of `interaction`; `finding.rs` holds the journey/trace types and `InteractiveFinding` + `interactive_finding_text` (#406 en/de; texts: `interactive-*` in `locales/<lang>/interactive.ftl`, #936; `finding/text_export.rs` and `text_guard.rs` are the ignored text-export test and the guards), re-exported at `audit::normalized`
 │   ├── mod.rs           # Orchestrator: run() single entry point, commerce gating
 │   ├── tab_walk.rs      # Tab-order recording + focus evaluation
 │   ├── skip_link.rs     # Skip-link activation journey
@@ -332,7 +355,7 @@ src/
 │   └── linearizer.rs    # AXTree DFS reading-order linearization
 │
 ├── best_practices/      # Console errors and vulnerable JS library detection
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── console_errors.rs # CDP-based console error/warning collection
 │   ├── vulnerable_libs.rs # Known-CVE JS library detection (jQuery, Bootstrap, ...)
 │   └── advisories.json  # Versioned advisory data read by vulnerable_libs (validated on load)
@@ -371,53 +394,45 @@ src/
 │   └── ...
 │
 ├── security/            # Security header analysis
-│   ├── mod.rs, module.rs  # finding texts and category labels: `security-*` in `locales/<lang>/security-issues.ftl` (#936)
+│   ├── mod.rs  # finding texts and category labels: `security-*` in `locales/<lang>/security-issues.ftl` (#936)
 │   └── issue_texts_export.rs, issue_texts_guard.rs  # ignored text-export test and guards of security-issues.ftl
 │
 ├── mobile/              # Mobile friendliness analysis
-│   ├── mod.rs, module.rs  # finding texts and touch-target context labels: `mobile-*` in `locales/<lang>/mobile-issues.ftl` (#936)
+│   ├── mod.rs  # finding texts and touch-target context labels: `mobile-*` in `locales/<lang>/mobile-issues.ftl` (#936)
 │   └── issue_texts_export.rs, issue_texts_guard.rs  # ignored text-export test and guards of mobile-issues.ftl
 │
 ├── html_conform/        # HTML5 spec-conformance checking via the html-conform crate (scored, part of --full)
 │   ├── recommendation.rs # written fix hint per checker rule family (action plan, key measures)
 │   ├── message.rs        # run-language text of checker messages (mapped by rule id, family title as fallback)
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── privacy/             # Privacy indicators (tracking #875): technical findings, no score, no legal verdict
 │   ├── first_visit.rs   # First-visit capture in a clean browser context: requests, cookies, storage keys, consent/legal-link traces of the document (raw, EN, no values); collector `privacy.first_visit`
-│   ├── module.rs        # Catalog entry (`PrivacyModule`, enabled by `--privacy-check`); the capture itself runs in `pipeline::run_extra_page_checks`
 │   ├── findings.rs      # `analyze_privacy` (#871): six checks, confidence classes, `not_measured`; classification via web-checks `third_party`; `finding_text(kind, .., en)` is the only text source (the `privacy-finding-*` messages of `locales/<lang>/privacy-findings.ftl`, #936). Runs from `run_extra_page_checks` (needs the BrowserManager), result in `experience.privacy`, JSON `detail.modules.privacy`
 │   ├── aggregate.rs     # `aggregate_privacy` (#872): batch roll-up (indicators/providers by affected pages, check distribution, per-page matrix); pure data, no text. PDF: single chapter `output/pdf/detail_modules/privacy.rs`, batch section `output/pdf/batch_report/privacy.rs`
 │   └── text_export.rs, text_guard.rs # ignored text-export test and guards of privacy-findings.ftl (`findings.rs`)
 │
 ├── ux/                  # UX analysis (5 dimensions, saturation curves)
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── analysis.rs
 │   ├── heuristics.rs    # `analyze_ux_heuristics` (#1035): advisory AXTree hints (cookie banner, dialog not modal, several dialogs, no / many call-to-action); `ux_heuristic_text(kind, count, en)` is the only text source (`ux-heuristic-*` in `locales/<lang>/ux-heuristics.ftl`). Computed in `audit::pipeline::assembly::aggregate_report` when the `ux` indicator ran, stored in `ExperimentalIndicators.ux_heuristics`, JSON `experimental.ux.heuristics`, terminal lines after the UX line
 │   └── scoring.rs
 │
 ├── page_flow/           # AXTree user-flow heuristic (page intent, friction points; indicator `journey`, #938). Not `a11y_journey`
-│   ├── mod.rs, module.rs
+│   ├── mod.rs
 │   ├── analysis.rs
 │   ├── page_intent.rs   # page-intent labels: `labels-page-intent-*` in `locales/<lang>/labels.ftl` (#936)
 │   ├── scoring.rs
 │   └── js/early_text.js # Visible text in the first viewport (embedded script)
 │
-├── ai_visibility/       # AI/LLM discoverability analysis
-│   ├── mod.rs, module.rs
-│   ├── chunks.rs, citation.rs, knowledge_graph.rs, readability.rs
-│
-├── content_visibility/  # Cross-module signal aggregation (SEO+AI+Quality)
-│   └── mod.rs, module.rs
-│
 ├── commerce/            # Shop audit (derive-only, shop-gated): product schema-completeness,
-│   └── mod.rs, module.rs # mandatory/trust-page links, page-kind (PDP/Category only), batch roll-up
+│   └── mod.rs # mandatory/trust-page links, page-kind (PDP/Category only), batch roll-up
 │
 ├── source_quality/      # Technical preparation indicator (publisher/security signals, on-page consistency)
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── tech_stack/          # CMS/framework detection from in-page signals
-│   └── mod.rs, module.rs
+│   └── mod.rs
 │
 ├── patterns/            # UI pattern detection (nav, accordion, modal, ..., help-mechanism inventory): phase 1 (detect), imports neither `a11y_journey` nor `interaction`
 │   ├── mod.rs           # PatternKind/JourneyKind registry, analyze(); the pattern messages (`pattern_message_text`: `a11y-analysis-pattern-*` in `locales/<lang>/a11y-analysis.ftl`, #936)
@@ -541,7 +556,7 @@ Central data layer between raw `AuditReport` and output formats:
 - Carries explicit audit quality, module/rule execution status, accessibility assessments, and Journey coverage
 - Computes grade from corrected score
 - Single source of truth for JSON, PDF, and CLI output — ensures consistent scores
-- `NormalizedFinding` is built in `audit/` only (`normalized.rs`, `finding_contract.rs`). `output/` reads it and derives its view models (`report_model::FindingGroup`) from it, in one builder (`output/builder/finding_group.rs`) for the single and the batch report; a `FindingGroup` holds the finding in its field `finding` and adds only presentation (localized texts, effort, occurrence samples, narrative), it copies no finding field. A batch finding is the cross-page aggregate of `audit::normalized::aggregate_batch_findings`, a `NormalizedFinding` paired with the pages it occurs on. `FindingContract` is the `contract` field of every finding (`findings[].contract` in the JSON), not a separate representation; `output_never_constructs_a_normalized_finding` in `tests/architecture_test.rs` fails on any struct literal under `src/output/` outside `#[cfg(test)]` items, and `output_never_takes_a_normalized_finding_by_mutable_reference` on any `&mut` to one. The run-language copy of a report for the German PDF is made in `audit/finding_text.rs`; `output/` only reads it (#937)
+- `NormalizedFinding` is built in `audit/` only (`normalized/findings.rs`, `finding_contract.rs`). `output/` reads it and derives its view models (`report_model::FindingGroup`) from it, in one builder (`output/builder/finding_group.rs`) for the single and the batch report; a `FindingGroup` holds the finding in its field `finding` and adds only presentation (localized texts, effort, occurrence samples, narrative), it copies no finding field. A batch finding is the cross-page aggregate of `audit::normalized::aggregate_batch_findings`, a `NormalizedFinding` paired with the pages it occurs on. `FindingContract` is the `contract` field of every finding (`findings[].contract` in the JSON), not a separate representation; `output_never_constructs_a_normalized_finding` in `tests/architecture_test.rs` fails on any struct literal under `src/output/` outside `#[cfg(test)]` items, and `output_never_takes_a_normalized_finding_by_mutable_reference` on any `&mut` to one. The run-language copy of a report for the German PDF is made in `audit/finding_text.rs`; `output/` only reads it (#937)
 
 The site-quality score (optional modules) is reconstructed from contributing `module_scores` and their
 published weights, for single- and dual-viewport runs. Unchecked HTML conformance
@@ -604,7 +619,7 @@ The validation boundary is the consistency gate; the contracts behind it are in
 place. One directed processing chain inside the application, no service split and
 no additional score model. Details per contract live in `docs/OUTPUT_CONTRACT.md`.
 
-- **Collection contract** (`audit/collection.rs`): every collector is declared once
+- **Collection contract** (types in `contracts/collection.rs`, inventory in `audit/collection.rs`; analysis modules import the types from `crate::contracts::collection`): every collector is declared once
   in `COLLECTORS` and reports `measured`, `empty`, `partial`, `failed`,
   `unsupported` or `not_applicable` in `module_runs[].subchecks[]`. Missing data
   never becomes an empty success. *Side checks* (`SIDE_CHECKS`: the other host

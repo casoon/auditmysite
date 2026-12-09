@@ -92,11 +92,11 @@ impl ContentParityAssessment {
 }
 
 /// Visible text that structured data claims (names, prices, dates, …).
-pub(crate) static VISIBLE_FACTS: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static VISIBLE_FACTS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.schema_visible_facts",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: false,
     };
@@ -105,14 +105,15 @@ pub(crate) static VISIBLE_FACTS: crate::audit::collection::CollectorSpec =
 /// content parity is not assessed at all (#777).
 pub async fn extract_visible_schema_facts(
     page: &Page,
-) -> crate::audit::collection::Collected<VisibleSchemaFacts> {
-    crate::audit::collection::evaluate_js(page, include_str!("js/visible_schema_facts.js")).await
+) -> crate::contracts::collection::Collected<VisibleSchemaFacts> {
+    crate::contracts::collection::evaluate_js(page, include_str!("js/visible_schema_facts.js"))
+        .await
 }
 
 /// Counter-cases of [`VISIBLE_FACTS`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<VisibleSchemaFacts>(serde_json::json!({}));
+    crate::contracts::collection::assert_js_contract::<VisibleSchemaFacts>(serde_json::json!({}));
 }
 
 pub fn assess_content_parity(

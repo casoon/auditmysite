@@ -3,7 +3,9 @@
 
 use tracing::debug;
 
-use crate::audit::collection::{reason, Collected, CollectionLog, CollectionMethod, CollectorSpec};
+use crate::contracts::collection::{
+    reason, Collected, CollectionLog, CollectionMethod, CollectorSpec,
+};
 
 use super::{
     ContentTypeFinding, Custom404Check, PageHealthAnalysis, RedirectHop, ResourceCacheAudit,
@@ -134,12 +136,21 @@ async fn probe_headers(url: &str) -> Collected<HeaderProbe> {
         .redirect(reqwest::redirect::Policy::limited(5))
         .timeout(std::time::Duration::from_secs(10))
         .user_agent("auditmysite-probe/1.0")
+        // reqwest's own gzip handling removes `Content-Encoding` from the
+        // response, which is the header this probe reads: decode nothing and
+        // name the encodings ourselves.
+        .no_gzip()
         .build()
     else {
         return Collected::Failed(reason::HTTP_REQUEST_FAILED);
     };
 
-    let Ok(resp) = client.get(url).send().await else {
+    let Ok(resp) = client
+        .get(url)
+        .header(reqwest::header::ACCEPT_ENCODING, "gzip, br, zstd")
+        .send()
+        .await
+    else {
         return Collected::Failed(reason::HTTP_REQUEST_FAILED);
     };
     let uses_http2 = matches!(
@@ -731,7 +742,7 @@ pub(crate) mod counter_cases {
         let audit = tokio_test_block_on(audit_resource_cache(&[]));
         assert_eq!(
             audit.state(),
-            crate::audit::collection::CollectionState::Empty
+            crate::contracts::collection::CollectionState::Empty
         );
     }
 
@@ -747,7 +758,7 @@ pub(crate) mod counter_cases {
         let canonical = tokio_test_block_on(check_url_canonicalization("http://localhost/"));
         assert_eq!(
             canonical.state(),
-            crate::audit::collection::CollectionState::NotApplicable
+            crate::contracts::collection::CollectionState::NotApplicable
         );
     }
 
@@ -775,6 +786,43 @@ pub(crate) mod counter_cases {
             hello.windows(3).any(|w| w == b"\x02h2"),
             "ClientHello offers no h2 in ALPN"
         );
+    }
+
+    /// The header probe reports `Content-Encoding` of a compressed answer.
+    /// reqwest's automatic gzip handling strips that header, so the probe saw
+    /// no compression on every gzip site and `has_compression` rested on the
+    /// browser's transfer/decoded size ratio alone, which is empty whenever the
+    /// document comes from the browser cache (e.g. with `Cache-Control: max-age`).
+    #[tokio::test]
+    async fn header_probe_sees_content_encoding() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        tokio::spawn(async move {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            let mut buf = vec![0u8; 4096];
+            let n = socket.read(&mut buf).await.unwrap_or(0);
+            let request = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+            // Compressed only for a client that asks for it, as real servers do.
+            let encoding = if request.contains("accept-encoding: gzip") {
+                "Content-Encoding: gzip\r\n"
+            } else {
+                ""
+            };
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n{encoding}Content-Length: 4\r\nConnection: close\r\n\r\nbody"
+            );
+            let _ = socket.write_all(response.as_bytes()).await;
+        });
+        let Collected::Measured(probe) = probe_headers(&format!("http://127.0.0.1:{port}/")).await
+        else {
+            panic!("probe should be measured");
+        };
+        assert!(probe.compression, "Content-Encoding: gzip must be seen");
     }
 
     /// Tiny HTTP server: `/probe` redirects (301) to `/final`, which answers

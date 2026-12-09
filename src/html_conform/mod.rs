@@ -12,9 +12,7 @@
 //! writes the run-language text; see [`message`].
 
 pub(crate) mod message;
-pub(crate) mod module;
 pub(crate) mod recommendation;
-pub(crate) use module::HtmlConformModule;
 
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
@@ -86,11 +84,11 @@ pub struct HtmlConformFinding {
 /// punitive 0 — mirrors Performance's `metrics_available == 0` "not measured"
 /// treatment.
 /// The serialized live document the conformance check validates.
-pub(crate) static DOCUMENT: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static DOCUMENT: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "html_conform.document",
         module: "html_conform",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -113,7 +111,7 @@ async fn check_blocking(
 
 pub(crate) async fn analyze_html_conform(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<HtmlConformAnalysis> {
     let html = log
         .record(&DOCUMENT, extract_document_html(page).await)
@@ -303,17 +301,17 @@ fn not_measured() -> HtmlConformAnalysis {
 /// `seo::page_health::extract_document_html` — sharing it would mean
 /// exporting it out of `page_health` and threading a new `raw_html` field
 /// through `ModuleContext`/`SnapshotData` for a ~15-line CDP call.
-async fn extract_document_html(page: &Page) -> crate::audit::collection::Collected<String> {
+async fn extract_document_html(page: &Page) -> crate::contracts::collection::Collected<String> {
     let js = include_str!("js/doctype.js");
 
-    crate::audit::collection::evaluate_js_value(page, js).await
+    crate::contracts::collection::evaluate_js_value(page, js).await
 }
 
 /// Counter-cases of [`DOCUMENT`] (#777): no serialized document, no
 /// conformance verdict.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::decode_js_value;
+    use crate::contracts::collection::decode_js_value;
     for input in [
         None,
         Some(serde_json::Value::Null),

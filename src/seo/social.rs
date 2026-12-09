@@ -132,11 +132,11 @@ impl SocialTags {
 }
 
 /// Open Graph / Twitter card script; the SEO score reads it.
-pub(crate) static SOCIAL: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static SOCIAL: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.social",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -144,7 +144,7 @@ pub(crate) static SOCIAL: crate::audit::collection::CollectorSpec =
 /// Extract social media meta tags
 pub async fn extract_social_tags(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SocialTags> {
     info!("Extracting social media tags...");
 
@@ -153,7 +153,7 @@ pub async fn extract_social_tags(
     let parsed = serde_json::Value::Object(
         log.record(
             &SOCIAL,
-            crate::audit::collection::evaluate_js::<crate::audit::collection::JsObject>(
+            crate::contracts::collection::evaluate_js::<crate::contracts::collection::JsObject>(
                 page, js_code,
             )
             .await,
@@ -238,14 +238,16 @@ fn parse_social_tags(parsed: &serde_json::Value) -> (Option<OpenGraph>, Option<T
 /// Counter-cases of [`SOCIAL`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<crate::audit::collection::JsObject>(
+    crate::contracts::collection::assert_js_contract::<crate::contracts::collection::JsObject>(
         serde_json::json!({"og": {}, "twitter": {}}),
     );
     // A failed collection stops the module instead of yielding a default.
     assert!(
-        crate::audit::collection::Collected::<crate::audit::collection::JsObject>::Failed("x")
-            .into_result(&SOCIAL)
-            .is_err()
+        crate::contracts::collection::Collected::<crate::contracts::collection::JsObject>::Failed(
+            "x"
+        )
+        .into_result(&SOCIAL)
+        .is_err()
     );
 }
 

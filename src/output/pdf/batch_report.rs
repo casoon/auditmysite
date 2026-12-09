@@ -114,7 +114,7 @@ pub(super) fn build_batch_report(
         .iter()
         .map(|r| crate::audit::normalized::normalize(r).normalized)
         .collect();
-    let en301549_rollup = crate::wcag::en301549::derive_batch_rollup(
+    let en301549_rollup = crate::audit::annex::en301549::derive_batch_rollup(
         normalized_reports.iter().map(|r| r.findings.as_slice()),
     );
     let failed_en_criteria: std::collections::BTreeSet<String> = normalized_reports

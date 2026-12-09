@@ -8,7 +8,7 @@
 //! exactly one outcome per viewport: ran, or not run with a reason.
 //!
 //! Frame rules need no entries here: a frame runs a subset of the tree and
-//! shared rules (`audit::frames::FRAME_TREE_RULES`, `FRAME_SHARED_RULES`)
+//! shared rules (`audit::frames::FRAME_TREE_RULES`, `FRAME_SHARED_RULES`; the registration check lives in `audit::frames`)
 //! and folds its outcome into the page's `(rule_id, viewport)` entry. What
 //! each audited frame must account for is `audit::frames::expected_frame_rules`
 //! (`audit_scope.frame_rules`), checked per frame and viewport (#778).
@@ -188,17 +188,6 @@ mod tests {
         let a = expected_rules(WcagLevel::A, &filter, false);
         assert!(!ids(&a).contains(REFLOW_RULE.axe_id));
         assert!(!ids(&a).contains(HTML_CONTENT_MODEL_RULE.axe_id));
-    }
-
-    /// The frame pass only runs ids the page registers, so folding its
-    /// outcomes cannot introduce an unexpected one.
-    #[test]
-    fn frame_rules_are_registered_rules() {
-        use crate::audit::frames::{FRAME_SHARED_RULES, FRAME_TREE_RULES};
-        let all = expected_rules(WcagLevel::AAA, &RuleFilterConfig::default(), true);
-        for id in FRAME_TREE_RULES.iter().chain(FRAME_SHARED_RULES) {
-            assert!(ids(&all).contains(id), "{id}");
-        }
     }
 
     #[test]

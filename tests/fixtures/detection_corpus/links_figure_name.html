@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Links whose name comes from a figure</title>
+    <style>
+        body { margin: 0; color: #111111; background: #ffffff; }
+        a { display: inline-block; min-width: 44px; min-height: 44px; }
+    </style>
+</head>
+<body>
+<header>
+    <a href="#main">Skip to main content</a>
+    <nav aria-label="Main"><a href="#main" aria-current="page">Overview</a></nav>
+</header>
+    <main id="main">
+        <h1>Link names from a figure inside the link</h1>
+        <p>Chrome leaves these links without a name; accname 1.2 step 2F names them from every
+           child, the figure included.</p>
+        <a id="figure-img" href="/home">
+            <figure>
+                <img alt="Go to the home page" width="64" height="64"
+                     src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+            </figure>
+        </a>
+        <a id="figure-text" href="/service">
+            <figure>
+                <img alt="" width="64" height="64"
+                     src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+                <p>Service and repairs</p>
+            </figure>
+        </a>
+        <a id="figure-empty" href="/nothing">
+            <figure>
+                <img alt="" width="64" height="64"
+                     src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+            </figure>
+        </a>
+        <a id="figure-hidden" href="/hidden">
+            <figure>
+                <span style="display: none">Hidden by CSS</span>
+            </figure>
+        </a>
+    </main>
+<footer><p>Corpus page</p></footer>
+</body>
+</html>

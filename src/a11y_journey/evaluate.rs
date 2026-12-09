@@ -11,10 +11,10 @@
 //! - missing focus indicator (no outline / box-shadow / border on :focus)
 //! - tab order vs. DOM order (`tab_walk_order`, separate evaluator)
 
-use crate::accessibility::{FocusIndicatorStatus, FocusSnapshot};
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyTrace,
 };
+use crate::accessibility::{FocusIndicatorStatus, FocusSnapshot};
 use crate::taxonomy::Severity;
 
 /// Evaluate a tab-walk trace and its per-step focus snapshots.
@@ -261,7 +261,7 @@ pub fn tab_walk_order(trace: &JourneyTrace, dom_order: &[String]) -> Vec<Interac
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audit::normalized::JourneyStep;
+    use crate::a11y_journey::finding::JourneyStep;
 
     fn step_tab(selector: &str, label: &str) -> JourneyStep {
         JourneyStep {

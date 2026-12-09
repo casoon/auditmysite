@@ -322,11 +322,11 @@ impl SchemaType {
 }
 
 /// Structured data script (JSON-LD, microdata, RDFa).
-pub(crate) static STRUCTURED_DATA: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static STRUCTURED_DATA: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.structured_data",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: false,
     };
@@ -334,7 +334,7 @@ pub(crate) static STRUCTURED_DATA: crate::audit::collection::CollectorSpec =
 /// Detect structured data on a page
 pub async fn detect_structured_data(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<StructuredData> {
     info!("Detecting structured data...");
 
@@ -343,7 +343,7 @@ pub async fn detect_structured_data(
     let parsed = serde_json::Value::Object(
         log.record(
             &STRUCTURED_DATA,
-            crate::audit::collection::evaluate_js::<crate::audit::collection::JsObject>(
+            crate::contracts::collection::evaluate_js::<crate::contracts::collection::JsObject>(
                 page, js_code,
             )
             .await,
@@ -597,14 +597,16 @@ fn structural_issue(
 /// Counter-cases of [`STRUCTURED_DATA`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<crate::audit::collection::JsObject>(
+    crate::contracts::collection::assert_js_contract::<crate::contracts::collection::JsObject>(
         serde_json::json!({"jsonLd": []}),
     );
     // A failed collection stops the module instead of yielding a default.
     assert!(
-        crate::audit::collection::Collected::<crate::audit::collection::JsObject>::Failed("x")
-            .into_result(&STRUCTURED_DATA)
-            .is_err()
+        crate::contracts::collection::Collected::<crate::contracts::collection::JsObject>::Failed(
+            "x"
+        )
+        .into_result(&STRUCTURED_DATA)
+        .is_err()
     );
 }
 

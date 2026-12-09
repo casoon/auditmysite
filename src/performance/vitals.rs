@@ -7,7 +7,7 @@ use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};
 
-use crate::audit::collection::{
+use crate::contracts::collection::{
     evaluate_js, Collected, CollectionLog, CollectionMethod, CollectorSpec,
 };
 use crate::error::{AuditError, Result};
@@ -601,7 +601,7 @@ pub async fn extract_web_vitals(page: &Page, log: &CollectionLog) -> Result<WebV
         Err(e) => {
             log.record(
                 &CDP_METRICS,
-                Collected::<()>::Failed(crate::audit::collection::reason::CDP_COMMAND_FAILED),
+                Collected::<()>::Failed(crate::contracts::collection::reason::CDP_COMMAND_FAILED),
             );
             return Err(AuditError::CdpError(format!(
                 "Failed to get metrics: {}",
@@ -844,7 +844,7 @@ pub fn validate_metrics(vitals: &WebVitals) -> Vec<String> {
 /// leaves them unsupported; the script result decodes strictly.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::{assert_js_contract, CollectionState};
+    use crate::contracts::collection::{assert_js_contract, CollectionState};
     assert_js_contract::<RawObservers>(serde_json::json!({
         "lcp": 0, "longTasks": [], "tbtAvailable": true, "cls": 0,
         "clsAvailable": true, "clsShifts": [], "inpDuration": 0

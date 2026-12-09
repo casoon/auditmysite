@@ -511,10 +511,10 @@ fn export_status(records: &mut Vec<Value>, lang: &str, i18n: &I18n) {
                 .normalized
         })
         .collect();
-    let rollup = crate::wcag::en301549::derive_batch_rollup(
+    let rollup = crate::audit::annex::en301549::derive_batch_rollup(
         normalized.iter().map(|r| r.findings.as_slice()),
     );
-    let empty_rollup = crate::wcag::en301549::derive_batch_rollup(std::iter::empty());
+    let empty_rollup = crate::audit::annex::en301549::derive_batch_rollup(std::iter::empty());
     let all_criteria: std::collections::BTreeSet<String> =
         rollup.iter().map(|r| r.clause.wcag.to_string()).collect();
     let none = std::collections::BTreeSet::new();

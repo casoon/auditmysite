@@ -5,18 +5,18 @@
 //! `en301549.rs`; both sit in the appendix.
 //!
 //! Pure re-projection of already-computed findings — no new detection, see
-//! the module doc on `wcag::bik_guide`.
+//! the module doc on `audit::annex::bik_guide`.
 
 use crate::output::localized::is_english;
 use renderreport::components::advanced::SectionHeaderSplit;
 use renderreport::components::text::Label;
 use renderreport::components::{AuditTable, TableColumn, TagCloud};
 
+use crate::audit::annex::bik_guide::{derive_bik_chapters, BikChapterStatus, BIK_GUIDE_SOURCE};
 use crate::audit::normalized::{AccessibilityAssessment, InteractiveFinding, NormalizedFinding};
 use crate::i18n::I18n;
 use crate::screen_reader::SrAuditIssue;
 use crate::seo::SeoIssue;
-use crate::wcag::bik_guide::{derive_bik_chapters, BikChapterStatus, BIK_GUIDE_SOURCE};
 
 /// Render the BIK-für-Alle chapter mapping. Structure: intro -> a findings
 /// table for chapters with at least one mapped finding -> a "checked, clean"

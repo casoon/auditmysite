@@ -10,7 +10,6 @@ pub mod interpretation;
 pub mod issue;
 pub mod issues;
 pub(crate) mod meta;
-pub mod module;
 pub mod page_health;
 pub mod profile;
 pub mod robots;
@@ -22,9 +21,6 @@ pub mod schema_rules;
 pub mod serp;
 pub(crate) mod social;
 pub mod technical;
-pub mod topics;
-
-pub use module::SeoModule;
 
 pub use headings::{analyze_heading_structure, HeadingInfo, HeadingStructure};
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};
@@ -37,7 +33,7 @@ pub use page_health::{
     analyze_page_health, html_validation_issue, HtmlValidationKind, PageHealthAnalysis,
     UrlCanonicalizationCheck,
 };
-pub use profile::{build_content_profile, SeoContentProfile};
+pub use profile::{average_page_semantic_score, build_content_profile, SeoContentProfile};
 pub use robots::{audit_robots_txt, infer_robots_policy, BotClass, RobotsAudit, RobotsGroup};
 pub use schema::{detect_structured_data, SchemaType, StructuredData};
 pub use schema_fit::{
@@ -51,10 +47,6 @@ pub use schema_rules::{
 pub use serp::{build_serp_analysis, SerpAnalysis, SerpSignal, SerpSignalStatus};
 pub use social::{extract_social_tags, OpenGraph, SocialTags, TwitterCard};
 pub use technical::{analyze_technical_seo, is_optional_hint, TechnicalSeo};
-pub use topics::{
-    average_page_semantic_score, derive_domain_topics, derive_topic_overlap_pairs,
-    extract_page_topics,
-};
 
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
@@ -113,7 +105,7 @@ pub const INDEXABILITY_BLOCKER_CAP: u32 = 39;
 /// intended noindex page is not an SEO defect.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexabilityCheck {
-    pub expectation: crate::audit::finding_contract::IndexabilityExpectation,
+    pub expectation: crate::contracts::indexability::IndexabilityExpectation,
     /// The robots meta tag carries `noindex`.
     pub noindex: bool,
     /// Meant to be indexed, but `noindex`: a technical blocker that caps the
@@ -124,7 +116,7 @@ pub struct IndexabilityCheck {
 impl IndexabilityCheck {
     pub fn assess(
         technical: &TechnicalSeo,
-        expectation: crate::audit::finding_contract::IndexabilityExpectation,
+        expectation: crate::contracts::indexability::IndexabilityExpectation,
     ) -> Self {
         let noindex = technical
             .robots_meta
@@ -146,7 +138,7 @@ impl IndexabilityCheck {
 pub async fn analyze_seo(
     page: &Page,
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SeoAnalysis> {
     // Extract all SEO data in parallel where possible
     let meta = extract_meta_tags(page, log).await?;
@@ -235,7 +227,7 @@ pub async fn analyze_seo(
 /// (#780).
 pub(crate) fn rescore(
     seo: &mut SeoAnalysis,
-    expectation: crate::audit::finding_contract::IndexabilityExpectation,
+    expectation: crate::contracts::indexability::IndexabilityExpectation,
 ) {
     seo.indexability = IndexabilityCheck::assess(&seo.technical, expectation);
     let score = calculate_seo_score(

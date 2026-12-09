@@ -11,6 +11,7 @@ mod finding_group;
 mod helpers;
 mod modules;
 mod single;
+mod topics;
 
 pub use batch::{
     build_batch_presentation, build_batch_presentation_with_locale,

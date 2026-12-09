@@ -219,11 +219,11 @@ pub(crate) fn long_heading(level: u8, length: usize, excerpt: &str, en: bool) ->
 }
 
 /// Heading outline script; the SEO score reads it.
-pub(crate) static HEADINGS: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static HEADINGS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.headings",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 3,
         scoring: true,
     };
@@ -231,7 +231,7 @@ pub(crate) static HEADINGS: crate::audit::collection::CollectorSpec =
 /// Analyze heading structure of a page
 pub async fn analyze_heading_structure(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<HeadingStructure> {
     info!("Analyzing heading structure...");
 
@@ -240,7 +240,7 @@ pub async fn analyze_heading_structure(
     let headings: Vec<HeadingInfo> = log
         .record(
             &HEADINGS,
-            crate::audit::collection::evaluate_js(page, js_code).await,
+            crate::contracts::collection::evaluate_js(page, js_code).await,
         )
         .empty_if(Vec::is_empty)
         .into_result(&HEADINGS)?;
@@ -396,10 +396,10 @@ pub(crate) fn apply_shared_findings(
 /// Counter-cases of [`HEADINGS`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<Vec<HeadingInfo>>(serde_json::json!([]));
+    crate::contracts::collection::assert_js_contract::<Vec<HeadingInfo>>(serde_json::json!([]));
     // A failed collection stops the module instead of yielding a default.
     assert!(
-        crate::audit::collection::Collected::<Vec<HeadingInfo>>::Failed("x")
+        crate::contracts::collection::Collected::<Vec<HeadingInfo>>::Failed("x")
             .into_result(&HEADINGS)
             .is_err()
     );

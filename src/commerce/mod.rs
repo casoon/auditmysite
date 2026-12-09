@@ -26,10 +26,6 @@
 //! never claims no such function exists on the page, only that none was
 //! identified via the tracked `autocomplete` signal.
 
-pub(crate) mod module;
-
-pub(crate) use module::CommerceModule;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

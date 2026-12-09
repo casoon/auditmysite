@@ -312,11 +312,11 @@ pub(super) fn render_batch_unaudited_urls(
 /// `wcag::en301549::derive_batch_rollup`). Opt-in only via `--annex en301549`.
 pub(super) fn render_batch_en301549_rollup(
     mut builder: renderreport::engine::ReportBuilder,
-    rollup: &[crate::wcag::en301549::BatchClauseRollup],
+    rollup: &[crate::audit::annex::en301549::BatchClauseRollup],
     failed_en_criteria: &std::collections::BTreeSet<String>,
     i18n: &I18n,
 ) -> renderreport::engine::ReportBuilder {
-    use crate::wcag::en301549::ClauseStatus;
+    use crate::audit::annex::en301549::ClauseStatus;
 
     let en = is_english(i18n);
     builder = builder.add_component(

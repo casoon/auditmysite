@@ -12,14 +12,12 @@ pub mod findings;
 pub mod first_visit;
 #[cfg(test)]
 pub(crate) mod fixtures;
-pub mod module;
 #[cfg(test)]
 pub(crate) mod text_export;
 #[cfg(test)]
 mod text_guard;
 
 pub use aggregate::{aggregate_privacy, PrivacyBatchAggregate};
-pub use module::PrivacyModule;
 
 pub use first_visit::{
     collect_first_visit, CaptureProfile, CapturedCookie, CapturedLink, CapturedRequest,
