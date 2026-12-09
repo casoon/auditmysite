@@ -194,18 +194,31 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
     findings
 }
 
+/// A heading text short enough for a finding line.
+fn shorten(text: &str) -> String {
+    let mut out: String = text.chars().take(40).collect();
+    if text.chars().count() > 40 {
+        out.push('…');
+    }
+    out
+}
+
 fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
     let mut findings = Vec::new();
-    let mut headings = tree.headings();
+    // Document order: `headings()` walks the tree in it. Sorting by `node_id`
+    // compared the ids as text ("10" < "2") and scrambled the outline, which
+    // produced level skips the page does not have (#1309).
+    let headings = tree.headings();
 
     if headings.is_empty() {
         return findings;
     }
 
-    // Sort by DOM order via node_id (lexicographic is approximate but sufficient).
-    headings.sort_by_key(|h| h.node_id.as_str());
-
-    let levels: Vec<u8> = headings.iter().filter_map(|h| h.heading_level()).collect();
+    let outline: Vec<(u8, &str)> = headings
+        .iter()
+        .filter_map(|h| Some((h.heading_level()?, h.name.as_deref().unwrap_or("").trim())))
+        .collect();
+    let levels: Vec<u8> = outline.iter().map(|(l, _)| *l).collect();
 
     // Check: no h1.
     if !levels.contains(&1) {
@@ -240,20 +253,25 @@ fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
     }
 
     // Check: level skips (e.g. h1 -> h3 without h2).
-    let mut skips: Vec<(u8, u8)> = Vec::new();
-    let mut prev: u8 = 0;
-    for &level in &levels {
-        if level > prev.saturating_add(1) && prev != 0 {
-            skips.push((prev, level));
+    let mut skips: Vec<&[(u8, &str)]> = Vec::new();
+    for pair in outline.windows(2) {
+        if pair[1].0 > pair[0].0 + 1 {
+            skips.push(pair);
         }
-        prev = level;
     }
 
     if !skips.is_empty() {
         let examples: Vec<_> = skips
             .iter()
             .take(3)
-            .map(|(from, to)| format!("H{from}→H{to}"))
+            .map(|pair| {
+                let ((from, from_text), (to, to_text)) = (pair[0], pair[1]);
+                format!(
+                    "H{from} '{}' → H{to} '{}'",
+                    shorten(from_text),
+                    shorten(to_text)
+                )
+            })
             .collect();
         findings.push(InteractiveFinding::new(
             "HeadingOutline",
@@ -473,6 +491,38 @@ mod tests {
         assert!(findings
             .iter()
             .any(|f| f.category == "HeadingOutline" && f.message.contains("no H1")));
+    }
+
+    #[test]
+    fn heading_outline_follows_document_order_not_the_node_id_text() {
+        // Ids as text sort "1" < "10" < "11" < "9": by id the outline would read
+        // H1, H3, H3, H2 and report an H1→H3 skip the page does not have (#1309).
+        let with_id = |id: &str, level: u8, name: &str| AXNode {
+            node_id: id.to_string(),
+            ..make_heading(level, name)
+        };
+        let tree = tree_from(vec![
+            with_id("1", 1, "Mars"),
+            with_id("9", 2, "Overview"),
+            with_id("10", 3, "Moons"),
+            with_id("11", 3, "Orbit"),
+        ]);
+        let findings = check_heading_outline(&tree);
+        assert!(!findings
+            .iter()
+            .any(|f| matches!(f.kind, InteractiveFindingKind::HeadingLevelSkip)));
+    }
+
+    #[test]
+    fn heading_level_skip_names_both_headings() {
+        let tree = tree_from(vec![make_heading(1, "Mars"), make_heading(3, "Moons")]);
+        let findings = check_heading_outline(&tree);
+        let skip = findings
+            .iter()
+            .find(|f| matches!(f.kind, InteractiveFindingKind::HeadingLevelSkip))
+            .expect("skip");
+        let examples = skip.values.examples.as_deref().unwrap_or_default();
+        assert!(examples.contains("H1 'Mars' → H3 'Moons'"), "{examples}");
     }
 
     #[test]
