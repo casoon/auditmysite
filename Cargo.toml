@@ -80,7 +80,7 @@ html5ever = "0.40"
 markup5ever_rcdom = "0.40"
 
 # Deep HTML5 spec-conformance checking (RelaxNG + Schematron), scored module
-html-conform = "0.9.0"
+html-conform = "0.9.2"
 
 # i18n (Project Fluent)
 fluent-bundle = "0.16"
