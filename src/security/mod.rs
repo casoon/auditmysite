@@ -120,6 +120,12 @@ pub(crate) static DOCUMENT_MATCH: crate::contracts::collection::CollectorSpec =
         scoring: true,
     };
 
+/// The `User-Agent` of the header probe, the one the other probes send.
+/// Without any, many WAFs answer 403 or 404 although the browser got 200
+/// (otto.de, postbank.de, microsoft.com, hamburg.de), and the security
+/// module went unmeasured for those sites.
+const PROBE_USER_AGENT: &str = "auditmysite-probe/1.0";
+
 /// Fetch the response whose headers are analysed: `HEAD`, and `GET` when
 /// `HEAD` fails or is rejected (405, 403, …). A request that does not
 /// complete, times out or ends in an error status is no measurement — an
@@ -129,7 +135,12 @@ pub(crate) async fn fetch_headers(
     url: &str,
 ) -> crate::contracts::collection::Collected<(HeaderMap, HeaderFetch)> {
     use crate::contracts::collection::Collected;
-    let head = client.head(url).send().await;
+    use reqwest::header::USER_AGENT;
+    let head = client
+        .head(url)
+        .header(USER_AGENT, PROBE_USER_AGENT)
+        .send()
+        .await;
     let head_status = match &head {
         Ok(response) if response.status().is_success() => None,
         Ok(response) => Some(response.status().as_u16()),
@@ -137,7 +148,12 @@ pub(crate) async fn fetch_headers(
     };
     let (method, response) = match head {
         Ok(response) if response.status().is_success() => ("HEAD", response),
-        _ => match client.get(url).send().await {
+        _ => match client
+            .get(url)
+            .header(USER_AGENT, PROBE_USER_AGENT)
+            .send()
+            .await
+        {
             Ok(response) => ("GET", response),
             Err(error) if error.is_timeout() => return Collected::Failed("http_timeout"),
             Err(error) if error.is_connect() => return Collected::Failed("http_connect_failed"),
@@ -1752,6 +1768,31 @@ pub(crate) fn counter_cases() {
         reason(&fetch(&format!("{forbidden}/"))),
         "http_error_status"
     );
+
+    // A WAF that turns away requests without a User-Agent: the probe names
+    // itself, so the site's own answer is analysed.
+    let ua_gate = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+                let answer = if request.contains("\r\nuser-agent: auditmysite-probe/") {
+                    status(200, "X-Frame-Options: DENY\r\n")
+                } else {
+                    status(403, "")
+                };
+                let _ = stream.write_all(answer.unwrap().as_bytes());
+            }
+        });
+        base
+    };
+    let collected = fetch(&format!("{ua_gate}/"));
+    assert_eq!(collected.state(), CollectionState::Measured);
+    let (headers, _) = collected.into_value().unwrap();
+    assert_eq!(headers.get("x-frame-options").unwrap(), "DENY");
 
     // Redirect: the final URL is recorded; its scheme is the transport.
     let redirect = serve(vec![

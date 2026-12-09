@@ -219,5 +219,6 @@ pub(super) fn build(
         backend_ids: walk.backend_ids,
         ax: index_ax_tree(ax_tree),
         layout,
-    })
+    }
+    .with_spec_names_for_figure_links())
 }

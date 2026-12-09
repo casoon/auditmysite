@@ -1,0 +1,16 @@
+{
+  "case": "links_figure_name_sr",
+  "screen_reader_bfsg_verdict": "no_violations_found",
+  "expectations": [
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-img",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-text",
+      "verdict": "pass"
+    }
+  ]
+}
