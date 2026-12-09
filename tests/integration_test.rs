@@ -3423,3 +3423,48 @@ async fn batch_runs_requested_privacy_check_body() {
     assert_eq!(privacy.checks.len(), 6);
     assert!(privacy.findings.iter().all(|f| !f.message.is_empty()));
 }
+
+/// #1308: the LCP image candidate competes with the text of the viewport. A
+/// small lazy icon beside a large lead paragraph is no LCP image; a lazy
+/// image that is the largest thing on the page is.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn lcp_image_candidate_loses_against_larger_text() {
+    const PIXEL: &str = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+    let page_with = |img: &str, lead: &str| {
+        format!(
+            "<!DOCTYPE html><html lang=\"en\"><head><title>t</title></head><body style=\"margin:0\">\
+             {img}<p style=\"font-size:32px;width:900px;margin:0\">{lead}</p></body></html>"
+        )
+    };
+    let lead = "A long lead paragraph that fills a large block of the first viewport. ".repeat(12);
+    let icon =
+        format!("<img src=\"{PIXEL}\" width=\"52\" height=\"52\" loading=\"lazy\" alt=\"\">");
+    let hero =
+        format!("<img src=\"{PIXEL}\" width=\"1200\" height=\"600\" loading=\"lazy\" alt=\"\">");
+
+    let manager = ci_browser().await;
+    let mut seen = Vec::new();
+    for html in [page_with(&icon, &lead), page_with(&hero, "Short")] {
+        let fixture = common::fixture_server::serve_html(html);
+        let page = manager.new_page().await.expect("New page failed");
+        manager
+            .navigate(&page, &fixture.url)
+            .await
+            .expect("Navigation failed");
+        let analysis = auditmysite::seo::page_health::analyze_page_health(
+            &page,
+            &fixture.url,
+            &auditmysite::audit::collection::CollectionLog::new(),
+        )
+        .await
+        .expect("page health");
+        fixture.stop();
+        seen.push(analysis.lcp_image_lazy_loaded);
+    }
+    assert_eq!(
+        seen,
+        [false, true],
+        "icon vs. lead text, then lazy hero vs. short text"
+    );
+}

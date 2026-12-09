@@ -207,14 +207,38 @@
                 .filter(Boolean)
         )).slice(0, 30);
 
+        // Part of a box inside the viewport, in px²
+        const visibleArea = rect => {
+            const w = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+            const h = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+            return w > 0 && h > 0 ? w * h : 0;
+        };
         // LCP image candidate: largest visible img by display area
         let lcpImg = null, lcpArea = 0;
         document.querySelectorAll('img[src]').forEach(img => {
             const rect = img.getBoundingClientRect();
             if (rect.top < 0 || rect.top > window.innerHeight) return;
-            const area = rect.width * rect.height;
+            const area = visibleArea(rect);
             if (area > lcpArea) { lcpArea = area; lcpImg = img; }
         });
+        // Text can be the LCP too (#1308): the largest text block in the
+        // viewport competes with the image by painted area, as in Chrome's
+        // LCP selection. A smaller image is no LCP candidate then.
+        let textArea = 0;
+        if (lcpImg) {
+            const walker = document.createTreeWalker(document.body || document, NodeFilter.SHOW_TEXT);
+            const seen = new Set();
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                const el = node.parentElement;
+                if (!el || seen.has(el) || !node.textContent.trim()) continue;
+                const cs = getComputedStyle(el);
+                if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+                seen.add(el);
+                textArea = Math.max(textArea, visibleArea(el.getBoundingClientRect()));
+            }
+            if (textArea > lcpArea) lcpImg = null;
+        }
         if (lcpImg) {
             const lcpSrc = lcpImg.src;
             const hasPreload = [...preloadHrefs].some(h => h === lcpSrc);
