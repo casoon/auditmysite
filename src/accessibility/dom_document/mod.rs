@@ -17,7 +17,9 @@
 //! Rolle und Accessible Name kommen hier aus Chromes echtem
 //! Accessibility-Tree, nicht aus einer Nachrechnung. [`CdpDocument`] erfüllt
 //! [`Semantics`] deshalb über die nativen Werte; das `accname`-Crate ist der
-//! Ersatz für Hosts *ohne* nativen Tree und wird hier bewusst nicht benutzt.
+//! Ersatz für Hosts *ohne* nativen Tree. Hier springt es an genau einer Stelle
+//! ein: Chrome lässt beim Namen eines Links aus seinem Inhalt ein `<figure>`
+//! darin aus (siehe `CdpDocument::with_spec_names_for_figure_links`).
 //!
 //! # Wie die beiden Bäume zusammenfinden
 //!
@@ -87,6 +89,9 @@ struct AxFacts {
     /// Chromes eigene, feinere Angabe der Namensquelle, sofern mitgegeben
     /// (siehe [`CdpDocument::with_chrome_name_sources`]).
     chrome_name_source: Option<String>,
+    /// The accname 1.2 name where Chrome leaves a link with a `<figure>`
+    /// inside nameless (see `CdpDocument::with_spec_names_for_figure_links`).
+    spec_name: Option<String>,
     ignored: bool,
     /// Ignored together with everything below it (`inert`, a modal dialog,
     /// `aria-hidden`, not rendered) — not merely a node Chrome leaves out
@@ -257,6 +262,84 @@ impl CdpDocument {
     fn facts(&self, node: ArenaNode<'_>) -> Option<&AxFacts> {
         self.ax.get(&self.backend_node_id(node)?)
     }
+
+    /// Chrome's own accessible name, without the accname fallback that
+    /// [`Semantics::accessible_name`] applies. For the comparison with Chrome
+    /// (`accname_diff`), not for rules.
+    pub fn chrome_name(&self, node: ArenaNode<'_>) -> Option<String> {
+        self.facts(node)?.name.clone()
+    }
+
+    /// Writes the names of `with_spec_names_for_figure_links` into
+    /// the AX tree this document was built from, so every reader of the
+    /// tree (AX rules, screen-reader view, cached snapshot) gets the same
+    /// name as the shared rules. The name source becomes `contents`.
+    pub fn write_spec_names_into(&self, tree: &mut AXTree) {
+        for facts in self.ax.values() {
+            let Some(name) = &facts.spec_name else {
+                continue;
+            };
+            if let Some(node) = tree.nodes.get_mut(&facts.ax_node_id) {
+                node.name = Some(name.clone());
+                node.name_source = Some(NameSource::Contents);
+            }
+        }
+    }
+
+    /// Gives a link that Chrome leaves without a name the accname 1.2 name
+    /// when a `<figure>` inside it carries the name.
+    ///
+    /// Chrome computes the name from content of a link without descending into
+    /// a `<figure>`: `<a href><figure><img alt="Home"></figure></a>` has an
+    /// empty name in Chrome's tree, so `links/name-missing` reported a
+    /// critical violation (kth.se logo link, the auto-birne.de tiles).
+    /// accname 1.2 step 2F computes the text alternative of every child,
+    /// whatever its role, and names the link "Home". Only this verified
+    /// divergence is replaced: any other empty Chrome name stays as it is, and
+    /// without layout styles nothing is replaced, since the name would then
+    /// include content hidden by CSS.
+    pub(super) fn with_spec_names_for_figure_links(mut self) -> Self {
+        let names: Vec<(i64, String)> = {
+            let Some(rendered) = self.rendered() else {
+                return self;
+            };
+            let ids = accname::IdIndex::build(self.root());
+            let mut names = Vec::new();
+            let mut stack = vec![self.root()];
+            while let Some(node) = stack.pop() {
+                stack.extend(node.children());
+                if node.kind() != NodeKind::Element
+                    || self.role(node).as_deref() != Some("link")
+                    || self
+                        .facts(node)
+                        .is_none_or(|f| f.name.as_deref().is_some_and(|n| !n.trim().is_empty()))
+                    || !has_figure_descendant(node)
+                {
+                    continue;
+                }
+                let Some(name) =
+                    accname::name_rendered(&rendered, node, &ids).filter(|n| !n.trim().is_empty())
+                else {
+                    continue;
+                };
+                names.extend(self.backend_node_id(node).map(|b| (b, name)));
+            }
+            names
+        };
+        for (backend, name) in names {
+            if let Some(facts) = self.ax.get_mut(&backend) {
+                facts.spec_name = Some(name);
+            }
+        }
+        self
+    }
+}
+
+fn has_figure_descendant(node: ArenaNode<'_>) -> bool {
+    node.children().any(|child| {
+        child.kind() == NodeKind::Element
+            && (child.local_name() == "figure" || has_figure_descendant(child))
+    })
 }
 
 /// Chromes Rolle als ARIA-Rolle, wie die geteilten Regeln sie erwarten.
@@ -303,11 +386,16 @@ impl Semantics for CdpDocument {
     }
 
     fn accessible_name<'n>(&'n self, node: Self::N<'n>) -> Option<String> {
-        self.facts(node)?.name.clone()
+        let facts = self.facts(node)?;
+        facts.spec_name.clone().or_else(|| facts.name.clone())
     }
 
     fn name_source<'n>(&'n self, node: Self::N<'n>) -> Option<SharedNameSource> {
-        self.facts(node)?.name_source
+        let facts = self.facts(node)?;
+        if facts.spec_name.is_some() {
+            return Some(SharedNameSource::Contents);
+        }
+        facts.name_source
     }
 
     /// Chromes berechnete Beschreibung aus dem AX-Baum, wie zuvor die lokale
@@ -389,6 +477,7 @@ fn index_ax_tree(ax_tree: &AXTree) -> HashMap<i64, AxFacts> {
                 name_source: node.name_source.and_then(map_name_source),
                 description: node.description.clone(),
                 chrome_name_source: None,
+                spec_name: None,
                 ignored: node.ignored,
                 excludes_subtree: node.ignored
                     && node

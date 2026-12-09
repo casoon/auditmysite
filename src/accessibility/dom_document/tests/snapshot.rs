@@ -464,6 +464,50 @@ fn svg_text_wird_mit_fill_gemalt() {
     );
 }
 
+/// Ein klebender Kopfbereich über einer ebenfalls klebenden dunklen Bühne
+/// (geographia.eu, #1304): Der Text des Kopfbereichs liegt auf der Bühne, nicht
+/// auf dem hellen Hintergrund des Vorfahren `body`; der Hintergrund ist
+/// unbestimmt. Ohne `sticky` als positionierten Fall maß die Regel hellen Text
+/// gegen `body` (1,04:1).
+#[test]
+fn klebender_kopf_ueber_klebender_buehne_macht_den_hintergrund_unbestimmbar() {
+    let sticky_buehne = mit(
+        werte("block", "rgb(0, 0, 0)", "rgb(6, 26, 44)", "none"),
+        "position",
+        "sticky",
+    );
+    let kopf = mit(
+        werte("block", "rgb(245, 248, 246)", "rgba(0, 0, 0, 0)", "none"),
+        "position",
+        "sticky",
+    );
+    let body = werte("block", "rgb(0, 0, 0)", "rgb(241, 243, 239)", "none");
+    let link = werte("inline", "rgb(245, 248, 246)", "rgba(0, 0, 0, 0)", "none");
+    let hintergrund = |kopf: [&str; 37], buehne: [&str; 37]| {
+        let snapshot = snapshot_mit_stilen(
+            &[-1, 0, 1, 1, 2, 4],
+            &[9, 1, 1, 1, 1, 3],
+            &[
+                (1, &body, [0.0, 0.0, 800.0, 600.0]),
+                (2, &kopf, [12.0, 8.0, 780.0, 56.0]),
+                (3, &buehne, [12.0, 12.0, 780.0, 500.0]),
+                (4, &link, [20.0, 20.0, 80.0, 20.0]),
+                (5, &link, [20.0, 20.0, 40.0, 20.0]),
+            ],
+        );
+        LayoutStyles::from_snapshot(&snapshot).by_backend[&5]
+            .style
+            .background_color
+    };
+    assert_eq!(hintergrund(kopf, sticky_buehne), None);
+    let im_fluss = mit(kopf, "position", "static");
+    let buehne_im_fluss = mit(sticky_buehne, "position", "static");
+    assert!(
+        hintergrund(im_fluss, buehne_im_fluss).is_some(),
+        "zwei Geschwister im Fluss liegen nebeneinander"
+    );
+}
+
 /// Abgetastet wird nur Text ohne bestimmbaren Hintergrund, der ganz im
 /// Dokument bis zur Tiefengrenze liegt, weder verborgen noch überdeckt ist
 /// — die größten Kästen zuerst; das Foto umschließt genau sie.
