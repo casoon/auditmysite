@@ -13,7 +13,7 @@ use crate::wcag::{self, Violation, WcagResults};
 
 pub(super) async fn run_rules(
     page: &Page,
-    snapshot: &SnapshotData,
+    snapshot: &mut SnapshotData,
     config: &PipelineConfig,
     viewport_label: &'static str,
     evidence_budget: &mut crate::accessibility::ElementEvidenceBudget,
@@ -63,6 +63,13 @@ pub(super) async fn run_rules(
         .as_ref()
         .map_err(|e| e.to_string())
         .and_then(|c| c.document(&snapshot.ax_tree).map_err(|e| e.to_string()));
+    // The names Chrome leaves empty where accname 1.2 names the node (a link
+    // around a `<figure>`) go into the captured tree as well, so the AX rules,
+    // the screen-reader view and the cached snapshot read the same name as
+    // the shared rules.
+    if let Ok(doc) = &doc {
+        doc.write_spec_names_into(&mut snapshot.ax_tree);
+    }
 
     // Audit exclusions (#645) are applied per rule, before each rule's
     // outcome is counted — so `rule_outcomes[].findings` matches the report,
