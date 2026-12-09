@@ -234,37 +234,6 @@ jobs:
       - name: Run mocked integration tests
         run: cargo test --test integration_mocked --no-default-features -- --nocapture
 
-  coverage:
-    name: Coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    if: ${{ (!inputs.suites || inputs.suites == 'all') && !startsWith(github.ref, 'refs/tags/') }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-name: cargo-coverage
-
-      - name: Install cargo-tarpaulin
-        run: cargo install cargo-tarpaulin --version 0.37.5 --locked
-
-      - name: Measure coverage (unit tests + mocked integration)
-        run: >
-          cargo tarpaulin
-          --no-default-features
-          --tests
-          --timeout 300
-          --exclude-files 'src/output/*' 'src/i18n/*'
-          --out xml
-          --output-dir coverage/
-
-      - name: Upload to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: coverage/cobertura.xml
-          fail_ci_if_error: false
-
   browser-smoke:
     name: Browser Integration Tests (E2E)
     runs-on: ubuntu-latest
@@ -448,10 +417,12 @@ jobs:
   # tag run, as #783 asked: moving it to a weekly run would let a release ship
   # without it. The contract gate itself (tests/rule_contract_gate.rs) runs in
   # every `cargo test` above.
-  # One mutation takes about two minutes on a runner (v2.1.0: 118 mutations in
-  # four shards, 58 to 70 minutes each), so `--shard K/N` splits the sorted
-  # list round-robin into eight jobs that together cover every mutation once.
-  # With eight the shards take about as long as the E2E job (22 to 33 minutes).
+  # A shard spends about six minutes on its first mutation (the first build)
+  # and two to three on every further one (2.3.0: 127 mutations in eight
+  # shards, 34 to 46 minutes each, longer than the 30-minute E2E job), so
+  # `--shard K/N` splits the sorted list round-robin into sixteen jobs that
+  # together cover every mutation once, eight mutations per shard, about
+  # 22 to 28 minutes: shorter than the E2E job, which then sets the wall time.
   #
   # The tag run does not repeat what the pre-tag dispatch already proved:
   # `mutation-coverage` looks for a successful dispatch of this workflow whose
@@ -459,7 +430,10 @@ jobs:
   # in CHANGELOG.md, README.md or CLAUDE.md. Found: the shards are skipped here
   # and the gate is that earlier run. Not found, or any error: the shards run
   # in the tag run exactly as before, so the gate can never be skipped without
-  # a green run on the same code.
+  # a green run on the same code. Usually the tag run never gets here:
+  # release.yml's `qa-proof` skips this whole workflow when the same dispatch
+  # passed every job within 72 hours. This job is the fallback for a dispatch
+  # that only proves the shards (older, or another job not green).
   mutation-coverage:
     name: Detector mutation coverage
     if: ${{ (!inputs.suites || inputs.suites == 'all') && startsWith(github.ref, 'refs/tags/') }}
@@ -480,7 +454,7 @@ jobs:
         run: python3 scripts/check-mutation-coverage.py
 
   mutation-check:
-    name: Detector mutation check ${{ matrix.shard }}/8
+    name: Detector mutation check ${{ matrix.shard }}/16
     needs: [mutation-coverage]
     # always(): on a dispatch `mutation-coverage` is skipped, which would skip this job too.
     if: ${{ always() && (!inputs.suites || inputs.suites == 'all') && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && needs.mutation-coverage.outputs.covered != 'true' }}
@@ -489,7 +463,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -505,7 +479,7 @@ jobs:
         env:
           AUDITMYSITE_BROWSER: ${{ steps.setup-chrome.outputs.chrome-path }}
           CI: "true"
-        run: python3 scripts/mutation-check.py --shard ${{ matrix.shard }}/8
+        run: python3 scripts/mutation-check.py --shard ${{ matrix.shard }}/16
 
   # One real browser run per supported platform (#854, #856; design in
   # docs/browser-pool.md). A cross-build is not a runtime test: each leg
