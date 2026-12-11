@@ -189,6 +189,11 @@ pub(super) fn build_seo_details(
                             crate::seo::schema_rules::status_text(assessment, en),
                             i18n.t("pdf-seo-schema-rule-context-dependent")
                         ),
+                        SchemaFeatureAvailability::Retired => format!(
+                            "{} - {}",
+                            crate::seo::schema_rules::status_text(assessment, en),
+                            i18n.t("pdf-seo-schema-rule-retired")
+                        ),
                         SchemaFeatureAvailability::General => {
                             crate::seo::schema_rules::status_text(assessment, en)
                         }
