@@ -13,6 +13,14 @@
     {
       "rule_id": "item_list",
       "verdict": "pass"
+    },
+    {
+      "rule_id": "collection_page",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "review_snippet",
+      "verdict": "needs_review"
     }
   ]
 }

@@ -17,6 +17,7 @@
     { "rule_id": "item_list", "verdict": "pass" },
     { "rule_id": "web_page", "verdict": "pass" },
     { "rule_id": "web_site", "verdict": "pass" },
-    { "rule_id": "person", "verdict": "pass" }
+    { "rule_id": "person", "verdict": "pass" },
+    { "rule_id": "review_snippet", "verdict": "violation" }
   ]
 }

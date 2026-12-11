@@ -513,6 +513,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                 SchemaFeatureAvailability::General,
                 SchemaFeatureAvailability::Limited,
                 SchemaFeatureAvailability::ContextDependent,
+                SchemaFeatureAvailability::Retired,
             ] {
                 for (status, required, recommended) in [
                     (

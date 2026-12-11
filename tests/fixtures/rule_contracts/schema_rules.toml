@@ -643,3 +643,410 @@ killed_by = "test:schema_rules_detection_corpus_test"
 target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
 change = "web-checks assess_node profile for person: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
 killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "image_metadata"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata (required: contentUrl; one of creator, creditText, copyrightNotice, license; recommended: those four, acquireLicensePage)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type ImageObject in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Fails when contentUrl (url as fallback) is missing or none of creator, creditText, copyrightNotice, license is present. Required present but recommended missing: needs_review. All present passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for image_metadata: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "paywalled_content"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/paywalled-content (recommended per hasPart entry: @type WebPageElement, isAccessibleForFree false, cssSelector)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type CreativeWork nodes (and subtypes such as Article) whose isAccessibleForFree is false in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Has no required properties: a node without a complete hasPart is needs_review, a complete one passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for paywalled_content: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "discussion_forum"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/discussion-forum (required: author, author.name, datePublished, one of text, image, video; recommended: author.url, comment, commentCount, dateModified, headline, interactionStatistic, isPartOf, url)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type DiscussionForumPosting and SocialMediaPosting in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Fails when a required property is missing. Required present but recommended missing: needs_review. All present passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for discussion_forum: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "qa_page"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/qapage (required: mainEntity with name, answerCount, acceptedAnswer or suggestedAnswer with text; recommended: author, datePublished, text, upvoteCount on the question and url, author, datePublished, upvoteCount on each answer)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type QAPage in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Fails when mainEntity, its name, answerCount (0 counts) or an answer with text is missing. Required present but recommended missing: needs_review. All present passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for qa_page: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "course_list"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/course (Course: name, description; recommended provider; an ItemList of at least three Courses, each with name and description)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type Course nodes and ItemList nodes with Course entries in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Fails when a Course lacks name or description, or a course carousel has fewer than three courses. Missing provider: needs_review. All present passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for course_list: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "employer_aggregate_rating"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/employer-rating (required: itemReviewed Organization, ratingValue, ratingCount or reviewCount; recommended: bestRating, worstRating)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type EmployerAggregateRating in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Fails when a required property is missing. Required present but recommended missing: needs_review. All present passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for employer_aggregate_rating: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "review_snippet"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://developers.google.com/search/docs/appearance/structured-data/review-snippet (Review: author, itemReviewed.name, reviewRating.ratingValue; AggregateRating: itemReviewed.name, ratingValue, ratingCount or reviewCount)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type Standalone Review and AggregateRating nodes, and nodes of a supported type with an embedded review or aggregateRating in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Fails when a required property is missing. Required present but recommended missing: needs_review. All present passes. Organizations and local businesses with their own review additionally carry the manual-review hint that self-serving reviews get no star result. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for review_snippet: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "service"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://schema.org/Service (recommendations only: serviceType, provider, areaServed, offers or hasOfferCatalog, audience)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type Service in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Has no required properties: a node missing recommended properties is needs_review, a node with all of them passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for service: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "software_source_code"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://schema.org/SoftwareSourceCode (recommendations only: codeRepository, programmingLanguage, author, license)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type SoftwareSourceCode in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Has no required properties: a node missing recommended properties is needs_review, a node with all of them passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for software_source_code: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "creative_work"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://schema.org/CreativeWork (recommendations only: name, description, url, inLanguage; hasPart for a series)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type Nodes of exactly the type CreativeWork or CreativeWorkSeries (not subtypes such as Article or WebPage) in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Has no required properties: a node missing recommended properties is needs_review, a node with all of them passes. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for creative_work: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"
+
+[[rule]]
+id = "collection_page"
+automation = "automated"
+method = "detect_structured_data"
+source = "https://schema.org/CollectionPage (recommendations only: name, mainEntity, primaryImageOfPage, isPartOf)"
+capabilities = ["dom"]
+applicability = "Applies to JSON-LD nodes of type CollectionPage in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
+expectation = """
+Has no required properties: a node missing recommended properties is needs_review, a node with all of them passes. The ItemList profile is assessed next to it. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+page_level = true
+positive = ["schema_rules_newer_profiles_incomplete"]
+negative = ["schema_rules_newer_profiles_complete"]
+not_applicable = ["schema_rules_none", "schema_rules_not_applicable"]
+errored = ["schema_rules_error_scripts_sabotaged"]
+
+[rule.variants]
+visibility = { not_relevant = "JSON-LD is never rendered; whether marked-up facts are visible is the separate content-parity check." }
+native_vs_aria = { not_relevant = "Structured data has no ARIA counterpart." }
+alternative_labels = { not_relevant = "The profile is keyed by the node's normalized type; @graph entries, top-level arrays and full IRIs are normalized once for every feature (schema_rules_graph_and_arrays)." }
+frames_shadow_dom = { not_relevant = "Only the audited document's JSON-LD is collected; a framed document's JSON-LD belongs to that document (schema_rules_iframe_only shows it with a Product)." }
+responsive = { not_relevant = "Structured data is collected once from the DOM and does not depend on the viewport." }
+dynamic = { not_relevant = "JSON-LD is read from the rendered DOM after load, so injected blocks count like static ones (schema_rules_dynamic_injection shows it with Article and Event)." }
+thresholds = { not_relevant = "Presence checks; no numeric threshold in this profile." }
+
+[rule.test_strength]
+status = "killed"
+[[rule.test_strength.mutations]]
+target = "src/seo/schema.rs"
+change = "drop every assessment (valid nodes filtered out)"
+find = ".filter(|(_, schema)| schema.is_valid)"
+replace = ".filter(|(_, schema)| !schema.is_valid)"
+killed_by = "test:schema_rules_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/web-checks/src/structured_data/rules.rs"
+change = "web-checks assess_node profile for collection_page: drop or weaken its required/recommended checks (verified by barrierlab's own catalog; placeholder)"
+killed_by = "barrierlab:crates/web-checks/src/structured_data/rules.rs::tests"

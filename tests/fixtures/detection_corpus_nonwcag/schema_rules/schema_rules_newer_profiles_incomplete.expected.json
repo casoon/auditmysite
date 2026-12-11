@@ -1,0 +1,61 @@
+{
+  "case": "schema_rules_newer_profiles_incomplete",
+  "expectations": [
+    {
+      "rule_id": "image_metadata",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "paywalled_content",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "discussion_forum",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "qa_page",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "course_list",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "employer_aggregate_rating",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "review_snippet",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "service",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "software_source_code",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "creative_work",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "collection_page",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "article",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "web_page",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "item_list",
+      "verdict": "needs_review"
+    }
+  ]
+}

@@ -35,6 +35,17 @@ pub fn feature_label(feature: SchemaFeature, en: bool) -> String {
         SchemaFeature::WebPage => "WebPage".to_string(),
         SchemaFeature::WebSite => "WebSite".to_string(),
         SchemaFeature::Person => "Person".to_string(),
+        SchemaFeature::Service => "Service".to_string(),
+        SchemaFeature::SoftwareSourceCode => "Software Source Code".to_string(),
+        SchemaFeature::CreativeWork => "Creative Work".to_string(),
+        SchemaFeature::CollectionPage => "Collection Page".to_string(),
+        SchemaFeature::ImageMetadata => "Image Metadata".to_string(),
+        SchemaFeature::PaywalledContent => "Paywalled Content".to_string(),
+        SchemaFeature::DiscussionForum => "Discussion Forum".to_string(),
+        SchemaFeature::QaPage => "Q&A Page".to_string(),
+        SchemaFeature::CourseList => "Course List".to_string(),
+        SchemaFeature::EmployerAggregateRating => "Employer Aggregate Rating".to_string(),
+        SchemaFeature::ReviewSnippet => "Review Snippet".to_string(),
     }
 }
 
@@ -78,6 +89,7 @@ pub fn manual_review_text(review: ManualReview, en: bool) -> String {
         }
         ManualReview::ProfilePageSubject => "seo-schema-rules-review-profile-page-subject",
         ManualReview::ItemListCanonicalUrls => "seo-schema-rules-review-item-list-canonical-urls",
+        ManualReview::ReviewNotSelfServing => "seo-schema-rules-review-review-not-self-serving",
     };
     crate::i18n::text(key, en)
 }
@@ -108,6 +120,17 @@ mod tests {
             SchemaFeature::WebPage,
             SchemaFeature::WebSite,
             SchemaFeature::Person,
+            SchemaFeature::Service,
+            SchemaFeature::SoftwareSourceCode,
+            SchemaFeature::CreativeWork,
+            SchemaFeature::CollectionPage,
+            SchemaFeature::ImageMetadata,
+            SchemaFeature::PaywalledContent,
+            SchemaFeature::DiscussionForum,
+            SchemaFeature::QaPage,
+            SchemaFeature::CourseList,
+            SchemaFeature::EmployerAggregateRating,
+            SchemaFeature::ReviewSnippet,
         ] {
             assert!(!feature_label(feature, true).contains(GERMAN));
         }
@@ -121,6 +144,7 @@ mod tests {
             ManualReview::SoftwareRatingIsGenuine,
             ManualReview::ProfilePageSubject,
             ManualReview::ItemListCanonicalUrls,
+            ManualReview::ReviewNotSelfServing,
         ] {
             assert!(!manual_review_text(review, true).contains(GERMAN));
         }
