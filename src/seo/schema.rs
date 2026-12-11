@@ -488,16 +488,30 @@ fn build_rule_assessments(
     schemas: &[JsonLdSchema],
     product_context: crate::seo::schema_rules::ProductRuleContext,
 ) -> Vec<crate::seo::schema_rules::SchemaRuleAssessment> {
+    // A `{"@id": …}` reference to another node of the page reads as that node.
+    let page = web_checks::structured_data::Block {
+        nodes: schemas
+            .iter()
+            .map(|schema| web_checks::structured_data::Node {
+                types: schema.schema_types.clone(),
+                content: schema.content.clone(),
+            })
+            .collect(),
+        issues: Vec::new(),
+        json_error: None,
+    };
+    let resolved = web_checks::structured_data::resolve_references(std::slice::from_ref(&page));
     schemas
         .iter()
         .enumerate()
         .filter(|(_, schema)| schema.is_valid)
         .flat_map(|(node_index, schema)| {
+            let content = &resolved[0][node_index];
             schema.schema_types.iter().flat_map(move |schema_type| {
                 crate::seo::schema_rules::assess_node(
                     node_index,
                     schema_type,
-                    &schema.content,
+                    content,
                     product_context,
                 )
             })
@@ -646,6 +660,26 @@ mod tests {
             .schema_issues
             .iter()
             .any(|issue| issue.issue_type.starts_with("jsonld_")));
+    }
+
+    #[test]
+    fn a_reference_to_a_node_of_the_page_reads_as_that_node() {
+        let graph = |main_entity: &str| {
+            format!(
+                r##"{{"@context":"https://schema.org","@graph":[{{"@type":"ProfilePage","name":"Ada","mainEntity":{main_entity}}},{{"@type":"Person","@id":"https://example.com/#person","name":"Ada"}}]}}"##
+            )
+        };
+        let missing = |main_entity: &str| -> Vec<String> {
+            analyze_structured_data_payloads(&[graph(main_entity)], false, false)
+                .rule_assessments
+                .iter()
+                .filter(|a| a.schema_type == "ProfilePage")
+                .flat_map(|a| a.missing_required.clone())
+                .collect()
+        };
+        assert!(missing(r##"{"@id":"https://example.com/#person"}"##).is_empty());
+        assert!(missing(r##"{"@id":"https://example.com/#nobody"}"##)
+            .contains(&"mainEntity.name".to_string()));
     }
 
     #[test]
