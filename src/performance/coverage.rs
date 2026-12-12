@@ -31,9 +31,8 @@ use std::sync::OnceLock;
 use chromiumoxide::cdp::browser_protocol::css::{
     EnableParams as CssEnableParams, EventStyleSheetAdded, EventStyleSheetRemoved,
     GetStyleSheetTextParams, StartRuleUsageTrackingParams, StopRuleUsageTrackingParams,
-    StyleSheetId,
 };
-use chromiumoxide::cdp::browser_protocol::dom::EnableParams as DomEnableParams;
+use chromiumoxide::cdp::browser_protocol::dom::{EnableParams as DomEnableParams, StyleSheetId};
 use chromiumoxide::cdp::browser_protocol::target::TargetId;
 use chromiumoxide::cdp::js_protocol::debugger::{
     EnableParams as DebuggerEnableParams, EventScriptParsed, GetScriptSourceParams,
