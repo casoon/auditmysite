@@ -3,7 +3,7 @@
 //! Groups all page resources by their full hostname and classifies each
 //! hostname as first-party or third-party relative to the page host.
 
-use chromiumoxide::cdp::browser_protocol::network::SetBlockedUrLsParams;
+use chromiumoxide::cdp::browser_protocol::network::{BlockPattern, SetBlockedUrLsParams};
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
@@ -217,10 +217,24 @@ pub(super) fn compute_isolated_impact(
     }
 }
 
-/// Block (or unblock, when `patterns` is empty) URL patterns via CDP
+/// The `Network.setBlockedURLs` pattern for every request to `host`: URLPattern
+/// syntax, any scheme and port, any path.
+fn block_pattern_for_host(host: &str) -> String {
+    format!("*://{host}:*/*")
+}
+
+/// Block (or unblock, when `hosts` is empty) every request to `hosts` via CDP
 /// `Network.setBlockedURLs`.
-async fn set_blocked_urls(page: &Page, patterns: &[String]) -> Result<()> {
-    page.execute(SetBlockedUrLsParams::new(patterns.to_vec()))
+async fn set_blocked_urls(page: &Page, hosts: &[String]) -> Result<()> {
+    let params = SetBlockedUrLsParams {
+        url_patterns: Some(
+            hosts
+                .iter()
+                .map(|host| BlockPattern::new(block_pattern_for_host(host), true))
+                .collect(),
+        ),
+    };
+    page.execute(params)
         .await
         .map_err(|e| AuditError::CdpError(format!("Network.setBlockedURLs failed: {e}")))?;
     Ok(())
@@ -271,10 +285,10 @@ pub async fn isolate_third_party_impact(
 
     for origin in select_origins_to_isolate(origins, MAX_ISOLATED_ORIGINS) {
         attempted += 1;
-        let pattern = format!("*{}*", origin.origin);
+        let pattern = block_pattern_for_host(&origin.origin);
         info!("Isolating third-party impact for {}", origin.origin);
 
-        if let Err(e) = set_blocked_urls(page, std::slice::from_ref(&pattern)).await {
+        if let Err(e) = set_blocked_urls(page, std::slice::from_ref(&origin.origin)).await {
             warn!("Failed to block {} for isolation: {}", origin.origin, e);
             continue;
         }
@@ -548,5 +562,69 @@ mod tests {
         let impact =
             compute_isolated_impact("noise.example.com", "*noise.example.com*", 100.0, 140.0);
         assert_eq!(impact.estimated_impact_ms, 0.0);
+    }
+
+    /// The pattern `set_blocked_urls` sends (`Network.setBlockedURLs` with
+    /// `urlPatterns`, chromiumoxide 0.9) blocks the named host in a real
+    /// Chrome and nothing else: the page on `127.0.0.1` loads one script from
+    /// `localhost` and one from itself, and only the first is blocked.
+    #[tokio::test]
+    #[ignore = "needs Chrome"]
+    async fn a_blocked_host_loads_nothing_and_other_hosts_still_load() {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(&stream);
+                let mut request_line = String::new();
+                let _ = reader.read_line(&mut request_line);
+                let (kind, body) = if request_line.contains("/third.js") {
+                    ("text/javascript", "window.__third = 1;".to_string())
+                } else if request_line.contains("/own.js") {
+                    ("text/javascript", "window.__own = 1;".to_string())
+                } else {
+                    (
+                        "text/html",
+                        format!(
+                            "<!doctype html><script src=\"http://localhost:{port}/third.js\"></script>\
+                             <script src=\"/own.js\"></script>"
+                        ),
+                    )
+                };
+                let mut stream = &stream;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+
+        let manager = BrowserManager::with_options(crate::browser::BrowserOptions {
+            no_sandbox: std::env::var("CI").is_ok(),
+            ..Default::default()
+        })
+        .await
+        .expect("browser launch");
+        let page = manager.new_page().await.expect("new page");
+        page.execute(chromiumoxide::cdp::browser_protocol::network::EnableParams::default())
+            .await
+            .expect("Network.enable");
+        set_blocked_urls(&page, &["localhost".to_string()])
+            .await
+            .expect("Network.setBlockedURLs");
+        manager
+            .navigate(&page, &format!("http://127.0.0.1:{port}/"))
+            .await
+            .expect("navigation");
+        let loaded: Vec<bool> = page
+            .evaluate("[window.__third === 1, window.__own === 1]")
+            .await
+            .expect("evaluate")
+            .into_value()
+            .expect("two booleans");
+        assert_eq!(loaded, vec![false, true]);
+        manager.close().await.expect("close");
     }
 }
