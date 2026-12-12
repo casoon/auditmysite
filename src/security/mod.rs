@@ -743,7 +743,7 @@ pub async fn analyze_security(
 }
 
 /// [`analyze_security`] with additional trust anchors for its HTTPS
-/// requests. The roots are added to reqwest's built-in set; certificate,
+/// requests. The roots are added to the platform trust store reqwest uses; certificate,
 /// chain and hostname validation stay fully on. Exists so the detection
 /// corpus can serve a real HTTPS fixture signed by a corpus-only CA (#783);
 /// the audit itself always calls [`analyze_security`], i.e. with none.

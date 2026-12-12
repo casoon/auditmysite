@@ -30,6 +30,8 @@ and verification for each change is in the
 - **Contrast:** the backdrop sampler measures up to 150 elements per pass (was 60) and down to 30000 px of page depth (was 15000), so fewer texts end as `contrast/text-undetermined` (#1207). On casoon.de the finding count falls from 240 to 22 and on dm.de from 98 to 25; `contrast/text-insufficient` is unchanged on seven reference sites and the run takes about one second longer.
 - **Contrast:** the backdrop behind text is sampled in Rust (`visual_audit::sample_backdrop` on the decoded screenshot) instead of by a script in the page. Luminances are no longer rounded to four decimals, and a 1 px edge is left out of each box; the check itself is unchanged.
 - **Contributors:** the release tag run skips its full QA call when a pre-tag dispatch of `ci.yml` passed every job, docs.rs sandbox parity included, within 72 hours on the same code (only `CHANGELOG.md`, `README.md` and `CLAUDE.md` may differ); without that proof it runs as before. The detector mutation check runs in sixteen shards instead of eight, and line coverage moved out of the full QA into `coverage.yml`, started by hand. Details: [development guide](https://casoon.github.io/auditmysite/docs/guides/development/#which-gates-run-when).
+- **HTTP probes:** `reqwest` 0.13. The header, robots, sitemap and link probes verify TLS certificates against the operating system's trust store, as Chrome does, instead of a bundled root list, and TLS runs on `aws-lc-rs` instead of `ring`.
+- **Performance:** `--isolate-third-party-impact` blocks exactly the origin's host (URLPattern `*://<host>:*/*`, the form `Network.setBlockedURLs` takes since `chromiumoxide` 0.9) instead of every URL that contains the host name, such as a first-party URL with it in the query string. `blocked_url_pattern` in the JSON report carries the new pattern.
 
 ### Fixed
 
@@ -50,7 +52,7 @@ and verification for each change is in the
 
 ### Security
 
-- **Dependencies:** `serde_json` 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659; all semver-compatible dependencies are at their latest version.
+- **Dependencies:** `serde_json` 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659. Every dependency is at its latest release, including `chromiumoxide` 0.9, `reqwest` 0.13 and `runemark` 1.0.
 
 ## [2.3.0] - 2026-11-28
 

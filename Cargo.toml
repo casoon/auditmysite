@@ -29,7 +29,7 @@ exclude = [
 
 [dependencies]
 # Browser automation via Chrome DevTools Protocol
-chromiumoxide = { version = "0.8", default-features = false, features = ["tokio-runtime"] }
+chromiumoxide = { version = "0.9", default-features = false }
 
 # Async runtime
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util", "fs", "signal"] }
@@ -50,7 +50,7 @@ thiserror = "2"
 # Output formatting
 colored = "3"
 dialoguer = { version = "0.12", features = ["fuzzy-select"] }
-runemark = { version = "0.13", features = ["progress"] }
+runemark = { version = "1.0", features = ["progress"] }
 console = "0.16"
 
 # URL handling
@@ -64,7 +64,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # HTTP client (for sitemap fetching and Chromium download)
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "json", "stream", "gzip"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "json", "stream", "gzip"] }
 
 # Zip extraction for Chromium installer
 zip = "9"
@@ -119,8 +119,8 @@ schemars = { version = "1", optional = true }
 # Not on crates.io (`publish = false`); pinned by revision. A dev-dependency does not reach `cargo publish`.
 a11y-corpus = { git = "https://github.com/casoon/barrierlab", rev = "f496154b9722cbb12cb875d60604723ca851175c" }
 tempfile = "3"
-jsonschema = { version = "0.49", default-features = false }
-lopdf = "0.47"
+jsonschema = { version = "0.65", default-features = false }
+lopdf = "0.48"
 insta = { version = "1", features = ["json"] }
 # TLS side of the HTTPS fixture server in tests/common/routing_server.rs
 # (#783). `aws-lc-rs` provider: rustls 0.23.48 deprecated the `ring` one (no
