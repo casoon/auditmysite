@@ -94,9 +94,12 @@ pub struct FontSizeAnalysis {
 /// Content sizing analysis
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ContentSizing {
-    /// Content width matches viewport
+    /// Content fits the device width. Always `false` without a viewport meta
+    /// tag: a phone then lays the page out at the 980 px desktop fallback and
+    /// zooms it out, so the content fits only by shrinking.
     pub fits_viewport: bool,
-    /// Has horizontal scrolling
+    /// Has horizontal scrolling, measured in the layout viewport (980 px wide
+    /// when the viewport meta tag is missing, so a missing tag hides it).
     pub has_horizontal_scroll: bool,
     /// Uses responsive images
     pub uses_responsive_images: bool,
@@ -355,6 +358,36 @@ fn mobile_score_from_penalty(raw_penalty: u32) -> u32 {
     (100.0 - effective).round().clamp(5.0, 100.0) as u32
 }
 
+/// Highest Mobile score of a page without a viewport meta tag: the top of the
+/// `Critical` band (FIVE_BAND, below 40).
+const NO_MOBILE_LAYOUT_MAX: f32 = 39.0;
+
+/// The Mobile score of a page's issues.
+///
+/// A missing viewport meta tag is not one weakness among others: a phone then
+/// renders the desktop layout at 980 px and zooms it out, media queries for
+/// small screens never match, and the page has no mobile layout at all. A flat
+/// 20-point penalty left such a page at 80, "Good". It now maps the score of
+/// the remaining issues into the `Critical` band (5 to 39), so the band says
+/// what the page does and the other issues still order such pages.
+fn mobile_score(issues: &[MobileIssue]) -> u32 {
+    let no_mobile_layout = issues
+        .iter()
+        .any(|issue| issue.kind() == Some(MobileIssueKind::MissingViewport));
+    if !no_mobile_layout {
+        return mobile_score_from_penalty(mobile_penalty(issues));
+    }
+    let rest: Vec<MobileIssue> = issues
+        .iter()
+        .filter(|issue| issue.kind() != Some(MobileIssueKind::MissingViewport))
+        .cloned()
+        .collect();
+    let rest_score = mobile_score_from_penalty(mobile_penalty(&rest)) as f32;
+    (rest_score * NO_MOBILE_LAYOUT_MAX / 100.0)
+        .round()
+        .clamp(5.0, NO_MOBILE_LAYOUT_MAX) as u32
+}
+
 /// Viewport, touch targets, font sizes and content width; the mobile score
 /// reads all of it.
 pub(crate) static MOBILE: crate::contracts::collection::CollectorSpec =
@@ -457,7 +490,8 @@ pub async fn analyze_mobile_friendliness(
     // Parse content sizing
     let content = &parsed["content"];
     let content_sizing = ContentSizing {
-        fits_viewport: !content["hasHorizontalScroll"].as_bool().unwrap_or(false),
+        fits_viewport: viewport.has_viewport
+            && !content["hasHorizontalScroll"].as_bool().unwrap_or(false),
         has_horizontal_scroll: content["hasHorizontalScroll"].as_bool().unwrap_or(false),
         uses_responsive_images: content["responsiveImages"].as_u64().unwrap_or(0)
             >= content["totalImages"].as_u64().unwrap_or(1) / 2,
@@ -473,7 +507,7 @@ pub async fn analyze_mobile_friendliness(
             MobileIssueKind::MissingViewport,
             MobileIssueValues::default(),
             Severity::Critical,
-            "Page won't scale properly on mobile devices",
+            "Mobile browsers lay the page out at the 980 px desktop fallback and zoom it out: the page has no mobile layout",
         ));
     } else if !viewport.is_properly_configured {
         issues.push(mobile_issue(
@@ -536,8 +570,7 @@ pub async fn analyze_mobile_friendliness(
         ));
     }
 
-    let raw_penalty = mobile_penalty(&issues);
-    let score = mobile_score_from_penalty(raw_penalty);
+    let score = mobile_score(&issues);
 
     info!(
         "Mobile friendliness: score={}, issues={}",
@@ -683,6 +716,71 @@ mod localization_tests {
             "x",
         );
         assert_eq!(mobile_penalty(&[issues, vec![scroll]].concat()), 20);
+    }
+
+    fn issue(kind: MobileIssueKind, severity: Severity) -> MobileIssue {
+        mobile_issue("x", kind, sample_values(), severity, "x")
+    }
+
+    /// A page without a viewport meta tag has no mobile layout (phones render
+    /// the 980 px desktop fallback zoomed out). Its score sits in the Critical
+    /// band whatever else the page does; before, the flat 20-point penalty
+    /// left it at 80, "Good" (tele-media-gmbh.de, 2026-12).
+    #[test]
+    fn missing_viewport_scores_in_the_critical_band() {
+        let missing = issue(MobileIssueKind::MissingViewport, Severity::Critical);
+        let alone = mobile_score(std::slice::from_ref(&missing));
+        assert_eq!(alone, 39);
+        assert_eq!(
+            crate::registry::FIVE_BAND.label(alone as f32, true),
+            "Critical"
+        );
+        assert_eq!(
+            crate::registry::FIVE_BAND_LETTERS.label(alone as f32, true),
+            "F"
+        );
+        // Unscored issues (small targets) leave it at the top of the band,
+        // scored ones still order such pages below it.
+        let with_targets = mobile_score(&[
+            missing.clone(),
+            issue(MobileIssueKind::SmallTargets, Severity::Low),
+        ]);
+        assert_eq!(with_targets, 39);
+        let with_fonts = mobile_score(&[
+            missing.clone(),
+            issue(MobileIssueKind::SmallFonts, Severity::Medium),
+        ]);
+        assert!(with_fonts < alone && with_fonts >= 5, "{with_fonts}");
+        let worst = mobile_score(&[
+            missing,
+            issue(MobileIssueKind::SmallFonts, Severity::Medium),
+            issue(MobileIssueKind::HorizontalScroll, Severity::High),
+            issue(MobileIssueKind::ImproperViewport, Severity::Medium),
+            issue(MobileIssueKind::ImproperViewport, Severity::Medium),
+            issue(MobileIssueKind::ImproperViewport, Severity::Medium),
+            issue(MobileIssueKind::ImproperViewport, Severity::Medium),
+            issue(MobileIssueKind::ImproperViewport, Severity::Medium),
+            issue(MobileIssueKind::ImproperViewport, Severity::Medium),
+        ]);
+        assert!(worst >= 5 && worst < with_fonts, "{worst}");
+    }
+
+    /// Pages with a viewport meta tag keep the penalty curve unchanged.
+    #[test]
+    fn pages_with_a_viewport_keep_their_score() {
+        assert_eq!(mobile_score(&[]), 100);
+        let fonts = issue(MobileIssueKind::SmallFonts, Severity::Medium);
+        assert_eq!(mobile_score(std::slice::from_ref(&fonts)), 90);
+        let improper = issue(MobileIssueKind::ImproperViewport, Severity::Medium);
+        assert_eq!(mobile_score(&[improper, fonts]), 80);
+    }
+
+    #[test]
+    fn missing_viewport_message_states_the_missing_mobile_layout() {
+        let en = mobile_issue_text(MobileIssueKind::MissingViewport, &sample_values(), true);
+        let de = mobile_issue_text(MobileIssueKind::MissingViewport, &sample_values(), false);
+        assert!(en.starts_with("No mobile layout"), "{en}");
+        assert!(de.starts_with("Keine mobile Ansicht"), "{de}");
     }
 
     /// #406 guard: every kind renders differently per language and the English

@@ -788,6 +788,52 @@ async fn test_mobile_issues_detected() {
     );
 }
 
+async fn mobile_of(fixture: &'static str) -> auditmysite::MobileFriendliness {
+    let (url, shutdown) = serve_fixture(fixture);
+    let config = default_config().with_modules(ModuleSet::none().with(Module::Mobile));
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    let (report, _snapshot) = audit_page(&page, &url, &config, &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    report
+        .experience
+        .mobile
+        .expect("Mobile analysis should be present")
+}
+
+/// A page without viewport meta and without media queries has no mobile
+/// layout: a phone renders it at the 980 px fallback and zooms it out, so
+/// nothing overflows and the old flat penalty left it at 80, "Good". It must
+/// land in the Critical band, and its content must not count as fitting the
+/// device. A responsive page keeps its perfect score.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn page_without_mobile_layout_scores_critical_and_responsive_page_does_not() {
+    let desktop_only = mobile_of("no_mobile_layout.html").await;
+    assert!(!desktop_only.viewport.has_viewport);
+    assert!(!desktop_only.content_sizing.uses_media_queries);
+    assert!(!desktop_only.content_sizing.has_horizontal_scroll);
+    assert!(!desktop_only.content_sizing.fits_viewport);
+    assert!(
+        desktop_only.score < 40,
+        "no mobile layout must score in the Critical band, got {}",
+        desktop_only.score
+    );
+
+    let responsive = mobile_of("responsive_layout.html").await;
+    assert!(responsive.viewport.has_viewport);
+    assert!(responsive.content_sizing.uses_media_queries);
+    assert!(responsive.content_sizing.fits_viewport);
+    assert!(responsive.issues.is_empty(), "{:?}", responsive.issues);
+    assert_eq!(responsive.score, 100);
+}
+
 /// "little visible text in the upper area of the page" is a claim
 /// about the rendered page, and is now measured there. The old proxy — the
 /// first 50 nodes of the accessibility tree in document order — said the
