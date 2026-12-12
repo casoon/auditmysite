@@ -87,7 +87,7 @@ fluent-bundle = "0.16"
 unic-langid = "0.9"
 
 # PDF report generation via Typst.
-renderreport = { version = "0.8.1", optional = true }
+renderreport = { version = "0.8.2", optional = true }
 # Pre-crops the mobile device-preview screenshot for the PDF (see
 # register_page_screenshot_assets) — already in the dependency tree
 # transitively via renderreport's own image handling.
@@ -96,22 +96,22 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 # Content hashing for duplicate-asset detection (#551, performance::coverage).
 sha2 = "0.11"
 a11y-perception = "0.2.1"
-a11y-report = "0.31.5"
+a11y-report = "0.31.8"
 web-checks = "0.13.0"
 # Registrable domain (eTLD+1) for the same-site test of a frame against its page
 # (finding origin, #1109); neither web-checks nor the crate had one.
 psl = "2.1"
-accname = "0.31.5"
-a11y-dom = "0.31.5"
-a11y-rules = "0.31.5"
+accname = "0.31.8"
+a11y-dom = "0.31.8"
+a11y-rules = "0.31.8"
 csp-parse = "0.1.1"
 stylesheet-parse = "0.1.1"
-style-cascade = "0.4.2"
+style-cascade = "0.4.4"
 # Visual audit suite (screenshot decode, backdrop sampling, geometry rules).
 pixel-diff = { version = "0.1", features = ["png"] }
 visual-audit = "0.1"
 
-rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-io"], optional = true }
+rmcp = { version = "3.13", default-features = false, features = ["server", "macros", "transport-io"], optional = true }
 schemars = { version = "1", optional = true }
 
 [dev-dependencies]
@@ -123,12 +123,12 @@ jsonschema = { version = "0.49", default-features = false }
 lopdf = "0.47"
 insta = { version = "1", features = ["json"] }
 # TLS side of the HTTPS fixture server in tests/common/routing_server.rs
-# (#783). Same version and `ring` provider reqwest's rustls-tls already
-# builds, so no new crate enters the graph.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+# (#783). `aws-lc-rs` provider: rustls 0.23.48 deprecated the `ring` one (no
+# post-quantum key exchange).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 # Generates the fixture CA and certificates per test run, so no private key
 # is committed (#783).
-rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 
 [profile.release]
 opt-level = 3

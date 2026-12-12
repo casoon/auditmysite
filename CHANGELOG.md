@@ -46,6 +46,11 @@ and verification for each change is in the
 - **Security:** the header probe sends a `User-Agent` (`auditmysite-probe/1.0`, as the other probes do). Without one, WAFs answered 403 or 404 although the browser got the page (otto.de, postbank.de, microsoft.com, hamburg.de, among others), and the security module went unmeasured.
 - **Best practices:** a run with the security module but without performance (`--modules security,...`) no longer reports `best_practices` as failed with `requested_module_has_no_run_record` and no longer lowers the audit quality to partial; the library check runs in both viewport passes.
 - **HTML conformance:** `html-conform` 0.9.2 (with `a11y-report` 0.31.6): `input[list]` pointing at an existing `datalist` and `headers` naming an existing `th` are no longer reported as `assertion.elements.input-list-ref` and `assertion.tables.headers-ref-th` (#1306, casoon/barrierlab#324). New: `assertion.elements.input-list-type` reports `list` on an input type that does not allow it, such as `checkbox`.
+- **Accessibility:** the shared rules come from `a11y-rules` 0.31.8 (was 0.31.5). `inert/dialog-inert` reports only an open `<dialog open>` that is `inert`; a closed `<dialog>` or `role="dialog"` with `inert` is an overlay at rest and passes, and the review finding for `role="dialog"` is gone. `landmarks/content-outside` ignores content in an `inert` subtree. `aria/required-children-missing` accepts the submenu next to a menu item in a `menubar` or `menu` and no longer treats loose text as an empty container. "Start" is no longer a generic link name for `links/generic-name` and `links/purpose-link-only`. `motion/reduced-motion-ignored` accepts a `prefers-reduced-motion: reduce` guard that reaches the moving element through another of its classes.
+
+### Security
+
+- **Dependencies:** `serde_json` 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659; all semver-compatible dependencies are at their latest version.
 
 ## [2.3.0] - 2026-11-28
 
