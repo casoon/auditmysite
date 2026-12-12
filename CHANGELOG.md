@@ -36,6 +36,7 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Best practices:** console errors now include what the browser logs itself — CSP violations, failed resource loads, attribute parse errors, storage-access denials — taken from the CDP `Log` domain; the collector only saw `console.error` calls and uncaught exceptions before, so pages such as dm.de showed 0 errors and a perfect console score. Entries carry a `[source]` prefix and the resource URL.
 - **Journey:** `a11y_journey.heading_level_skip` reads the headings in document order instead of sorting them by node id as a string (`"10"` before `"2"`), which produced H1→H3 steps that are not on the page (#1309). Each skip now names the heading it lands on.
 - **Journey:** `a11y_journey.link_text_duplicate` groups links by name and destination and reports only names that lead to at least two different targets; the same name three times to one page (logo, breadcrumb, navigation) is no longer a finding (#1307).
 - **SEO:** the LCP image checks (`lcp_image_lazy_loaded`, `lcp_image_without_preload`, `lcp_image_without_fetchpriority`) take the element of the measured largest-contentful-paint entry instead of the largest `<img>` in the viewport; a text or CSS-background LCP has no LCP image, and a small lazy icon or a below-the-fold `<img>` with the same URL is no longer reported (#1308, #1318).
