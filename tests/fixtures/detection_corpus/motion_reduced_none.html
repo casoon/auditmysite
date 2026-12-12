@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No animation at all</title>
+<style>
+  body { color: #111111; background: #ffffff; }
+  .pulse { width: 40px; height: 40px; background: #333333; animation: pulse 1.5s ease-in-out infinite; }
+  .finite { width: 40px; height: 40px; background: #333333; animation: pulse 1s ease-in-out 3; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.3; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="#main" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Skip to main content</a>
+  <p>Night sky</p>
+  <nav aria-label="Main"><a href="#main" aria-current="page" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>Stars above the lake</h1>
+  <div><div id="a" class="finite" role="img" aria-label="Star"></div></div>
+  <p>The sky changes every evening.</p>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

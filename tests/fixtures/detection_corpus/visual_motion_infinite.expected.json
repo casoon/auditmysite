@@ -1,0 +1,11 @@
+{
+  "case": "visual_motion_infinite",
+  "expectations": [
+    {
+      "rule_id": "motion/reduced-motion-running",
+      "selector": "div#spinner",
+      "verdict": "needs_review",
+      "occurrences": 1
+    }
+  ]
+}
