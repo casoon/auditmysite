@@ -788,6 +788,37 @@ async fn test_mobile_issues_detected() {
     );
 }
 
+/// Errors the browser logs itself — a 404 image, a CSP violation — never pass
+/// through `console.error` or `window.onerror`; they only arrive through the
+/// CDP Log domain. A page that triggers both must report them.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn console_errors_include_what_the_browser_logs_itself() {
+    let (url, shutdown) = serve_fixture("browser_logged_errors.html");
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    auditmysite::best_practices::prepare_console_collection(&page)
+        .await
+        .expect("console collection setup");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    let collected = auditmysite::best_practices::take_console_results(&page).await;
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    let analysis = collected.into_value().expect("console collected");
+    let texts: Vec<&str> = analysis.errors.iter().map(|m| m.message.as_str()).collect();
+    assert!(
+        texts.iter().any(|t| t.contains("Content Security Policy")),
+        "CSP violation missing: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t.contains("Failed to load resource")),
+        "failed resource load missing: {texts:?}"
+    );
+    assert_eq!(analysis.error_count, analysis.errors.len());
+}
+
 async fn mobile_of(fixture: &'static str) -> auditmysite::MobileFriendliness {
     let (url, shutdown) = serve_fixture(fixture);
     let config = default_config().with_modules(ModuleSet::none().with(Module::Mobile));
