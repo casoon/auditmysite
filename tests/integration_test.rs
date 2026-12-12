@@ -818,8 +818,24 @@ async fn page_without_mobile_layout_scores_critical_and_responsive_page_does_not
     let desktop_only = mobile_of("no_mobile_layout.html").await;
     assert!(!desktop_only.viewport.has_viewport);
     assert!(!desktop_only.content_sizing.uses_media_queries);
-    assert!(!desktop_only.content_sizing.has_horizontal_scroll);
+    // The page is wider than the device (≈980 px layout on a 390 px phone):
+    // it only fits by being shrunk, so sizes are judged as they reach the eye.
+    assert!(
+        desktop_only.content_sizing.has_horizontal_scroll,
+        "layout wider than the device is overflow"
+    );
     assert!(!desktop_only.content_sizing.fits_viewport);
+    assert!(
+        desktop_only.font_sizes.base_font_size < 8.0,
+        "16 px text on a zoomed-out page renders at ≈6 px, got {}",
+        desktop_only.font_sizes.base_font_size
+    );
+    assert!(desktop_only.font_sizes.legible_percentage < 50.0);
+    assert!(
+        desktop_only.touch_targets.small_targets > 0,
+        "a 48 px link renders at ≈19 px: {:?}",
+        desktop_only.touch_targets
+    );
     assert!(
         desktop_only.score < 40,
         "no mobile layout must score in the Critical band, got {}",

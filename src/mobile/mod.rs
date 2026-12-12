@@ -560,7 +560,9 @@ pub async fn analyze_mobile_friendliness(
         ));
     }
 
-    if content_sizing.has_horizontal_scroll {
+    // Without the viewport tag the overflow is the missing mobile layout the
+    // viewport issue already names; a second finding would count it twice.
+    if content_sizing.has_horizontal_scroll && viewport.has_viewport {
         issues.push(mobile_issue(
             "content",
             MobileIssueKind::HorizontalScroll,
