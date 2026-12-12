@@ -43,8 +43,19 @@ pub(crate) static LCP: CollectorSpec =
     vitals_collector("performance.lcp", CollectionMethod::JavaScript, true);
 pub(crate) static FCP: CollectorSpec =
     vitals_collector("performance.fcp", CollectionMethod::Cdp, true);
-pub(crate) static CLS: CollectorSpec =
-    vitals_collector("performance.cls", CollectionMethod::JavaScript, true);
+/// CLS is the larger of the load value and the scroll-pass value, so
+/// its method version is one ahead of the other vitals.
+pub(crate) static CLS: CollectorSpec = CollectorSpec {
+    method_version: 3,
+    ..vitals_collector("performance.cls", CollectionMethod::JavaScript, true)
+};
+/// The scroll pass after load. Not scoring on its own: when it fails
+/// or does not apply, CLS stays the load value and the record says why.
+pub(crate) static SCROLL_PASS: CollectorSpec = vitals_collector(
+    "performance.scroll_pass",
+    CollectionMethod::JavaScript,
+    false,
+);
 pub(crate) static TBT: CollectorSpec =
     vitals_collector("performance.tbt", CollectionMethod::JavaScript, true);
 
@@ -112,6 +123,10 @@ pub struct WebVitals {
     /// Per-shift CLS attribution (#135)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cls_attribution: Vec<ClsShift>,
+    /// The scroll pass behind `cls` and the long animation frames;
+    /// absent when the pass did not run or the page is not scrollable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll_pass: Option<ScrollPass>,
     /// Time to First Byte (ms)
     pub ttfb: Option<VitalMetric>,
     /// First Input Delay (ms) - deprecated; always null in CDP/headless audits
@@ -420,6 +435,162 @@ pub(super) fn session_window_cls(shifts: &[ClsShift]) -> f64 {
         }
     }
     max_window
+}
+
+/// Layout shift and long animation frames while the page was scrolled top to
+/// bottom after load. `WebVitals::cls` is the larger of `cls_load` and
+/// `cls_scroll`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScrollPass {
+    /// CLS (largest session window) of the load measurement, before scrolling
+    pub cls_load: f64,
+    /// CLS (largest session window) of the shifts during the scroll pass
+    pub cls_scroll: f64,
+    /// Number of layout shifts (without recent input) during the scroll pass
+    pub shift_count: u32,
+    /// Long animation frames during the scroll pass; `None` when the browser
+    /// does not report them. Detail only, not part of any score.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_frames: Option<LongFrames>,
+    /// Half-viewport scroll steps taken
+    pub steps: u32,
+    /// Deepest scroll offset reached (px)
+    pub scrolled_px: u32,
+    /// Page height when the pass ended (px)
+    pub page_height_px: u32,
+    /// Wall time of the pass (ms)
+    pub duration_ms: u32,
+    /// The time budget ended the pass before the page bottom or the step cap
+    pub budget_exhausted: bool,
+}
+
+/// Long animation frames (>50 ms) seen during the scroll pass.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LongFrames {
+    pub count: u32,
+    /// Longest frame (ms)
+    pub max_ms: f64,
+    /// Sum of the blocking durations of all frames (ms)
+    pub total_blocking_ms: f64,
+}
+
+/// Wall-clock budget of the scroll pass (ms); the script stops scrolling then.
+const SCROLL_BUDGET_MS: u64 = 5_000;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawScrollPass {
+    applicable: bool,
+    #[serde(default)]
+    reason: Option<String>,
+    #[serde(default)]
+    steps: u32,
+    #[serde(default)]
+    scrolled_px: u32,
+    #[serde(default)]
+    page_height_px: u32,
+    #[serde(default)]
+    duration_ms: u32,
+    #[serde(default)]
+    budget_exhausted: bool,
+    #[serde(default)]
+    cls_available: bool,
+    #[serde(default)]
+    loaf_available: bool,
+    #[serde(default)]
+    shifts: serde_json::Value,
+    #[serde(default)]
+    long_frames: Vec<RawLongFrame>,
+}
+
+#[derive(Deserialize)]
+struct RawLongFrame {
+    duration: f64,
+    #[serde(default)]
+    blocking: f64,
+}
+
+/// Scroll the page through once and fold the result into `vitals`: `cls`
+/// becomes the larger of the load and the scroll value, the shifts are added
+/// to the attribution. Call it after everything that measures the loaded
+/// page (the scroll triggers lazy content) and before scoring. A pass that did
+/// not run leaves `vitals` untouched and is recorded with its reason.
+pub async fn run_scroll_pass(page: &Page, log: &CollectionLog, vitals: &mut WebVitals) {
+    use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
+    let script =
+        include_str!("js/scroll_pass.js").replace("__BUDGET_MS__", &SCROLL_BUDGET_MS.to_string());
+    let collected = match EvaluateParams::builder()
+        .expression(script)
+        .await_promise(true)
+        .return_by_value(true)
+        .build()
+    {
+        Err(_) => Collected::Failed(crate::contracts::collection::reason::EVALUATION_FAILED),
+        Ok(params) => {
+            let bound = std::time::Duration::from_millis(SCROLL_BUDGET_MS + 6_000);
+            match tokio::time::timeout(bound, page.execute(params)).await {
+                Ok(Ok(result)) => crate::contracts::collection::decode_js::<RawScrollPass>(
+                    result.result.result.value.as_ref(),
+                ),
+                _ => Collected::Failed(crate::contracts::collection::reason::EVALUATION_FAILED),
+            }
+        }
+    };
+    let outcome = match collected.into_measurement() {
+        Ok(raw) => fold_scroll_pass(vitals, raw),
+        Err(state) => state,
+    };
+    log.record(&SCROLL_PASS, outcome);
+}
+
+/// Pure part of [`run_scroll_pass`]: the state of the collection and, when
+/// the pass measured, the change to `vitals`.
+fn fold_scroll_pass(vitals: &mut WebVitals, raw: RawScrollPass) -> Collected<()> {
+    if !raw.applicable {
+        return match raw.reason.as_deref() {
+            Some("page_not_scrollable") => Collected::NotApplicable("page_not_scrollable"),
+            Some("observer_not_installed") => Collected::Failed("observer_not_installed"),
+            _ => Collected::Failed(crate::contracts::collection::reason::SCHEMA_MISMATCH),
+        };
+    }
+    let Some(load) = vitals.cls.as_ref().map(|m| m.value) else {
+        // No CLS from the load either: nothing to combine the scroll value with.
+        return Collected::Unsupported("entry_type_not_supported");
+    };
+    if !raw.cls_available {
+        return Collected::Unsupported("entry_type_not_supported");
+    }
+    let shifts = parse_cls_shifts(&raw.shifts);
+    let cls_scroll = session_window_cls(&shifts);
+    let long_frames = raw.loaf_available.then(|| LongFrames {
+        count: raw.long_frames.len() as u32,
+        max_ms: raw
+            .long_frames
+            .iter()
+            .map(|f| f.duration)
+            .fold(0.0, f64::max),
+        total_blocking_ms: raw.long_frames.iter().fold(0.0, |sum, f| sum + f.blocking),
+    });
+    let nothing_seen = shifts.is_empty() && raw.long_frames.is_empty();
+    let combined = load.max(cls_scroll);
+    vitals.cls = Some(VitalMetric::new(combined, CLS_LIMITS.0, CLS_LIMITS.1));
+    vitals.cls_attribution.extend(shifts.iter().cloned());
+    vitals.scroll_pass = Some(ScrollPass {
+        cls_load: load,
+        cls_scroll,
+        shift_count: shifts.len() as u32,
+        long_frames,
+        steps: raw.steps,
+        scrolled_px: raw.scrolled_px,
+        page_height_px: raw.page_height_px,
+        duration_ms: raw.duration_ms,
+        budget_exhausted: raw.budget_exhausted,
+    });
+    if nothing_seen {
+        Collected::Empty(())
+    } else {
+        Collected::Measured(())
+    }
 }
 
 /// Re-tag a vitals set's directly-measured metrics (LCP, FCP, CLS, TBT) as
@@ -850,6 +1021,8 @@ pub(crate) fn counter_cases() {
         "clsAvailable": true, "clsShifts": [], "inpDuration": 0
     }));
     assert_js_contract::<RawNavigationTiming>(serde_json::json!({}));
+    assert_js_contract::<RawScrollPass>(serde_json::json!({ "applicable": false }));
+    scroll_pass_counter_cases();
 
     let states = |vitals: &WebVitals, observed: bool, supported: bool| {
         let log = CollectionLog::new();
@@ -896,6 +1069,49 @@ pub(crate) fn counter_cases() {
     assert!(states(&invalid, true, true)
         .iter()
         .any(|(c, s, _)| c == "performance.cls" && *s == CollectionState::Failed));
+}
+
+/// The scroll pass records why it did not change the load CLS.
+#[cfg(test)]
+fn scroll_pass_counter_cases() {
+    use crate::contracts::collection::CollectionState;
+    let raw = |json: serde_json::Value| -> RawScrollPass { serde_json::from_value(json).unwrap() };
+    let loaded = || WebVitals {
+        cls: Some(VitalMetric::new(0.02, CLS_LIMITS.0, CLS_LIMITS.1)),
+        ..Default::default()
+    };
+    let state = |json: serde_json::Value| {
+        let mut v = loaded();
+        let c = fold_scroll_pass(&mut v, raw(json));
+        (c.state(), v)
+    };
+    // Not scrollable: not applicable, CLS untouched.
+    let (s, v) = state(serde_json::json!({"applicable": false, "reason": "page_not_scrollable"}));
+    assert_eq!(s, CollectionState::NotApplicable);
+    assert_eq!(v.cls.unwrap().value, 0.02);
+    assert!(v.scroll_pass.is_none());
+    // Observer missing: a failure, not an empty page.
+    let (s, _) =
+        state(serde_json::json!({"applicable": false, "reason": "observer_not_installed"}));
+    assert_eq!(s, CollectionState::Failed);
+    // Browser without layout-shift entries.
+    let (s, _) = state(serde_json::json!({"applicable": true, "clsAvailable": false}));
+    assert_eq!(s, CollectionState::Unsupported);
+    // Scrolled, nothing happened: a valid empty measurement.
+    let (s, v) = state(serde_json::json!({"applicable": true, "clsAvailable": true, "shifts": []}));
+    assert_eq!(s, CollectionState::Empty);
+    assert_eq!(v.cls.unwrap().value, 0.02);
+    // Scrolled, shifted: CLS is the larger of load and scroll.
+    let (s, v) = state(serde_json::json!({
+        "applicable": true, "clsAvailable": true, "loafAvailable": true,
+        "shifts": [{"value": 0.3, "startTime": 9000.0, "sources": []}],
+        "longFrames": [{"duration": 120.0, "blocking": 70.0}]
+    }));
+    assert_eq!(s, CollectionState::Measured);
+    assert!((v.cls.as_ref().unwrap().value - 0.3).abs() < 1e-9);
+    let pass = v.scroll_pass.unwrap();
+    assert_eq!(pass.cls_load, 0.02);
+    assert_eq!(pass.long_frames.unwrap().count, 1);
 }
 
 #[cfg(test)]

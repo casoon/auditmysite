@@ -361,7 +361,7 @@ src/
 │   └── advisories.json  # Versioned advisory data read by vulnerable_libs (validated on load)
 │
 ├── performance/         # Core Web Vitals, render-blocking, content weight
-│   ├── mod.rs, vitals.rs
+│   ├── mod.rs, vitals.rs # Web vitals and the post-load scroll pass (CLS, long frames; js/scroll_pass.js)
 │   ├── animations.rs    # Non-composited animation detection
 │   ├── coverage.rs      # Unused JS/CSS detection via CDP Coverage API
 │   ├── critical_chain.rs # Critical request chain analysis
