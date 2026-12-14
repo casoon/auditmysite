@@ -144,6 +144,10 @@ With `--experimental commerce` and `--allow-state-changes`, `full` mode also run
 
 Results appear in `interactive_findings` and `accessibility_journey` in the JSON output. The execution block records detected, attempted, completed, failed, skipped, and budget-limited journeys separately from findings. Compact focus evidence retains visibility, viewport, focus-indicator, bounding-box, obscuring, `aria-hidden`, and `inert` signals without embedding a full AXTree. Interactive findings do not affect the accessibility score or `legal_flags`; critical interactive findings can raise the risk level.
 
+### Reviewing a backward tab-order warning
+
+Open the same URL in a fresh browser session and press Tab from the start of the page. When focus returns to an earlier element, record which element had focus immediately before the jump and whether focus left the page. If focus moves from the last control into the browser toolbar and then returns to the first skip link, that is the normal browser tab cycle. If it jumps backward while staying in the page, check for positive `tabindex` values or a keyboard handler that moves focus. For a public URL, you can also share the URL and browser choice through a [browser sandbox](https://cloudbrowser.tv/browser-sandbox) so a reviewer can repeat the check in a fresh session.
+
 **`auditmysite.toml` configuration:**
 
 ```toml
