@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "a11y-corpus"
 version = "0.0.0"
-source = "git+https://github.com/casoon/barrierlab?rev=f496154b9722cbb12cb875d60604723ca851175c#f496154b9722cbb12cb875d60604723ca851175c"
+source = "git+https://github.com/casoon/barrierlab?rev=5e799aaf09de2996dacd10e6141e90195e37c7af#5e799aaf09de2996dacd10e6141e90195e37c7af"
 dependencies = [
  "include_dir",
  "serde",
@@ -14,9 +14,9 @@ dependencies = [
 
 [[package]]
 name = "a11y-dom"
-version = "0.31.8"
+version = "0.31.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e5b5aedc2a45c1baeb97acb86cf4c49ce97631b94a30ac4cd0c858701f9c88e"
+checksum = "9358cdf1a626feb79ffa9d2bc8520fd508b8237a91881aca2575288bb1cde7ed"
 
 [[package]]
 name = "a11y-perception"
@@ -29,18 +29,18 @@ dependencies = [
 
 [[package]]
 name = "a11y-report"
-version = "0.31.8"
+version = "0.31.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b66d5fa385362fb4293f6fd34396f29801d2ae15d8294fb27b1e43c39443cecf"
+checksum = "e4cc962e4d2492188afa6aec0e8bb93ba7f7e80175348ecc48a6ce68f613ef24"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-rules"
-version = "0.31.8"
+version = "0.31.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9dfc589ea8537aeefb1db64ef305d34006979057bbe2b1c24b4fa6f7a2a280dc"
+checksum = "0ed52a0023662c60820e3750d17521d74553401954081270aaede748f57a57f6"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -50,9 +50,9 @@ dependencies = [
 
 [[package]]
 name = "accname"
-version = "0.31.8"
+version = "0.31.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4bcb34b11e8472f1c4c7574ac7cbda5e08ab6db64bf183709911a70363541090"
+checksum = "96f067d077a7e3358f996bc842a5b68655b04d42591c027e3dd27ed64646f9c8"
 dependencies = [
  "a11y-dom",
 ]
@@ -4632,9 +4632,9 @@ dependencies = [
 
 [[package]]
 name = "style-cascade"
-version = "0.4.4"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c621d6ad531dd88885d2003a4b1b1021ea2f310e15b0a86d94e5eab3b4aefca"
+checksum = "b39860885c9e44777ecdb89311669f132eb824119eb362e428a6fc1df3316467"
 dependencies = [
  "a11y-dom",
  "media-query-parse",

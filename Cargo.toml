@@ -96,14 +96,14 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 # Content hashing for duplicate-asset detection (#551, performance::coverage).
 sha2 = "0.11"
 a11y-perception = "0.2.1"
-a11y-report = "0.31.8"
+a11y-report = "0.31.10"
 web-checks = "0.13.0"
 # Registrable domain (eTLD+1) for the same-site test of a frame against its page
 # (finding origin, #1109); neither web-checks nor the crate had one.
 psl = "2.1"
-accname = "0.31.8"
-a11y-dom = "0.31.8"
-a11y-rules = "0.31.8"
+accname = "0.31.10"
+a11y-dom = "0.31.10"
+a11y-rules = "0.31.10"
 csp-parse = "0.1.1"
 stylesheet-parse = "0.1.1"
 style-cascade = "0.4.4"
@@ -117,7 +117,7 @@ schemars = { version = "1", optional = true }
 [dev-dependencies]
 # The shared conformance corpus (#1286): what a rule should report on a page, one source for every host.
 # Not on crates.io (`publish = false`); pinned by revision. A dev-dependency does not reach `cargo publish`.
-a11y-corpus = { git = "https://github.com/casoon/barrierlab", rev = "f496154b9722cbb12cb875d60604723ca851175c" }
+a11y-corpus = { git = "https://github.com/casoon/barrierlab", rev = "5e799aaf09de2996dacd10e6141e90195e37c7af" }
 tempfile = "3"
 jsonschema = { version = "0.65", default-features = false }
 lopdf = "0.48"
