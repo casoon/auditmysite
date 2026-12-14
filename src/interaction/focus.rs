@@ -85,6 +85,33 @@ pub async fn collect_focusable_dom_order(page: &Page) -> Vec<String> {
         .collect()
 }
 
+/// JS that moves the sequential focus navigation starting point to the start
+/// of the document (focus a temporary node at the top of `<body>`, then
+/// remove it).
+const FOCUS_START_JS: &str = include_str!("js/focus_start.js");
+
+/// Put the sequential focus navigation starting point at the start of the
+/// document, so the next Tab reaches the first element of the tab sequence.
+///
+/// Steps that ran before (clicks, scrolling, focus checks) leave the starting
+/// point wherever they last touched the page; a tab walk from there starts in
+/// the middle and wraps around (#1316). Returns `false` when the page has no
+/// `<body>` or the evaluation fails; the walk then starts from wherever the
+/// browser has it.
+pub async fn move_to_document_start(page: &Page) -> bool {
+    evaluate_bool(page, FOCUS_START_JS).await.unwrap_or(false)
+}
+
+async fn evaluate_bool(page: &Page, script: &str) -> Option<bool> {
+    let params = EvaluateParams::builder()
+        .expression(script.to_string())
+        .return_by_value(true)
+        .build()
+        .ok()?;
+    let result = page.execute(params).await.ok()?;
+    result.result.result.value?.as_bool()
+}
+
 /// JS that checks whether the currently focused element has a visible focus
 /// indicator via outline, box-shadow, or border changes.
 const FOCUS_INDICATOR_JS: &str = include_str!("js/focus_indicator.js");

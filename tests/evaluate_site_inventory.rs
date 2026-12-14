@@ -71,7 +71,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             "src/a11y_journey/spa_navigation.rs",
             (2, Via(&["accessibility_journey.spa_navigation"], &["src/a11y_journey/mod.rs"])),
         ),
-        ("src/interaction/focus.rs", (4, Via(JOURNEYS, &["src/a11y_journey/tab_walk.rs"]))),
+        ("src/interaction/focus.rs", (5, Via(JOURNEYS, &["src/a11y_journey/tab_walk.rs"]))),
         ("src/interaction/pointer.rs", (1, Via(JOURNEYS, &["src/a11y_journey/menu_journey.rs"]))),
         ("src/interaction/live_regions.rs", (1, Via(JOURNEYS, &["src/a11y_journey/add_to_cart.rs"]))),
         (

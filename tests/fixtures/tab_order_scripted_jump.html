@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tab order: scripted backward jump</title></head>
+<body>
+<!-- Tab on link B is redirected to the skip link before the tab sequence
+     reaches the button: a backward jump inside the page. -->
+<a href="#main">Skip to content</a>
+<nav><a href="/a">A</a> <a id="b" href="/b">B</a></nav>
+<main id="main">
+  <h1>Scripted jump</h1>
+  <button type="button">Done</button>
+</main>
+<script>
+  document.getElementById('b').addEventListener('keydown', function (e) {
+    if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault();
+      document.querySelector('a').focus();
+    }
+  });
+</script>
+</body>
+</html>
