@@ -133,17 +133,10 @@ async fn capture_screenshot_with_metadata(page: &Page) -> crate::error::Result<V
     })
 }
 
-/// Rules measure the settled layout (#706): wait for finite animations and
-/// transitions, bounded by the page-stability budget, then jump what is left
-/// to its end.
+/// Size-based rules measure the settled layout (#706): wait for finite
+/// animations and transitions, bounded by the page-stability budget.
 pub(super) async fn settle_animations(page: &Page, viewport: &str, budget_ms: u64) {
     let settle = wait_for_finite_animations(page, budget_ms).await;
-    if settle.finished > 0 {
-        info!(
-            "{viewport}: {} animation(s) outlasted {} ms and were jumped to their end",
-            settle.finished, settle.waited_ms
-        );
-    }
     if !settle.settled {
         info!(
             "{viewport}: {} animation(s) still running after {} ms; target-size rules skip animating targets",

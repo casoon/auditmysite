@@ -7,8 +7,9 @@
   <style>
     body { color: #000; background: #fff; }
     /* One 10 s animation that holds opacity 0.2: outlasts the settle
-       budget. At rest the notice is black on white; during the animation
-       it falls below every contrast threshold. */
+       budget, so the notice is still animating when the audit measures.
+       At rest it is black on white; during the animation it falls below
+       every contrast threshold. */
     .fade { animation: fade 10s linear 1; }
     @keyframes fade { from { opacity: 0.2; } to { opacity: 0.2; } }
   </style>

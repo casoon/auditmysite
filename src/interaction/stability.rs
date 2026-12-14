@@ -140,9 +140,6 @@ pub struct AnimationSettle {
     pub waited_ms: u64,
     /// Finite animations still running when the wait ended.
     pub running: u64,
-    /// Finite animations that outlasted the budget and were jumped to their
-    /// end.
-    pub finished: u64,
 }
 
 impl AnimationSettle {
@@ -161,10 +158,6 @@ impl AnimationSettle {
                 .and_then(serde_json::Value::as_u64)
                 .unwrap_or(0),
             running,
-            finished: value
-                .get("finished")
-                .and_then(serde_json::Value::as_u64)
-                .unwrap_or(0),
         }
     }
 }
@@ -182,11 +175,7 @@ impl AnimationSettle {
 /// `animationend` are caught too. Without `document.getAnimations` this
 /// returns at once.
 ///
-/// A finite animation still running when the wait ends is jumped to its end
-/// (`Animation.finish()`), so rules measure the resting state the user sees
-/// once it is over, not whichever frame the capture hits: a 6 s opacity pulse
-/// measured mid-fade failed enhanced contrast on one run and passed on the
-/// next. Whatever cannot be finished is left to the rules: the target-size
+/// Whatever still runs afterwards is left to the rules: the target-size
 /// helpers (`isAnimating`) report such a target as not measured instead of
 /// reporting its mid-animation size.
 pub async fn wait_for_finite_animations(page: &Page, budget_ms: u64) -> AnimationSettle {
@@ -295,15 +284,14 @@ mod tests {
     #[test]
     fn animation_settle_reads_settled_result() {
         let settle = AnimationSettle::from_value(
-            &json!({ "settled": true, "waited_ms": 812, "running": 0, "finished": 1 }),
+            &json!({ "settled": true, "waited_ms": 812, "running": 0 }),
         );
         assert_eq!(
             settle,
             AnimationSettle {
                 settled: true,
                 waited_ms: 812,
-                running: 0,
-                finished: 1
+                running: 0
             }
         );
     }
