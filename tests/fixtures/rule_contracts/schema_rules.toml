@@ -874,7 +874,7 @@ source = "https://developers.google.com/search/docs/appearance/structured-data/r
 capabilities = ["dom"]
 applicability = "Applies to JSON-LD nodes of type Standalone Review and AggregateRating nodes, and nodes of a supported type with an embedded review or aggregateRating in the audited document (top level, top-level arrays, @graph entries; full schema.org IRIs count as the short type). Microdata and RDFa are outside this method."
 expectation = """
-Fails when a required property is missing. Required present but recommended missing: needs_review. All present passes. Organizations and local businesses with their own review additionally carry the manual-review hint that self-serving reviews get no star result. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
+Fails when a required property is missing. Required present but recommended missing: needs_review. All present passes. bestRating and worstRating are only recommended when ratingValue lies outside the default 1 to 5 scale (web-checks 0.13). Organizations and local businesses with their own review additionally carry the manual-review hint that self-serving reviews get no star result. Nested property values are not nodes of their own and are not assessed; a page without a node of the type is not applicable. A page whose structured-data collection fails is not run for every feature, never clean."""
 page_level = true
 positive = ["schema_rules_newer_profiles_incomplete"]
 negative = ["schema_rules_newer_profiles_complete"]

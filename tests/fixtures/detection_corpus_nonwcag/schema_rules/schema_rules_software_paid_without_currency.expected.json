@@ -8,7 +8,7 @@
     },
     {
       "rule_id": "review_snippet",
-      "verdict": "needs_review"
+      "verdict": "pass"
     }
   ]
 }

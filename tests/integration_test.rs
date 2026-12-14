@@ -566,6 +566,43 @@ async fn test_wcag_parity_gaps_on_stable_fixture() {
     );
 }
 
+/// A finite animation that outlasts the settle budget is jumped to its end
+/// before the capture, so contrast is measured on the resting text (black on
+/// white), not on whichever frame of a 10 s fade the capture hits.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_contrast_is_measured_after_a_long_finite_animation() {
+    let (url, shutdown) = serve_fixture("long_finite_animation.html");
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+
+    let (report, _snapshot) = audit_page(&page, &url, &default_config(), &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+
+    let contrast: Vec<_> = report
+        .accessibility
+        .wcag_results
+        .violations
+        .iter()
+        .filter(|v| {
+            v.rule_id
+                .as_deref()
+                .is_some_and(|id| id.starts_with("contrast/"))
+        })
+        .map(|v| (v.rule_id.clone(), v.selector.clone()))
+        .collect();
+    assert!(
+        contrast.is_empty(),
+        "contrast measured mid-animation: {contrast:?}"
+    );
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn test_perfect_page_scores_high() {
