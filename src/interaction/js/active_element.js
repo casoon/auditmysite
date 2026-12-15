@@ -11,7 +11,7 @@
         if (!node || node.nodeType !== 1) return null;
         if (node.id) return '#' + node.id;
         var parts = [];
-        while (node && node.nodeType === 1 && parts.length < 6) {
+        while (node && node.nodeType === 1) {
             var tag = node.nodeName.toLowerCase();
             if (node.id) { parts.unshift(tag + '#' + node.id); break; }
             var parent = node.parentNode;
