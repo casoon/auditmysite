@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Download, verify and install the auditmysite release binary for the runner platform.
-# Used by action.yml; mirrors install.sh (same asset names). The archive is checked against
-# the release's aggregate SHA256SUMS; releases without one (up to v2.0.2) fall back to the
-# per-archive .sha256 file. Optionally the signed build provenance is verified as well.
+# Used by action.yml. Releases from v2.5.0 on are built by dist: archives are named
+# auditmysite-<target>.<ext> (Linux: static musl) and carry a .sha256 each. Older releases
+# use auditmysite-<tag>-<target>.<ext> (Linux: gnu) with an aggregate SHA256SUMS; those up to
+# v2.0.2 only have the per-archive .sha256. The new name is tried first, so any action version
+# can install any release. Optionally the signed build provenance is verified as well.
 # Inputs (environment): AUDITMYSITE_VERSION (tag like v2.0.2, or "latest"),
 # INSTALL_DIR (target directory), VERIFY_ATTESTATION ("true" runs `gh attestation verify`,
 # needs gh and GH_TOKEN; default "false"). Writes the installed version to $GITHUB_OUTPUT if set.
@@ -24,11 +26,14 @@ detect_platform() {
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   arch=$(uname -m)
   case "$os:$arch" in
-    linux:x86_64 | linux:amd64) echo "x86_64-unknown-linux-gnu tar.gz" ;;
-    linux:aarch64 | linux:arm64) echo "aarch64-unknown-linux-gnu tar.gz" ;;
-    darwin:arm64 | darwin:aarch64) echo "aarch64-apple-darwin tar.gz" ;;
-    darwin:x86_64 | darwin:amd64) echo "x86_64-apple-darwin tar.gz" ;;
-    mingw*:* | msys*:* | cygwin*:*) echo "x86_64-pc-windows-msvc zip" ;;
+    # target of dist releases, target of older releases, archive extension
+    linux:x86_64 | linux:amd64) echo "x86_64-unknown-linux-musl x86_64-unknown-linux-gnu tar.gz" ;;
+    linux:aarch64 | linux:arm64) echo "aarch64-unknown-linux-musl aarch64-unknown-linux-gnu tar.gz" ;;
+    darwin:arm64 | darwin:aarch64) echo "aarch64-apple-darwin aarch64-apple-darwin tar.gz" ;;
+    darwin:x86_64 | darwin:amd64) echo "x86_64-apple-darwin x86_64-apple-darwin tar.gz" ;;
+    mingw*:arm64 | msys*:arm64 | cygwin*:arm64 | mingw*:aarch64 | msys*:aarch64 | cygwin*:aarch64)
+      echo "aarch64-pc-windows-msvc aarch64-pc-windows-msvc zip" ;;
+    mingw*:* | msys*:* | cygwin*:*) echo "x86_64-pc-windows-msvc x86_64-pc-windows-msvc zip" ;;
     *) fail "Unsupported runner platform: $os/$arch" ;;
   esac
 }
@@ -57,28 +62,50 @@ case "$VERIFY_ATTESTATION" in
   *) fail "verify-attestation must be true or false (got '$VERIFY_ATTESTATION')" ;;
 esac
 
-read -r platform ext <<<"$(detect_platform)"
+read -r platform legacy_platform ext <<<"$(detect_platform)"
 version=$(resolve_version)
 case "$version" in
   v[0-9]*) ;;
   *) fail "Could not determine a release tag (got '$version')" ;;
 esac
 
-archive_name="${BINARY_NAME}-${version}-${platform}.${ext}"
 base_url="https://github.com/$REPO/releases/download/$version"
 
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
 
+# dist layout first. 404 means an older release; any other failure stops the install.
+archive_name="${BINARY_NAME}-${platform}.${ext}"
 echo "Installing $BINARY_NAME $version for $platform"
-curl -fsSL --retry 3 --retry-all-errors "$base_url/$archive_name" -o "$tmp_dir/$archive_name" ||
-  fail "No release asset $archive_name in $version (is this platform published?)"
+status=$(curl -sSL --retry 3 --retry-all-errors -o "$tmp_dir/$archive_name" -w '%{http_code}' "$base_url/$archive_name") ||
+  fail "Could not download $archive_name of $version"
+case "$status" in
+  200) layout=dist ;;
+  404)
+    layout=legacy
+    archive_name="${BINARY_NAME}-${version}-${legacy_platform}.${ext}"
+    curl -fsSL --retry 3 --retry-all-errors "$base_url/$archive_name" -o "$tmp_dir/$archive_name" ||
+      fail "No release asset $archive_name in $version (is this platform published?)"
+    ;;
+  *) fail "Downloading $archive_name of $version returned HTTP $status" ;;
+esac
 
-# Aggregate checksum file first. 404 means the release predates it; any other failure stops
-# the install instead of silently choosing a weaker source.
-sums_status=$(curl -sSL --retry 3 --retry-all-errors -o "$tmp_dir/SHA256SUMS" -w '%{http_code}' "$base_url/SHA256SUMS") ||
-  fail "Could not download SHA256SUMS of $version"
+# dist releases: the per-archive .sha256. Older ones: the aggregate SHA256SUMS first; 404
+# means the release predates it. Any other failure stops the install instead of silently
+# choosing a weaker source.
+if [ "$layout" = "dist" ]; then
+  sums_status=dist
+else
+  sums_status=$(curl -sSL --retry 3 --retry-all-errors -o "$tmp_dir/SHA256SUMS" -w '%{http_code}' "$base_url/SHA256SUMS") ||
+    fail "Could not download SHA256SUMS of $version"
+fi
 case "$sums_status" in
+  dist)
+    checksum_source="$archive_name.sha256"
+    curl -fsSL --retry 3 --retry-all-errors "$base_url/$archive_name.sha256" -o "$tmp_dir/$archive_name.sha256" ||
+      fail "No checksum file $archive_name.sha256 in $version"
+    expected=$(awk 'NF {print tolower($1); exit}' "$tmp_dir/$archive_name.sha256" | tr -d '\r')
+    ;;
   200)
     checksum_source="SHA256SUMS"
     # Exact match on the file name field: no regex, no prefix or suffix collisions.
@@ -109,19 +136,28 @@ if [ "$VERIFY_ATTESTATION" = "true" ]; then
   echo "Build provenance verified for $archive_name"
 fi
 
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$INSTALL_DIR" "$tmp_dir/x"
 if [ "$ext" = "zip" ]; then
   # 7z ships on GitHub's Windows runners; unzip is used where present.
   if command -v unzip >/dev/null 2>&1; then
-    unzip -q -o "$tmp_dir/$archive_name" -d "$INSTALL_DIR"
+    unzip -q -o "$tmp_dir/$archive_name" -d "$tmp_dir/x"
   else
-    7z x -y "-o$INSTALL_DIR" "$tmp_dir/$archive_name" >/dev/null
+    7z x -y "-o$tmp_dir/x" "$tmp_dir/$archive_name" >/dev/null
   fi
+  bin_file="$BINARY_NAME.exe"
 else
-  tar -xzf "$tmp_dir/$archive_name" -C "$tmp_dir"
-  mv "$tmp_dir/$BINARY_NAME" "$INSTALL_DIR/$BINARY_NAME"
-  chmod +x "$INSTALL_DIR/$BINARY_NAME"
+  tar -xzf "$tmp_dir/$archive_name" -C "$tmp_dir/x"
+  bin_file="$BINARY_NAME"
 fi
+# dist archives hold a folder auditmysite-<target>/, older ones the bare binary.
+if [ -f "$tmp_dir/x/$bin_file" ]; then
+  src="$tmp_dir/x/$bin_file"
+else
+  src="$tmp_dir/x/${BINARY_NAME}-${platform}/$bin_file"
+fi
+[ -f "$src" ] || fail "$archive_name does not contain $bin_file"
+mv -f "$src" "$INSTALL_DIR/$bin_file"
+chmod +x "$INSTALL_DIR/$bin_file"
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "version=$version" >>"$GITHUB_OUTPUT"

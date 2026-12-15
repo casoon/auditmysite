@@ -70,9 +70,9 @@ What was and was not observed:
 
 ## Platform smoke gate
 
-The full QA (`ci.yml`, called by `release.yml` as `quality-gates`, which `build` needs) has the job
-`native-browser-smoke`: one native run per supported platform, because a cross-build is not a
-runtime test.
+The full QA (`ci.yml`, called by `release-gates.yml` as `quality-gates`, which the release builds
+need) has the job `native-browser-smoke`: one native run per supported platform, because a
+release build is not a runtime test.
 
 | Leg | Runner | Browser |
 |---|---|---|

@@ -139,6 +139,20 @@ lto = "thin"
 codegen-units = 8
 strip = true
 
+# The profile dist builds release binaries with (dist-workspace.toml)
+[profile.dist]
+inherits = "release"
+
+# Release archives carry the user binary only; auditmysite-dev needs the
+# dev-tools feature and stays a maintainer build.
+[package.metadata.dist.binaries]
+aarch64-apple-darwin = ["auditmysite"]
+x86_64-apple-darwin = ["auditmysite"]
+aarch64-unknown-linux-musl = ["auditmysite"]
+x86_64-unknown-linux-musl = ["auditmysite"]
+aarch64-pc-windows-msvc = ["auditmysite"]
+x86_64-pc-windows-msvc = ["auditmysite"]
+
 [[bin]]
 name = "auditmysite"
 path = "src/main.rs"

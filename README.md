@@ -52,21 +52,29 @@ auditmysite https://example.com -f json -o report.json --quiet
 ```
 ## Install
 
-### curl installer (macOS/Linux)
+### Installer (macOS, Linux, Windows)
+
+macOS or Linux (arm64 and x86_64):
+
+```bash
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.sh | sh
+```
+
+Windows (x64 and arm64), in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.ps1 | iex"
+```
+
+Both installers verify the SHA-256 checksum and put `auditmysite` into `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`), adding that directory to `PATH` if it is missing. Set `AUDITMYSITE_UNMANAGED_INSTALL=<dir>` to install into another directory without touching `PATH`. To pin a release, replace `latest/download` with `download/vX.Y.Z`. The Linux binaries are static musl builds, so the distribution does not matter.
+
+**Upgrading:** run the same command again. The older `install.sh` link still works; it hands over to the installer above and replaces an existing binary where it already lives:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash
 ```
 
-The installer downloads the latest GitHub Release asset for your platform and verifies it against the published `.sha256` checksum before installing it.
-
-**Upgrading:** run the same command again. The installer detects where your current binary lives and replaces it in place — no PATH conflicts, no leftover old version.
-
-> **Note:** If you previously installed via `cargo install auditmysite`, remove that binary first so the script installs to the right location:
-> ```bash
-> rm ~/.cargo/bin/auditmysite
-> curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash
-> ```
+> **Note:** If you previously installed via `cargo install auditmysite` or into another directory, remove that binary first so only one `auditmysite` is on your `PATH`.
 
 Verify the installation:
 
@@ -107,11 +115,11 @@ docker run --rm -v "$PWD:/work" ghcr.io/casoon/auditmysite https://example.com -
 Official binaries and the container image come only from the GitHub releases and the GHCR package of `casoon/auditmysite`, built there by the release workflow, never on a developer machine. The same workflow publishes the crate to crates.io through Trusted Publishing. To verify a download by hand, check the hash and the signed build provenance:
 
 ```bash
-shasum -a 256 -c auditmysite-<version>-<target>.tar.gz.sha256
-gh attestation verify auditmysite-<version>-<target>.tar.gz --repo casoon/auditmysite
+shasum -a 256 -c auditmysite-<target>.tar.gz.sha256
+gh attestation verify auditmysite-<target>.tar.gz --repo casoon/auditmysite
 ```
 
-Every release also lists all hashes in one `SHA256SUMS` file (`sha256sum -c --ignore-missing SHA256SUMS`). For the container image:
+Every release also lists all hashes in one `sha256.sum` file (`sha256sum -c --ignore-missing sha256.sum`; up to v2.4 the file is `SHA256SUMS` and the archives carry the version in their name). The installers carry the same build provenance. For the container image:
 
 ```bash
 gh attestation verify oci://ghcr.io/casoon/auditmysite:<version> --repo casoon/auditmysite
@@ -190,7 +198,7 @@ Add `--report-mode` so the exit code does not fail the step before an upload ste
 
 ## GitHub Action
 
-The repository root is a composite action. It downloads the release binary for the runner (checked against the release's `SHA256SUMS`, or against the archive's `.sha256` file for releases up to v2.0.2 that have no `SHA256SUMS`; optionally also against the signed build provenance, see `verify-attestation`), makes sure a browser is available, audits the page and exposes `report.json` and `report.sarif` as outputs.
+The repository root is a composite action. It downloads the release binary for the runner (checked against the archive's `.sha256` file, for releases v2.0.3 to v2.4 against their `SHA256SUMS`; optionally also against the signed build provenance, see `verify-attestation`), makes sure a browser is available, audits the page and exposes `report.json` and `report.sarif` as outputs.
 
 ```yaml
 name: Accessibility

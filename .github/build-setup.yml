@@ -1,0 +1,7 @@
+# Steps dist runs in every build job before `dist build` (dist-workspace.toml,
+# github-build-setup). dist calls cargo without --locked; this check fails the
+# build instead when Cargo.lock does not match Cargo.toml, so release binaries
+# are always built from the checked-in lockfile.
+- name: Check Cargo.lock is up to date
+  shell: bash
+  run: cargo metadata --locked --format-version 1 > /dev/null

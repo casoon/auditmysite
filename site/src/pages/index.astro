@@ -86,7 +86,8 @@ const alternates = [
       label="Install method"
       commands={[
         { label: 'docker', command: 'docker run --rm ghcr.io/casoon/auditmysite https://example.com' },
-        { label: 'installer', command: 'curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash' },
+        { label: 'macOS / Linux', command: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.sh | sh" },
+        { label: 'Windows', command: 'powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.ps1 | iex"' },
         { label: 'cargo', command: 'cargo install auditmysite' },
       ]}
     />
@@ -257,7 +258,7 @@ const alternates = [
   <Quickstart
     lead="Try it without installing Chrome via Docker, or install the local binary and point it at a URL. The documentation covers batch modes, baselines, reports and CI."
     steps={[
-      'Fastest start: run <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium is included). Or install locally with <code>install.sh</code> or <code>cargo install auditmysite</code>.',
+      'Fastest start: run <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium is included). Or install locally with the installer or <code>cargo install auditmysite</code>.',
       'For a local binary, run <code>auditmysite browser detect</code>. Without a system Chrome, <code>auditmysite browser install</code> fetches Chrome for Testing.',
       'Run <code>auditmysite &lt;url&gt;</code> for a terminal summary, <code>-f pdf --report-level quick</code> for a 3-page PDF, or <code>-f json</code> for CI.',
     ]}

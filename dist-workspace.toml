@@ -1,0 +1,52 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist'. release.yml is generated from this file by `dist generate`;
+# never edit release.yml by hand (its plan job fails when it drifts).
+[dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.34.0"
+# CI backends to support
+ci = "github"
+# The installers to generate for each app
+installers = ["shell", "powershell"]
+# Archives stay .tar.gz on macOS and Linux (auditmysite-<target>.tar.gz)
+unix-archive = ".tar.gz"
+# Target platforms to build apps for (Rust target-triple syntax)
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-musl",
+    "aarch64-pc-windows-msvc",
+    "x86_64-pc-windows-msvc",
+]
+# Users without Rust have no ~/.cargo, so install into the user's bin directory
+install-path = ["$XDG_BIN_HOME/", "~/.local/bin"]
+# Whether to install an updater program
+install-updater = false
+# Signed build provenance for every release file (release-integrity); in the
+# host phase, so the installers are covered as well as the archives
+github-attestations = true
+github-attestations-phase = "host"
+# release.yml runs on tags only: pull requests already get the full CI, and the
+# release gates below need a tag
+pr-run-mode = "skip"
+# Fails a build when Cargo.lock does not match Cargo.toml (dist builds without --locked)
+github-build-setup = "../build-setup.yml"
+# Before anything is built: tag matches Cargo.toml, full QA passed (release-gates.yml)
+plan-jobs = ["./release-gates"]
+# After the GitHub release exists: crates.io (trusted publishing, `crates-io`
+# environment) and the container image, which downloads the release archive
+publish-jobs = ["./publish-crate", "./publish-image"]
+
+[dist.github-custom-job-permissions]
+"release-gates" = { contents = "read", actions = "read", issues = "read" }
+"publish-crate" = { contents = "read", id-token = "write" }
+"publish-image" = { contents = "read", packages = "write", id-token = "write", attestations = "write" }
+
+# Linux arm64 on GitHub's own arm runner instead of cross-compiling
+[dist.github-custom-runners]
+aarch64-unknown-linux-musl = "ubuntu-24.04-arm"
+# Windows arm64 natively: the default cross-build (cargo-xwin on Linux) cannot compile C code
+aarch64-pc-windows-msvc = "windows-11-arm"
