@@ -27,11 +27,11 @@
   }
 
   function region(el) {
-    if (el.closest('main, [role="main"]')) return null;
-    if (el.closest('header, [role="banner"]')) return 'header';
-    if (el.closest('footer, [role="contentinfo"]')) return 'footer';
-    if (el.closest('nav, [role="navigation"]')) return 'navigation';
-    if (el.closest('aside, [role="complementary"]')) return 'complementary';
+    if (el.closest('main, [role="main" i]')) return null;
+    if (el.closest('header, [role="banner" i]')) return 'header';
+    if (el.closest('footer, [role="contentinfo" i]')) return 'footer';
+    if (el.closest('nav, [role="navigation" i]')) return 'navigation';
+    if (el.closest('aside, [role="complementary" i]')) return 'complementary';
     if (isFixed(el)) return 'floating';
     return 'other';
   }

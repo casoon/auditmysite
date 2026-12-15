@@ -1231,7 +1231,7 @@ fn build_technical_signals(seo: &SeoAnalysis, en: bool) -> SignalCategory {
         .technical
         .robots_meta
         .as_ref()
-        .map(|r| !r.contains("noindex"))
+        .map(|r| !r.to_ascii_lowercase().contains("noindex"))
         .unwrap_or(true); // No robots meta = ok (default is index)
 
     let missing = || t("seo-profile-detail-missing", en);
@@ -1688,6 +1688,24 @@ mod tests {
             page_health: None,
             serp: None,
             image_efficiency: None,
+        }
+    }
+
+    /// The robots meta content is case-insensitive: `NOINDEX` blocks indexing
+    /// like `noindex`.
+    #[test]
+    fn robots_noindex_is_recognised_in_any_case() {
+        let label = t("seo-profile-check-robots-indexing", true);
+        for content in ["noindex, follow", "NOINDEX, FOLLOW", "NoIndex"] {
+            let mut seo = minimal_seo();
+            seo.technical.robots_meta = Some(content.to_string());
+            let technical = build_technical_signals(&seo, true);
+            let check = technical
+                .checks
+                .iter()
+                .find(|c| c.label == label)
+                .expect("robots check");
+            assert!(!check.passed, "{content}");
         }
     }
 

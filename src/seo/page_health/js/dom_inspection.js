@@ -84,7 +84,7 @@
         r.offscreenWithoutLazy = Array.from(document.querySelectorAll('img'))
             .filter(img => {
                 const rect = img.getBoundingClientRect();
-                return rect.top > vh && img.getAttribute('loading') !== 'lazy';
+                return rect.top > vh && img.loading !== 'lazy';
             }).length;
 
         // Images without srcset (no responsive variants)
@@ -92,7 +92,7 @@
             .filter(img => {
                 if (img.closest('picture')) return false;
                 const src = img.getAttribute('src') || '';
-                if (src.endsWith('.svg') || src.startsWith('data:image/svg')) return false;
+                if (/\.svg([?#]|$)/i.test(src) || /^data:image\/svg/i.test(src)) return false;
                 if (img.naturalWidth > 0 && img.naturalWidth < 80) return false;
                 return !img.hasAttribute('srcset');
             }).length;
@@ -126,7 +126,7 @@
         r.nonCrawlableLinks = Array.from(document.querySelectorAll('a')).filter(a => {
             const href = a.getAttribute('href');
             if (href === null) return a.hasAttribute('onclick');
-            return href === '' || href === '#' || href.startsWith('javascript:');
+            return href === '' || href === '#' || /^\s*javascript:/i.test(href);
         }).length;
 
         // Images without modern format (no WebP/AVIF in picture or srcset type)
@@ -177,10 +177,11 @@
         let preloadCount = 0, prefetchCount = 0, dnsPrefetchCount = 0;
         const preloadHrefs = new Set();
         document.querySelectorAll('link[rel]').forEach(link => {
-            const rel = link.getAttribute('rel');
-            if (rel === 'preload') { preloadCount++; preloadHrefs.add(link.href); }
-            else if (rel === 'prefetch') prefetchCount++;
-            else if (rel === 'dns-prefetch') dnsPrefetchCount++;
+            // `rel` is a case-insensitive token list (`Preload`, `preload stylesheet`).
+            const rel = (link.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+            if (rel.includes('preload')) { preloadCount++; preloadHrefs.add(link.href); }
+            if (rel.includes('prefetch')) prefetchCount++;
+            if (rel.includes('dns-prefetch')) dnsPrefetchCount++;
         });
         r.preloadHints = preloadCount;
         r.prefetchHints = prefetchCount;
@@ -219,8 +220,8 @@
             const hasPreload = [...preloadHrefs].some(h => h === lcpSrc);
             r.lcpImageWithoutPreload = !hasPreload;
             r.lcpImageUrl = lcpSrc;
-            r.lcpImageWithoutFetchpriority = lcpImg.getAttribute('fetchpriority') !== 'high';
-            r.lcpImageLazyLoaded = lcpImg.getAttribute('loading') === 'lazy';
+            r.lcpImageWithoutFetchpriority = lcpImg.fetchPriority !== 'high';
+            r.lcpImageLazyLoaded = lcpImg.loading === 'lazy';
         } else {
             r.lcpImageWithoutPreload = false;
             r.lcpImageWithoutFetchpriority = false;
