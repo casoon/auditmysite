@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::findings::{
     CheckOutcome, PolicyDocument, PrivacyAnalysis, PrivacyCheck, PrivacyFindingKind, ProviderRef,
 };
-use crate::audit::collection::CollectionState;
+use crate::contracts::collection::CollectionState;
 
 /// How widely an indicator or provider shows up among the measured pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

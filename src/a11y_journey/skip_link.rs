@@ -19,7 +19,7 @@ use chromiumoxide::cdp::js_protocol::runtime::{
 };
 use chromiumoxide::Page;
 
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyStep, JourneyTrace,
 };
 use crate::error::Result;

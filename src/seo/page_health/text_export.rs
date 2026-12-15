@@ -1,14 +1,14 @@
-//! Text export of the page-health issues (#936): every text `collect_issues`
+//! Text export of the page-health issues (#936): every text `issues::page_health::collect`
 //! and `cache_reason_text` can produce in both languages across an enumerated
 //! input space, as records in `reports/seo-health-texts.json` (gitignored; the
 //! path can be set with `HEALTH_TEXT_EXPORT`). Run it before and after a change
 //! of how the texts are stored and compare the two files byte for byte.
 
-use super::issues::cache_reason_text;
 use super::{
-    collect_issues, ContentTypeFinding, Custom404Check, PageHealthAnalysis, ResourceCacheAudit,
+    ContentTypeFinding, Custom404Check, PageHealthAnalysis, ResourceCacheAudit,
     ResourceCacheFinding, UrlCanonicalizationCheck,
 };
+use crate::seo::issues::page_health::{cache_reason_text, collect as collect_issues};
 use serde_json::json;
 
 type Apply = Box<dyn Fn(&mut PageHealthAnalysis)>;

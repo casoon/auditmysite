@@ -8,8 +8,8 @@ pub(crate) mod hreflang;
 pub mod image_efficiency;
 pub mod interpretation;
 pub mod issue;
+pub mod issues;
 pub(crate) mod meta;
-pub mod module;
 pub mod page_health;
 pub mod profile;
 pub mod robots;
@@ -21,24 +21,19 @@ pub mod schema_rules;
 pub mod serp;
 pub(crate) mod social;
 pub mod technical;
-pub mod topics;
 
-pub use module::SeoModule;
-
-pub use headings::{
-    analyze_heading_structure, heading_issue_text, long_heading_text, HeadingInfo, HeadingIssue,
-    HeadingStructure, HeadingValues, LongHeading,
-};
+pub use headings::{analyze_heading_structure, HeadingInfo, HeadingStructure};
 pub use image_efficiency::{analyze_image_efficiency, ImageEfficiencyAnalysis, OversizedImage};
 pub use issue::SeoIssue;
+pub use issues::{collect_seo_issues, SeoIssues};
 pub use meta::{
     extract_meta_tags, meta_issue_text, MetaIssueKind, MetaIssueValues, MetaTags, MetaValidation,
 };
 pub use page_health::{
-    analyze_page_health, collect_issues, HtmlValidationIssue, HtmlValidationKind,
-    PageHealthAnalysis, UrlCanonicalizationCheck,
+    analyze_page_health, html_validation_issue, HtmlValidationKind, PageHealthAnalysis,
+    UrlCanonicalizationCheck,
 };
-pub use profile::{build_content_profile, SeoContentProfile};
+pub use profile::{average_page_semantic_score, build_content_profile, SeoContentProfile};
 pub use robots::{audit_robots_txt, infer_robots_policy, BotClass, RobotsAudit, RobotsGroup};
 pub use schema::{detect_structured_data, SchemaType, StructuredData};
 pub use schema_fit::{
@@ -51,13 +46,7 @@ pub use schema_rules::{
 };
 pub use serp::{build_serp_analysis, SerpAnalysis, SerpSignal, SerpSignalStatus};
 pub use social::{extract_social_tags, OpenGraph, SocialTags, TwitterCard};
-pub use technical::{
-    analyze_technical_seo, collect_technical_issues, is_optional_hint, TechnicalSeo,
-};
-pub use topics::{
-    average_page_semantic_score, derive_domain_topics, derive_topic_overlap_pairs,
-    extract_page_topics,
-};
+pub use technical::{analyze_technical_seo, is_optional_hint, TechnicalSeo};
 
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
@@ -116,7 +105,7 @@ pub const INDEXABILITY_BLOCKER_CAP: u32 = 39;
 /// intended noindex page is not an SEO defect.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexabilityCheck {
-    pub expectation: crate::audit::finding_contract::IndexabilityExpectation,
+    pub expectation: crate::contracts::indexability::IndexabilityExpectation,
     /// The robots meta tag carries `noindex`.
     pub noindex: bool,
     /// Meant to be indexed, but `noindex`: a technical blocker that caps the
@@ -127,7 +116,7 @@ pub struct IndexabilityCheck {
 impl IndexabilityCheck {
     pub fn assess(
         technical: &TechnicalSeo,
-        expectation: crate::audit::finding_contract::IndexabilityExpectation,
+        expectation: crate::contracts::indexability::IndexabilityExpectation,
     ) -> Self {
         let noindex = technical
             .robots_meta
@@ -149,16 +138,17 @@ impl IndexabilityCheck {
 pub async fn analyze_seo(
     page: &Page,
     url: &str,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SeoAnalysis> {
     // Extract all SEO data in parallel where possible
     let meta = extract_meta_tags(page, log).await?;
     let mut meta_issues = meta.validate();
     let mut headings = analyze_heading_structure(page, log).await?;
-    headings::check_h1_title_alignment(
-        &mut headings,
+    headings.issues = headings::own_issues(
+        &headings.headings,
         meta.title.as_deref(),
         meta.description.as_deref(),
+        true,
     );
     let social = extract_social_tags(page, log).await?;
     meta_issues.extend(social.validate());
@@ -186,24 +176,11 @@ pub async fn analyze_seo(
         // checking (#543) stays a pure function of PageHealthAnalysis
         // without page_health.rs depending on the meta module.
         ph.declared_charset = meta.charset.clone();
-        ph.issues = collect_issues(&ph, true);
         ph
     });
 
     // Image efficiency analysis
     let image_efficiency = analyze_image_efficiency(page, log).await;
-
-    // Calculate score
-    let score = calculate_seo_score(
-        &meta,
-        &meta_issues,
-        &headings,
-        &social,
-        &technical,
-        image_efficiency.as_ref(),
-        page_health.as_ref(),
-        Some(&structured_data),
-    );
 
     let mut analysis = SeoAnalysis {
         meta,
@@ -212,7 +189,7 @@ pub async fn analyze_seo(
         social,
         technical,
         structured_data,
-        score,
+        score: 0,
         content_profile: None,
         robots,
         page_health,
@@ -221,6 +198,20 @@ pub async fn analyze_seo(
         indexability: IndexabilityCheck::default(),
         page_intent: None,
     };
+
+    // The issues are stored in canonical English (for JSON); the PDF derives
+    // them again in the report language (#406). The score charges them.
+    issues::bake(&mut analysis);
+    analysis.score = calculate_seo_score(
+        &analysis.meta,
+        &analysis.meta_issues,
+        &analysis.headings,
+        &analysis.social,
+        &analysis.technical,
+        analysis.image_efficiency.as_ref(),
+        analysis.page_health.as_ref(),
+        Some(&analysis.structured_data),
+    );
 
     // Build content profile from collected data (baked English; PDF re-derives)
     analysis.content_profile = Some(build_content_profile(&analysis, "en"));
@@ -236,7 +227,7 @@ pub async fn analyze_seo(
 /// (#780).
 pub(crate) fn rescore(
     seo: &mut SeoAnalysis,
-    expectation: crate::audit::finding_contract::IndexabilityExpectation,
+    expectation: crate::contracts::indexability::IndexabilityExpectation,
 ) {
     seo.indexability = IndexabilityCheck::assess(&seo.technical, expectation);
     let score = calculate_seo_score(
@@ -300,18 +291,18 @@ const SCHEMA_PENALTY_CAP: u32 = 16;
 /// Points one structured-data issue costs in the SEO score (#1271):
 /// high-severity vocabulary/country errors cost 8, structural/range/geo
 /// mismatches cost 4, recommended hints cost 0.
-pub(crate) fn schema_issue_charge(issue: &crate::seo::schema::SchemaIssue) -> u32 {
+pub(crate) fn schema_issue_charge(issue: &SeoIssue) -> u32 {
+    use crate::taxonomy::Severity;
     match issue.severity {
-        crate::seo::schema::SchemaIssueSeverity::Error => 8,
-        crate::seo::schema::SchemaIssueSeverity::Required
+        Severity::High | Severity::Critical => 8,
+        Severity::Medium
             if issue.issue_type.starts_with("jsonld_")
                 || issue.issue_type.starts_with("schema_vocab_")
                 || issue.issue_type.starts_with("schema_geo_") =>
         {
             4
         }
-        crate::seo::schema::SchemaIssueSeverity::Required
-        | crate::seo::schema::SchemaIssueSeverity::Recommended => 0,
+        Severity::Medium | Severity::Low => 0,
     }
 }
 
@@ -534,11 +525,7 @@ mod score_tests {
     }
 
     fn health_issue(issue_type: &str, severity: crate::taxonomy::Severity) -> SeoIssue {
-        SeoIssue {
-            issue_type: issue_type.to_string(),
-            message: String::new(),
-            severity,
-        }
+        SeoIssue::new(issue_type.to_string(), String::new(), severity)
     }
 
     /// Score of a page with every other signal in place, so only the

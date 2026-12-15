@@ -1020,6 +1020,18 @@ pub(crate) fn merge_into(page: &mut WcagResults, mut frames: WcagResults) {
 
 #[cfg(test)]
 mod tests {
+    /// The frame pass only runs ids the page registers, so folding its
+    /// outcomes cannot introduce an unexpected one.
+    #[test]
+    fn frame_rules_are_registered_rules() {
+        use crate::wcag::expectation::expected_rules;
+        use crate::wcag::{RuleFilterConfig, WcagLevel};
+        let all = expected_rules(WcagLevel::AAA, &RuleFilterConfig::default(), true);
+        for id in FRAME_TREE_RULES.iter().chain(FRAME_SHARED_RULES) {
+            assert!(all.iter().any(|e| e.rule_id == *id), "{id}");
+        }
+    }
+
     use super::*;
     use crate::model::FindingOrigin;
     use crate::wcag::types::Severity;

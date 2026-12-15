@@ -6,16 +6,20 @@
 
 use super::text_export::scenarios;
 use super::{
-    collect_issues, html_validation_check_text, html_validation_detail_text,
-    html_validator_delegated_text, html_validator_executed_text,
+    html_validation_check_text, html_validation_detail_text, html_validator_delegated_text,
+    html_validator_executed_text,
 };
 use crate::i18n::detail_texts_export::{sample_lists, COUNTS, HTML_VALIDATION_KINDS};
+use crate::seo::issues::page_health::collect as collect_issues;
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use std::collections::BTreeSet;
 
 const EN: &str = include_str!("../../../locales/en/page-health.ftl");
 const DE: &str = include_str!("../../../locales/de/page-health.ftl");
-const SOURCES: [&str; 2] = [include_str!("issues.rs"), include_str!("../page_health.rs")];
+const SOURCES: [&str; 2] = [
+    include_str!("../issues/page_health.rs"),
+    include_str!("../page_health.rs"),
+];
 
 /// The message ids of a file (column-0 `id =` lines), each only once.
 fn ids(ftl: &str) -> Vec<String> {
@@ -44,7 +48,7 @@ fn every_message_is_used_by_the_code() {
             SOURCES
                 .iter()
                 .any(|source| source.contains(&format!("\"{id}\""))),
-            "{id} is not used in issues.rs or page_health.rs"
+            "{id} is not used in issues/page_health.rs or page_health.rs"
         );
     }
 }

@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use chromiumoxide::browser::{Browser, BrowserConfig, HeadlessMode};
+use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::cdp::browser_protocol::browser::BrowserContextId;
 use chromiumoxide::cdp::browser_protocol::target::{
     CreateBrowserContextParams, CreateTargetParams,
@@ -33,6 +33,32 @@ static BROWSER_PROFILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Prefix of every Chrome profile directory this tool creates in the temp
 /// dir: `auditmysite-chrome-<owner pid>-<nanos>-<n>`.
 const PROFILE_PREFIX: &str = "auditmysite-chrome-";
+
+/// chromiumoxide 0.9's default Chrome arguments, which it no longer adds
+/// itself (`disable_default_args`, see `build_launch_args`), without the ones
+/// `build_launch_args` sets on its own: `--lang`, `--disable-features`,
+/// `--disable-default-apps`, `--metrics-recording-only`, `--no-first-run`.
+const CHROMIUMOXIDE_DEFAULT_ARGS: &[&str] = &[
+    "--disable-background-networking",
+    "--enable-features=NetworkService,NetworkServiceInProcess",
+    "--disable-background-timer-throttling",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-breakpad",
+    "--disable-client-side-phishing-detection",
+    "--disable-component-extensions-with-background-pages",
+    "--disable-dev-shm-usage",
+    "--disable-hang-monitor",
+    "--disable-ipc-flooding-protection",
+    "--disable-popup-blocking",
+    "--disable-prompt-on-repost",
+    "--disable-renderer-backgrounding",
+    "--disable-sync",
+    "--force-color-profile=srgb",
+    "--enable-automation",
+    "--password-store=basic",
+    "--use-mock-keychain",
+    "--enable-blink-features=IdleDetection",
+];
 
 /// Orphaned profiles are reaped once per process, before the first launch.
 static REAP_ORPHANS: std::sync::Once = std::sync::Once::new();
@@ -197,7 +223,7 @@ pub(super) struct LaunchFailure {
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct LaunchPlan {
-    headless_mode: HeadlessMode,
+    headless_mode: HeadlessModeKind,
     disable_gpu: bool,
     pub(super) label: &'static str,
 }
@@ -300,11 +326,7 @@ impl BrowserManager {
                         browser.source,
                         version,
                         Platform::current(),
-                        match plan.headless_mode {
-                            HeadlessMode::False => HeadlessModeKind::Headful,
-                            HeadlessMode::True => HeadlessModeKind::Legacy,
-                            HeadlessMode::New => HeadlessModeKind::New,
-                        },
+                        plan.headless_mode,
                     );
                     provenance.record_discarded(launched_before);
 
@@ -390,7 +412,7 @@ impl BrowserManager {
     fn launch_plans(options: &BrowserOptions) -> Vec<LaunchPlan> {
         if !options.headless {
             return vec![LaunchPlan {
-                headless_mode: HeadlessMode::False,
+                headless_mode: HeadlessModeKind::Headful,
                 disable_gpu: options.disable_gpu,
                 label: "headful",
             }];
@@ -398,12 +420,12 @@ impl BrowserManager {
 
         let mut plans = vec![
             LaunchPlan {
-                headless_mode: HeadlessMode::New,
+                headless_mode: HeadlessModeKind::New,
                 disable_gpu: options.disable_gpu,
                 label: "headless-new",
             },
             LaunchPlan {
-                headless_mode: HeadlessMode::True,
+                headless_mode: HeadlessModeKind::Legacy,
                 disable_gpu: options.disable_gpu,
                 label: "headless-legacy",
             },
@@ -411,7 +433,7 @@ impl BrowserManager {
 
         if options.disable_gpu {
             plans.push(LaunchPlan {
-                headless_mode: HeadlessMode::True,
+                headless_mode: HeadlessModeKind::Legacy,
                 disable_gpu: false,
                 label: "headless-legacy-gpu-enabled",
             });
@@ -428,18 +450,33 @@ impl BrowserManager {
         chrome_version: Option<&str>,
         launch_timeout: Duration,
     ) -> Result<BrowserConfig> {
-        let mut builder = BrowserConfig::builder()
+        let builder = BrowserConfig::builder()
             .chrome_executable(browser_path)
             .user_data_dir(user_data_dir)
-            .window_size(options.window_size.0, options.window_size.1)
-            .headless_mode(plan.headless_mode)
+            .window_size(options.window_size.0, options.window_size.1);
+        // chromiumoxide 0.9 no longer exports its `HeadlessMode`; its builder
+        // starts in legacy headless mode and switches through these two calls.
+        let builder = match plan.headless_mode {
+            HeadlessModeKind::Headful => builder.with_head(),
+            HeadlessModeKind::New => builder.new_headless_mode(),
+            HeadlessModeKind::Legacy => builder,
+        };
+        let mut builder = builder
             .launch_timeout(launch_timeout)
-            .args(Self::build_launch_args(
-                options,
-                plan.disable_gpu,
-                chrome_version,
-            ))
-            .viewport(None);
+            .viewport(None)
+            .disable_default_args();
+        // chromiumoxide 0.9 takes an argument as key and values and writes the
+        // leading `--` itself: a whole `"--key=value"` string would reach Chrome
+        // as `----key=value` and be ignored. A key it also sets, such as
+        // `disable-features`, has its values joined with ours.
+        let launch_args = Self::build_launch_args(options, plan.disable_gpu, chrome_version);
+        for raw in &launch_args {
+            let arg = raw.strip_prefix("--").unwrap_or(raw);
+            builder = match arg.split_once('=') {
+                Some((key, value)) => builder.arg((key, value)),
+                None => builder.arg(arg),
+            };
+        }
 
         if options.no_sandbox {
             builder = builder.no_sandbox();
@@ -465,7 +502,16 @@ impl BrowserManager {
             )
         });
 
-        let mut args = vec![
+        // chromiumoxide's own defaults are switched off (`disable_default_args`):
+        // it joins the values of a repeated key, so its `--lang=en_US` and ours
+        // would reach Chrome as one invalid `--lang=en_US,de-DE`. Its other
+        // defaults are passed here instead, `TranslateUI` in `--disable-features`
+        // below.
+        let mut args: Vec<String> = CHROMIUMOXIDE_DEFAULT_ARGS
+            .iter()
+            .map(|a| a.to_string())
+            .collect();
+        args.extend([
             // Note: headless mode, user data dir, window size, and sandbox
             // are configured through BrowserConfig and should not be duplicated here.
             "--no-default-browser-check".to_string(),
@@ -485,7 +531,7 @@ impl BrowserManager {
             // holds no user data, so the process boundary between sites
             // protects nothing here. Should Chrome ever ignore these flags,
             // such frames show up again as `skipped: cross_origin`.
-            "--disable-features=ChromeWhatsNewUI,MediaRouter,DialMediaRouteProvider,IsolateOrigins,site-per-process".to_string(),
+            "--disable-features=TranslateUI,ChromeWhatsNewUI,MediaRouter,DialMediaRouteProvider,IsolateOrigins,site-per-process".to_string(),
             "--disable-site-isolation-trials".to_string(),
             "--metrics-recording-only".to_string(),
             "--mute-audio".to_string(),
@@ -511,7 +557,7 @@ impl BrowserManager {
                 options.accept_language.split(',').next().unwrap_or("en-US")
             ),
             format!("--accept-lang={}", options.accept_language),
-        ];
+        ]);
 
         if disable_gpu {
             args.push("--disable-gpu".to_string());
@@ -1365,7 +1411,7 @@ mod tests {
         let opts = BrowserOptions::default();
         let args = BrowserManager::build_launch_args(&opts, opts.disable_gpu, None);
 
-        // --headless is now applied via BrowserConfig::headless_mode(), not in args
+        // --headless is applied through the BrowserConfig builder, not in args
         assert!(args
             .iter()
             .all(|a| a != "--headless" && a != "--headless=new"));
@@ -1384,6 +1430,30 @@ mod tests {
             .any(|a| a == "--autoplay-policy=no-user-gesture-required"));
     }
 
+    /// chromiumoxide joins the values of a repeated key with commas, so a key
+    /// given twice reaches Chrome as one value: two `--lang` would become an
+    /// invalid locale.
+    #[test]
+    fn every_launch_arg_key_is_given_once() {
+        let opts = BrowserOptions {
+            disable_images: true,
+            ..BrowserOptions::default()
+        };
+        let args = BrowserManager::build_launch_args(&opts, true, None);
+        let mut keys: Vec<&str> = args
+            .iter()
+            .map(|a| {
+                let a = a.strip_prefix("--").expect("argument starts with --");
+                a.split_once('=').map_or(a, |(key, _)| key)
+            })
+            .collect();
+        keys.sort_unstable();
+        let total = keys.len();
+        keys.dedup();
+        assert_eq!(keys.len(), total, "a launch argument key repeats: {args:?}");
+        assert!(args.iter().any(|a| a == "--lang=en-US"));
+    }
+
     #[test]
     fn test_build_launch_args_docker() {
         let opts = BrowserOptions {
@@ -1392,8 +1462,16 @@ mod tests {
         };
         let args = BrowserManager::build_launch_args(&opts, opts.disable_gpu, None);
 
+        // The sandbox switches come from `BrowserConfig::no_sandbox`;
+        // `--disable-dev-shm-usage` is one of chromiumoxide's defaults, passed
+        // in every run.
         assert!(!args.iter().any(|a| a == "--no-sandbox"));
-        assert!(!args.iter().any(|a| a == "--disable-dev-shm-usage"));
+        assert_eq!(
+            args.iter()
+                .filter(|a| *a == "--disable-dev-shm-usage")
+                .count(),
+            1
+        );
     }
 
     /// The languages go to Chrome as the plain list it expects (#1110): a

@@ -1,0 +1,265 @@
+---
+import { readFile } from 'node:fs/promises';
+import {
+  Callout,
+  CodeBlock,
+  ElementList,
+  Section,
+} from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/url';
+
+const contract = JSON.parse(
+  (await readFile('../docs/PARITY_CONTRACT.jsonc', 'utf8')).replace(/^\s*\/\/.*$/gm, '')
+).frozen_numbers;
+const total = contract.wcag_aa_total_criteria;
+const automated = contract.automated_wcag_aa_criteria;
+const manual = contract.manual_review_criteria;
+
+const alternates = [
+  { lang: 'en' as const, href: url('docs/getting-started/quickstart/') },
+  { lang: 'de' as const, href: url('de/nutzung/') },
+];
+
+const dockerCmd = `# Einzelne Seite prüfen (kompakte Tabelle im Terminal)
+docker run --rm ghcr.io/casoon/auditmysite https://example.com
+
+# Deutsches 3-Seiten-Kurz-PDF in den aktuellen Ordner schreiben
+docker run --rm -v "$PWD:/out" ghcr.io/casoon/auditmysite \\
+  https://example.com -f pdf --report-level quick --lang de -o /out/bericht.pdf`;
+
+const localCmd = `# 1. Binary installieren (macOS / Linux)
+curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash
+
+# 2. Prüfen, welcher Chrome/Chromium gefunden wird
+auditmysite browser detect
+
+# Falls kein System-Chrome vorhanden ist (optional, auf Abruf):
+auditmysite browser install
+
+# 3. Erste Seite prüfen (Standard: Tabelle im Terminal, keine Datei)
+auditmysite https://example.com`;
+
+const pdfCmd = `# 3-seitiger Kurzbericht (Einstieg, Ampel, die 3 wichtigsten Funde)
+auditmysite https://example.com -f pdf --report-level quick --lang de -o kurzbericht.pdf
+
+# Management-Bericht (ca. 5–6 Seiten)
+auditmysite https://example.com -f pdf --report-level executive --lang de -o management.pdf
+
+# Vollständiger technischer Bericht inkl. Anhang und Selektoren
+auditmysite https://example.com -f pdf --report-level technical --lang de -o technik.pdf`;
+
+const batchCmd = `# Sitemap prüfen (bis zu 20 repräsentative Seiten über URL-Muster verteilt)
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20 -f pdf --lang de -o domain.pdf
+
+# Zwei JSON-Berichte offline vergleichen (z. B. vor und nach Korrekturen)
+auditmysite compare vorher.json nachher.json
+
+# Baseline anlegen, damit in der CI nur neue Befunde den Build stoppen
+auditmysite https://example.com --write-baseline baseline.json
+auditmysite https://example.com --baseline baseline.json`;
+
+const ciYaml = `- uses: casoon/auditmysite@v2
+  with:
+    url: https://example.com
+    format: sarif
+    output: auditmysite.sarif`;
+---
+
+<Base
+  lang="de"
+  alternates={alternates}
+  title="Nutzung & Einstieg"
+  description="Wie du auditmysite ohne Hürden nutzt: per Docker ohne Browser-Setup, lokal im Terminal, als PDF-Bericht, in der CI oder als Desktop-App."
+>
+  <header class="page-head">
+    <nav class="crumb" aria-label="Brotkrümel">
+      <ol>
+        <li><a href={url('de/')}>Startseite</a></li>
+        <li aria-current="page">Nutzung & Einstieg</li>
+      </ol>
+    </nav>
+    <h1>auditmysite in wenigen Minuten nutzen</h1>
+    <p class="lead">
+      Diese Seite erklärt die vier häufigsten Wege — vom schnellen Test ohne Chrome-Installation bis
+      zum regelmäßigen Einsatz in Projekten und CI.
+    </p>
+  </header>
+
+  <Section
+    width="narrow"
+    size="sub"
+    links={[
+      { label: 'Zur deutschen Startseite', href: url('de/') },
+      { label: 'Vollständige Dokumentation (EN)', href: url('docs/') },
+      { label: 'Alle geprüften Regeln', href: url('rules/') },
+    ]}
+  >
+    <Callout type="note" title="Wichtig vorab: Warum Chrome?">
+      <p>
+        auditmysite prüft nicht den rohen HTML-Quelltext, sondern die tatsächlich gerenderte Seite
+        inklusive JavaScript, berechneter Styles und Chromes eigenem Accessibility-Tree. Wer sich
+        nicht um eine lokale Chrome-Installation kümmern möchte, nutzt einfach
+        <strong>Docker</strong> oder <strong>AuditMySite Studio</strong> — in beiden ist Chromium
+        bereits enthalten.
+      </p>
+    </Callout>
+  </Section>
+
+  <Section
+    id="docker"
+    width="narrow"
+    size="sub"
+    eyebrow="Weg 1 · Zero-Setup"
+    title="Sofort testen mit Docker (ohne Chrome-Installation)"
+    lead="Der schnellste und am besten nachvollziehbare Weg — ideal zum Ausprobieren, für Reviews und für reproduzierbare Läufe."
+  >
+    <CodeBlock code={dockerCmd} lang="sh" title="Docker" label="Shell" />
+  </Section>
+
+  <Section
+    id="lokal"
+    width="narrow"
+    size="sub"
+    eyebrow="Weg 2 · Lokale CLI"
+    title="Lokal installieren und erste Seite prüfen"
+    lead="Ein einzelnes Binary für macOS, Linux und Windows. Standardmäßig schreibt ein Lauf keine Dateien, sondern gibt eine kompakte Tabelle im Terminal aus."
+  >
+    <CodeBlock code={localCmd} lang="sh" title="Terminal" label="Shell" />
+    <ElementList
+      items={[
+        { term: 'Nur Barrierefreiheit', body: 'Mit `--modules a11y` laufen ausschließlich WCAG-Prüfungen ohne SEO, Performance, Sicherheit oder Mobil.' },
+        { term: 'WCAG-Stufe', body: 'Standard ist WCAG 2.2 AA (`-l AA`). `-l A` prüft nur Stufe A; `-l AAA` ist teilweise abgedeckt.' },
+        { term: 'Login / Cookie-Zustand', body: 'Mit `--storage-state state.json` (Playwright-Format) lassen sich angemeldete Seiten prüfen.' },
+      ]}
+    />
+  </Section>
+
+  <Section
+    id="pdf"
+    width="narrow"
+    size="sub"
+    eyebrow="Berichte für Menschen"
+    title="PDF-Berichte in der passenden Tiefe erzeugen"
+    lead="Alle PDF-Berichte sind getaggt nach PDF/UA-1 und erscheinen mit `--lang de` auf Deutsch oder standardmäßig auf Englisch."
+  >
+    <CodeBlock code={pdfCmd} lang="sh" title="PDF-Stufen" label="Shell" />
+  </Section>
+
+  <Section
+    id="batch"
+    width="narrow"
+    size="sub"
+    eyebrow="Ganze Websites & Verlauf"
+    title="Sitemap prüfen, vergleichen und Baselines nutzen"
+    lead="Für ganze Websites fasst auditmysite wiederkehrende Ursachen zusammen, statt Einzelberichte aneinanderzureihen."
+  >
+    <CodeBlock code={batchCmd} lang="sh" title="Batch & Vergleich" label="Shell" />
+  </Section>
+
+  <Section
+    id="studio"
+    width="narrow"
+    size="sub"
+    eyebrow="Weg 3 · Ohne Terminal"
+    title="AuditMySite Studio (Desktop-App)"
+    lead="Für Agenturen, Redaktionen und Teams ohne Terminal-Alltag: eine native Desktop-App (GPUI) mit integrierter Chrome Headless Shell."
+    links={[
+      { label: 'Downloads in casoon/auditmysite_downloads', href: 'https://github.com/casoon/auditmysite_downloads/releases' },
+    ]}
+  >
+    <ElementList
+      items={[
+        { term: 'Kein Browser-Setup', body: 'Chrome Headless Shell ist direkt in der App enthalten.' },
+        { term: 'Projekte & Verlauf', body: 'Prüfungen werden nach Domain gruppiert und über die Zeit verglichen.' },
+        { term: 'Lokaler PDF-Export', body: 'Berichte entstehen lokal auf dem eigenen Rechner, ohne Cloud-Upload.' },
+      ]}
+    />
+  </Section>
+
+  <Section
+    id="ci"
+    width="narrow"
+    size="sub"
+    eyebrow="Weg 4 · Automation"
+    title="GitHub Action, SARIF und MCP"
+    lead="Für automatische Prüfungen bei jedem Pull Request oder direkt aus Coding-Agents heraus."
+  >
+    <CodeBlock code={ciYaml} lang="yaml" title=".github/workflows/a11y.yml" label="YAML" />
+    <ElementList
+      items={[
+        { term: 'SARIF (-f sarif)', body: 'Stabile Fingerprints für GitHub Code Scanning; Prüfhinweise erscheinen als `note`, nicht als Fehlalarm.' },
+        { term: 'MCP-Server', body: 'Mit `cargo install auditmysite --features mcp` stellt `auditmysite mcp` Audits direkt für Coding-Agents über stdio bereit.' },
+      ]}
+    />
+  </Section>
+
+  <Section
+    id="einordnung"
+    width="narrow"
+    size="sub"
+    eyebrow="Ehrliche Grenzen"
+    title="Ergebnisse richtig einordnen"
+    lead={`Von den ${total} Erfolgskriterien der WCAG 2.2 A/AA deckt auditmysite ${automated} automatisch ab; die übrigen ${manual} sind immer als manuelle Prüfung ausgewiesen.`}
+    links={[
+      { label: 'Barrierefreiheit dieser Website', href: url('de/barrierefreiheit/') },
+      { label: 'Output Contract & JSON-Schemas (EN)', href: url('docs/reference/cli-and-output/') },
+    ]}
+  >
+    <Callout type="caution" title="Keine automatische Konformitätsbescheinigung">
+      <p>
+        Ein fehlerfreier automatischer Lauf beweist keine vollständige Konformität nach WCAG 2.2 AA,
+        EN 301 549, BITV 2.0 oder BFSG. Der Bericht trennt bestätigte Verstöße, Prüfhinweise und
+        manuell zu prüfende Kriterien klar voneinander — als technische Grundlage für die menschliche
+        Bewertung.
+      </p>
+    </Callout>
+  </Section>
+</Base>
+
+<style>
+  .page-head {
+    max-width: calc(760px + 48px);
+    margin: 0 auto;
+    padding: 40px 24px 24px;
+  }
+  .crumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .crumb li + li::before {
+    content: '/';
+    margin-right: 8px;
+  }
+  .crumb a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .crumb a:hover {
+    color: var(--heading);
+  }
+  .crumb [aria-current] {
+    color: var(--text);
+  }
+  h1 {
+    margin: 0 0 12px;
+    color: var(--heading);
+    font-size: clamp(28px, 3.4vw, 40px);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.65;
+  }
+</style>

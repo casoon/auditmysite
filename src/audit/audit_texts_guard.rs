@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 const EN: &str = include_str!("../../locales/en/audit-texts.ftl");
 const DE: &str = include_str!("../../locales/de/audit-texts.ftl");
 const SOURCES: [&str; 3] = [
-    include_str!("normalized.rs"),
+    include_str!("normalized/findings.rs"),
     include_str!("batch_consistency.rs"),
     include_str!("management_risk.rs"),
 ];
@@ -45,7 +45,7 @@ fn every_message_is_used_by_the_code() {
             SOURCES
                 .iter()
                 .any(|source| source.contains(&format!("\"{id}\""))),
-            "{id} is not used in normalized.rs, batch_consistency.rs or management_risk.rs"
+            "{id} is not used in normalized/findings.rs, batch_consistency.rs or management_risk.rs"
         );
     }
 }

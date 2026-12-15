@@ -329,7 +329,7 @@ mod tests {
         }
         // seo.technical and seo.page_health build their issues from literals.
         let technical = first_literals_after(
-            include_str!("../seo/technical.rs")
+            include_str!("../seo/issues/technical.rs")
                 .split("#[cfg(test)]")
                 .next()
                 .unwrap(),
@@ -343,10 +343,10 @@ mod tests {
                 .map(|t| format!("seo.technical.{t}")),
         );
         // AMP issues are `amp_<issue>` for each issue the collector matches.
-        let amp = include_str!("../seo/technical.rs")
+        let amp = include_str!("../seo/issues/technical.rs")
             .split("fn collect_amp_issues")
             .nth(1)
-            .and_then(|rest| rest.split("\nfn ").next())
+            .and_then(|rest| rest.split("\n}\n").next())
             .unwrap();
         let amp: Vec<&str> = amp
             .split(" => ")
@@ -364,7 +364,7 @@ mod tests {
         assert_eq!(hreflang.len(), 3, "{hreflang:?}");
         ids.extend(hreflang.iter().map(|t| format!("seo.technical.{t}")));
         let page_health = first_literals_after(
-            include_str!("../seo/page_health/issues.rs")
+            include_str!("../seo/issues/page_health.rs")
                 .split("#[cfg(test)]")
                 .next()
                 .unwrap(),

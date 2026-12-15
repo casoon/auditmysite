@@ -20,8 +20,6 @@
 
 #[cfg(feature = "experimental")]
 mod analysis;
-#[cfg(feature = "experimental")]
-pub mod module;
 mod page_intent;
 #[cfg(feature = "experimental")]
 mod scoring;
@@ -33,8 +31,6 @@ pub use analysis::{
     FrictionKind, FrictionPoint, FrictionValues, JourneyAnalysis, JourneyDimension,
     JourneyDimensionKind,
 };
-#[cfg(feature = "experimental")]
-pub use module::JourneyModule;
 pub use page_intent::{detect_page_intent, PageIntent};
 #[cfg(feature = "experimental")]
 pub use scoring::journey_dimension_score;

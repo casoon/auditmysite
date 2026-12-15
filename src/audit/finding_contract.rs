@@ -342,63 +342,7 @@ fn shared_cause_for_wcag(rule_id: &str) -> Option<&'static str> {
     }
 }
 
-/// Indexability the page is meant to have — context for `noindex`, not a
-/// measurement. Unknown unless declared or implied by the run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct IndexabilityExpectation {
-    /// `Some(true)`: the page should be indexed; `Some(false)`: excluding it
-    /// is intended; `None`: nobody said.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expected: Option<bool>,
-    pub source: ExpectationSource,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum ExpectationSource {
-    /// `--expect-indexable` or `[audit] expect_indexable`.
-    Declared,
-    /// The URL came from a sitemap, which lists URLs meant to be indexed.
-    Sitemap,
-    #[default]
-    Undeclared,
-}
-
-impl IndexabilityExpectation {
-    pub fn declared(expected: bool) -> Self {
-        Self {
-            expected: Some(expected),
-            source: ExpectationSource::Declared,
-        }
-    }
-
-    pub fn sitemap() -> Self {
-        Self {
-            expected: Some(true),
-            source: ExpectationSource::Sitemap,
-        }
-    }
-
-    /// A declaration wins over what the run implies.
-    pub fn or(self, implied: Self) -> Self {
-        if self.source == ExpectationSource::Declared {
-            self
-        } else {
-            implied
-        }
-    }
-
-    fn basis(self) -> String {
-        let source = match self.source {
-            ExpectationSource::Declared => "declared",
-            ExpectationSource::Sitemap => "sitemap",
-            ExpectationSource::Undeclared => "undeclared",
-        };
-        format!("indexability:{source}")
-    }
-}
+pub use crate::contracts::indexability::{ExpectationSource, IndexabilityExpectation};
 
 /// How every collected problem of a page was represented.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -629,7 +573,7 @@ fn collect(
 
     if let Some(seo) = &report.discoverability.seo {
         // Headings: charged in the SEO score (`calculate_seo_score`).
-        for issue in &seo.headings.issues {
+        for (i, issue) in seo.headings.issues.iter().enumerate() {
             let (title, _) = crate::audit::normalized::seo_heading_finding_text(
                 &issue.issue_type,
                 true,
@@ -645,8 +589,24 @@ fn collect(
                 L::Element,
             )
             .title(title);
-            let heading = issue.clone();
-            c = c.text(move |en| heading.localized_message(en));
+            {
+                // Derived again in the run language; a report read back from
+                // older JSON may hold issues the rules no longer derive, those
+                // keep their stored text.
+                let headings = seo.headings.clone();
+                let title = seo.meta.title.clone();
+                let description = seo.meta.description.clone();
+                let issue_type = issue.issue_type.clone();
+                let fallback = issue.message.clone();
+                c = c.text(move |en| {
+                    headings
+                        .localized_issues(title.as_deref(), description.as_deref(), en)
+                        .into_iter()
+                        .nth(i)
+                        .filter(|other| other.issue_type == issue_type)
+                        .map_or_else(|| fallback.clone(), |other| other.message)
+                });
+            }
             if issue.issue_type == "missing_h1" {
                 c.cause = Some(H1_MISSING);
             }
@@ -685,7 +645,9 @@ fn collect(
         }
         // Technical: `calculate_seo_score` charges https, canonical and lang;
         // noindex is a gate when the page is meant to be indexed.
-        let technical = std::sync::Arc::new(seo.technical.clone());
+        // One shared copy for the texts that are derived again in the run
+        // language (technical and page-health issues).
+        let issue_source = std::sync::Arc::new(seo.clone());
         for issue in &seo.technical.issues {
             let mut c = Collected::new(
                 D::Seo,
@@ -697,7 +659,7 @@ fn collect(
                 L::Page,
             );
             {
-                let technical = technical.clone();
+                let source = issue_source.clone();
                 let issue_type = issue.issue_type.clone();
                 let fallback = issue.message.clone();
                 let nth = seo
@@ -708,7 +670,8 @@ fn collect(
                     .filter(|other| other.issue_type == issue.issue_type)
                     .count();
                 c = c.text(move |en| {
-                    crate::seo::technical::collect_technical_issues(&technical, en)
+                    crate::seo::collect_seo_issues(&source, en)
+                        .technical
                         .into_iter()
                         .filter(|other| other.issue_type == issue_type)
                         .nth(nth)
@@ -779,11 +742,6 @@ fn collect(
             out.push(c);
         }
         for issue in &seo.structured_data.schema_issues {
-            let severity = match issue.severity {
-                crate::seo::schema::SchemaIssueSeverity::Error => Severity::High,
-                crate::seo::schema::SchemaIssueSeverity::Required => Severity::Medium,
-                crate::seo::schema::SchemaIssueSeverity::Recommended => Severity::Low,
-            };
             let scoring = if crate::seo::schema_issue_charge(issue) > 0 {
                 FindingScoring::new("SEO", E::Deduction)
             } else {
@@ -794,13 +752,13 @@ fn collect(
                 D::Seo,
                 "seo.schema",
                 issue.issue_type.clone(),
-                severity,
+                issue.severity,
                 issue.message.clone(),
                 scoring,
                 L::Page,
             )
             .text(move |en| crate::seo::schema::schema_issue_text(&schema, en));
-            if issue.severity == crate::seo::schema::SchemaIssueSeverity::Recommended {
+            if issue.severity == Severity::Low {
                 c = c.hint();
             }
             out.push(c);
@@ -831,7 +789,6 @@ fn collect(
             }
         }
         if let Some(health) = &seo.page_health {
-            let analysis = std::sync::Arc::new(health.clone());
             for issue in &health.issues {
                 let nth = health
                     .issues
@@ -839,7 +796,7 @@ fn collect(
                     .take_while(|other| !std::ptr::eq(*other, issue))
                     .filter(|other| other.issue_type == issue.issue_type)
                     .count();
-                let analysis = analysis.clone();
+                let source = issue_source.clone();
                 let issue_type = issue.issue_type.clone();
                 let fallback = issue.message.clone();
                 // `calculate_seo_score` charges medium and higher findings once
@@ -862,7 +819,8 @@ fn collect(
                         L::Resource,
                     )
                     .text(move |en| {
-                        crate::seo::page_health::collect_issues(&analysis, en)
+                        crate::seo::collect_seo_issues(&source, en)
+                            .page_health
                             .into_iter()
                             .filter(|other| other.issue_type == issue_type)
                             .nth(nth)
@@ -1779,11 +1737,11 @@ mod tests {
         seo.social.twitter_card = Some(Default::default());
         if noindex {
             seo.technical.robots_meta = Some("noindex, follow".into());
-            seo.technical.issues.push(SeoIssue {
-                issue_type: "noindex".into(),
-                message: "Page has a noindex directive".into(),
-                severity: Severity::High,
-            });
+            seo.technical.issues.push(SeoIssue::new(
+                "noindex".into(),
+                "Page has a noindex directive".into(),
+                Severity::High,
+            ));
         }
         seo
     }
@@ -1915,8 +1873,7 @@ mod tests {
     fn missing_manifest_is_an_optional_hint_without_score_or_verdict_effect() {
         let mut with_hint = page(false, Default::default());
         let seo = with_hint.discoverability.seo.as_mut().unwrap();
-        seo.technical.issues =
-            crate::seo::technical::collect_technical_issues(&seo.technical, true);
+        crate::seo::issues::bake(seo);
         assert!(seo
             .technical
             .issues
@@ -2009,8 +1966,7 @@ mod tests {
                 primary: "https://example.com/".into(),
                 alternative: "https://www.example.com/".into(),
             });
-        seo.technical.issues =
-            crate::seo::technical::collect_technical_issues(&seo.technical, true);
+        crate::seo::issues::bake(seo);
         crate::seo::rescore(seo, Default::default());
         let n = normalize(&report).normalized;
         n.validate().unwrap();
@@ -2088,11 +2044,11 @@ mod tests {
         );
         let mut seo = seo(false);
         seo.technical.has_lang = false;
-        seo.technical.issues.push(SeoIssue {
-            issue_type: "no_lang".into(),
-            message: "No lang attribute".into(),
-            severity: Severity::Medium,
-        });
+        seo.technical.issues.push(SeoIssue::new(
+            "no_lang".into(),
+            "No lang attribute".into(),
+            Severity::Medium,
+        ));
         crate::seo::rescore(&mut seo, Default::default());
         report.discoverability.seo = Some(seo);
 
@@ -2163,14 +2119,11 @@ mod tests {
         );
         let mut seo = seo(false);
         seo.headings.h1_count = 0;
-        seo.headings
-            .issues
-            .push(crate::seo::headings::HeadingIssue {
-                issue_type: "missing_h1".into(),
-                message: "No h1".into(),
-                severity: Severity::High,
-                values: None,
-            });
+        seo.headings.issues.push(crate::seo::SeoIssue::new(
+            "missing_h1".into(),
+            "No h1".into(),
+            Severity::High,
+        ));
         crate::seo::rescore(&mut seo, Default::default());
         report.discoverability.seo = Some(seo);
         let mut ux = crate::ux::analyze_ux(&crate::AXTree::new());

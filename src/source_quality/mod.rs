@@ -33,9 +33,6 @@
 //! [`source_quality_signal_text`] / [`source_quality_dimension_label`] /
 //! [`source_quality_disclaimer`] in the run language.
 
-pub mod module;
-pub use module::SourceQualityModule;
-
 use serde::{Deserialize, Serialize};
 
 use crate::audit::AuditReport;

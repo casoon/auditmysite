@@ -2,7 +2,7 @@
 //! partly measured one and one that could not be measured.
 
 use super::findings::*;
-use crate::audit::collection::CollectionState;
+use crate::contracts::collection::CollectionState;
 
 fn provider(id: &str, name: &str, category: &str, jurisdiction: &str) -> ProviderRef {
     ProviderRef {

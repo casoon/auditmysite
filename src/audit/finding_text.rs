@@ -172,17 +172,15 @@ mod tests {
             ..Default::default()
         };
         seo.meta_issues = seo.meta.validate();
-        let mut health = PageHealthAnalysis {
+        let health = PageHealthAnalysis {
             has_doctype: true,
             dom_node_count: 1714,
             dom_max_depth: 17,
             images_without_srcset: 12,
             ..Default::default()
         };
-        health.issues = crate::seo::collect_issues(&health, true);
         seo.page_health = Some(health);
-        seo.technical.issues =
-            crate::seo::technical::collect_technical_issues(&seo.technical, true);
+        crate::seo::issues::bake(&mut seo);
         report.discoverability.seo = Some(seo);
         report.html_conform = Some(crate::html_conform::HtmlConformAnalysis {
             score: 80,

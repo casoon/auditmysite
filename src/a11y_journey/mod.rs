@@ -23,6 +23,7 @@
 pub mod add_to_cart;
 pub mod disclosure_journey;
 pub mod evaluate;
+pub(crate) mod finding;
 pub mod form_error;
 pub mod link_inventory;
 pub mod menu_journey;
@@ -39,8 +40,8 @@ use std::time::Instant;
 use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
 use chromiumoxide::Page;
 
+use crate::a11y_journey::finding::{AccessibilityJourney, InteractiveFinding};
 use crate::accessibility::AXTree;
-use crate::audit::normalized::{AccessibilityJourney, InteractiveFinding};
 #[cfg(feature = "experimental")]
 use crate::commerce::{CommerceAnalysis, CommercePageKind};
 use crate::error::Result;
@@ -228,9 +229,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
             out.journey
                 .execution
                 .runs
-                .push(crate::audit::normalized::JourneyRun {
+                .push(crate::a11y_journey::finding::JourneyRun {
                     journey: "tab_walk".to_string(),
-                    status: crate::audit::ExecutionStatus::Completed,
+                    status: crate::model::ExecutionStatus::Completed,
                     reason_code: None,
                 });
         }
@@ -240,9 +241,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
             out.journey
                 .execution
                 .runs
-                .push(crate::audit::normalized::JourneyRun {
+                .push(crate::a11y_journey::finding::JourneyRun {
                     journey: "tab_walk".to_string(),
-                    status: crate::audit::ExecutionStatus::Failed,
+                    status: crate::model::ExecutionStatus::Failed,
                     reason_code: Some("tab_walk_failed".to_string()),
                 });
         }
@@ -252,9 +253,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
             out.journey
                 .execution
                 .runs
-                .push(crate::audit::normalized::JourneyRun {
+                .push(crate::a11y_journey::finding::JourneyRun {
                     journey: "tab_walk".to_string(),
-                    status: crate::audit::ExecutionStatus::Failed,
+                    status: crate::model::ExecutionStatus::Failed,
                     reason_code: Some("journey_timeout".to_string()),
                 });
         }
@@ -290,9 +291,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                     out.journey
                         .execution
                         .runs
-                        .push(crate::audit::normalized::JourneyRun {
+                        .push(crate::a11y_journey::finding::JourneyRun {
                             journey: format!("{:?}", remaining.required_journey).to_lowercase(),
-                            status: crate::audit::ExecutionStatus::Skipped,
+                            status: crate::model::ExecutionStatus::Skipped,
                             reason_code: Some("budget_exhausted".to_string()),
                         });
                 }
@@ -321,9 +322,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                 out.journey
                     .execution
                     .runs
-                    .push(crate::audit::normalized::JourneyRun {
+                    .push(crate::a11y_journey::finding::JourneyRun {
                         journey: format!("{:?}", candidate.required_journey).to_lowercase(),
-                        status: crate::audit::ExecutionStatus::Skipped,
+                        status: crate::model::ExecutionStatus::Skipped,
                         reason_code: Some(reason.to_string()),
                     });
                 continue;
@@ -391,9 +392,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                     out.journey
                         .execution
                         .runs
-                        .push(crate::audit::normalized::JourneyRun {
+                        .push(crate::a11y_journey::finding::JourneyRun {
                             journey: trace.journey.clone(),
-                            status: crate::audit::ExecutionStatus::Completed,
+                            status: crate::model::ExecutionStatus::Completed,
                             reason_code: None,
                         });
                     out.journey.traces.push(trace);
@@ -405,9 +406,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                     out.journey
                         .execution
                         .runs
-                        .push(crate::audit::normalized::JourneyRun {
+                        .push(crate::a11y_journey::finding::JourneyRun {
                             journey: format!("{:?}", candidate.required_journey).to_lowercase(),
-                            status: crate::audit::ExecutionStatus::Failed,
+                            status: crate::model::ExecutionStatus::Failed,
                             reason_code: Some("journey_execution_failed".to_string()),
                         });
                 }
@@ -421,9 +422,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                     out.journey
                         .execution
                         .runs
-                        .push(crate::audit::normalized::JourneyRun {
+                        .push(crate::a11y_journey::finding::JourneyRun {
                             journey: format!("{:?}", candidate.required_journey).to_lowercase(),
-                            status: crate::audit::ExecutionStatus::Failed,
+                            status: crate::model::ExecutionStatus::Failed,
                             reason_code: Some("journey_timeout".to_string()),
                         });
                 }
@@ -447,9 +448,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                 out.journey
                     .execution
                     .runs
-                    .push(crate::audit::normalized::JourneyRun {
+                    .push(crate::a11y_journey::finding::JourneyRun {
                         journey: trace.journey.clone(),
-                        status: crate::audit::ExecutionStatus::Completed,
+                        status: crate::model::ExecutionStatus::Completed,
                         reason_code: None,
                     });
                 out.journey.traces.push(trace);
@@ -460,9 +461,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                 out.journey
                     .execution
                     .runs
-                    .push(crate::audit::normalized::JourneyRun {
+                    .push(crate::a11y_journey::finding::JourneyRun {
                         journey: "spa_navigation".to_string(),
-                        status: crate::audit::ExecutionStatus::NotApplicable,
+                        status: crate::model::ExecutionStatus::NotApplicable,
                         reason_code: Some("no_spa_candidate".to_string()),
                     });
             }
@@ -472,9 +473,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                 out.journey
                     .execution
                     .runs
-                    .push(crate::audit::normalized::JourneyRun {
+                    .push(crate::a11y_journey::finding::JourneyRun {
                         journey: "spa_navigation".to_string(),
-                        status: crate::audit::ExecutionStatus::Failed,
+                        status: crate::model::ExecutionStatus::Failed,
                         reason_code: Some("spa_navigation_failed".to_string()),
                     });
             }
@@ -487,9 +488,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                 out.journey
                     .execution
                     .runs
-                    .push(crate::audit::normalized::JourneyRun {
+                    .push(crate::a11y_journey::finding::JourneyRun {
                         journey: "spa_navigation".to_string(),
-                        status: crate::audit::ExecutionStatus::Failed,
+                        status: crate::model::ExecutionStatus::Failed,
                         reason_code: Some("journey_timeout".to_string()),
                     });
             }
@@ -501,9 +502,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
         out.journey
             .execution
             .runs
-            .push(crate::audit::normalized::JourneyRun {
+            .push(crate::a11y_journey::finding::JourneyRun {
                 journey: "spa_navigation".to_string(),
-                status: crate::audit::ExecutionStatus::Skipped,
+                status: crate::model::ExecutionStatus::Skipped,
                 reason_code: Some("budget_exhausted".to_string()),
             });
     }
@@ -644,8 +645,8 @@ mod tests {
 
     #[test]
     fn compact_focus_evidence_is_part_of_public_journey_json() {
-        let journey = crate::audit::normalized::AccessibilityJourney {
-            execution: crate::audit::normalized::JourneyExecution {
+        let journey = crate::a11y_journey::finding::AccessibilityJourney {
+            execution: crate::a11y_journey::finding::JourneyExecution {
                 mode: "basic".to_string(),
                 budget_ms: 1_000,
                 candidates_detected: 1,

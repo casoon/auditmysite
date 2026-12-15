@@ -85,3 +85,4 @@ scripts/node_modules/
 !scripts/js/package.json
 !scripts/js/package-lock.json
 scripts/js/node_modules/
+.serena/

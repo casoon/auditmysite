@@ -133,20 +133,21 @@ pub(super) fn format_bytes(bytes: u64) -> String {
 /// * `Err(AuditError)` - If analysis fails
 pub async fn analyze_content_weight(
     page: &Page,
-) -> crate::audit::collection::Collected<ContentWeight> {
+) -> crate::contracts::collection::Collected<ContentWeight> {
     info!("Analyzing content weight...");
 
     // Get resource timing entries via JavaScript.
     // Include the navigation entry (main HTML document) which is not in 'resource' entries.
     let js_code = include_str!("js/content_weight.js");
 
-    let resources: Vec<ResourceEntry> = match crate::audit::collection::evaluate_js(page, js_code)
-        .await
-        .into_measurement()
-    {
-        Ok(v) => v,
-        Err(failure) => return failure,
-    };
+    let resources: Vec<ResourceEntry> =
+        match crate::contracts::collection::evaluate_js(page, js_code)
+            .await
+            .into_measurement()
+        {
+            Ok(v) => v,
+            Err(failure) => return failure,
+        };
 
     let mut breakdown = ResourceBreakdown::default();
     let mut total_bytes: u64 = 0;
@@ -197,7 +198,7 @@ pub async fn analyze_content_weight(
         request_count
     );
 
-    crate::audit::collection::Collected::Measured(ContentWeight {
+    crate::contracts::collection::Collected::Measured(ContentWeight {
         total_bytes,
         transfer_bytes,
         breakdown,
@@ -386,7 +387,7 @@ fn carbon_rating(grams: f64) -> &'static str {
 /// Counter-cases of this collector (#769): a page whose resource list could not be read is no page of 0 bytes.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<Vec<ResourceEntry>>(serde_json::json!([]));
+    crate::contracts::collection::assert_js_contract::<Vec<ResourceEntry>>(serde_json::json!([]));
 }
 
 #[cfg(test)]

@@ -460,7 +460,7 @@ pub struct En301549BatchClauseRollup {
 
 /// "BIK für Alle" editorial accessibility guide chapter mapping — a
 /// re-grouping of already-computed findings, no new checks (see
-/// `wcag::bik_guide` module doc). Canonical English (#406); always present on
+/// `audit::annex::bik_guide` module doc). Canonical English (#406); always present on
 /// single-report `detail` (same "always present, cheap, additive" rule as
 /// `en301549_annex`). The PDF section built from the same data IS flag-gated
 /// (see `--annex bik`). Single-report only for now — see the module doc for

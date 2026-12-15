@@ -637,8 +637,8 @@ mod tests {
     /// it, independent of performance; with neither it stays off.
     #[test]
     fn security_only_audit_runs_the_library_check() {
+        use crate::audit::catalog::best_practices::{collects_best_practices, BestPracticesModule};
         use crate::audit::module::AuditModule;
-        use crate::best_practices::{module::collects_best_practices, BestPracticesModule};
 
         let args = Args::parse_from([
             "auditmysite",

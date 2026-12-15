@@ -6,7 +6,6 @@
 
 mod analysis;
 mod heuristics;
-pub mod module;
 mod scoring;
 
 pub use analysis::{
@@ -16,5 +15,4 @@ pub use analysis::{
 pub use heuristics::{
     analyze_ux_heuristics, ux_heuristic_text, UxHeuristicFinding, UxHeuristicKind, UxHeuristics,
 };
-pub use module::UxModule;
 pub use scoring::saturating_penalty;

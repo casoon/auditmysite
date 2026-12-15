@@ -55,11 +55,11 @@ struct RawImg {
 }
 
 /// Image inventory script; the SEO score reads its result.
-pub(crate) static IMAGE_EFFICIENCY: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static IMAGE_EFFICIENCY: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "seo.image_efficiency",
         module: "seo",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -70,7 +70,7 @@ pub(crate) static IMAGE_EFFICIENCY: crate::audit::collection::CollectorSpec =
 /// a page without images must not stand in for a failed script (#777).
 pub async fn analyze_image_efficiency(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Option<ImageEfficiencyAnalysis> {
     info!("Analyzing image efficiency...");
 
@@ -79,7 +79,7 @@ pub async fn analyze_image_efficiency(
     let raw: Vec<RawImg> = log
         .record(
             &IMAGE_EFFICIENCY,
-            crate::audit::collection::evaluate_js(page, js)
+            crate::contracts::collection::evaluate_js(page, js)
                 .await
                 .empty_if(Vec::is_empty),
         )
@@ -234,12 +234,13 @@ fn calculate_score(modern_pct: f64, oversized_count: usize, total: usize) -> u32
 /// strictly; a page without images is a valid empty measurement.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<Vec<RawImg>>(serde_json::json!([]));
-    let empty = crate::audit::collection::decode_js::<Vec<RawImg>>(Some(&serde_json::json!("[]")))
-        .empty_if(Vec::is_empty);
+    crate::contracts::collection::assert_js_contract::<Vec<RawImg>>(serde_json::json!([]));
+    let empty =
+        crate::contracts::collection::decode_js::<Vec<RawImg>>(Some(&serde_json::json!("[]")))
+            .empty_if(Vec::is_empty);
     assert_eq!(
         empty.state(),
-        crate::audit::collection::CollectionState::Empty
+        crate::contracts::collection::CollectionState::Empty
     );
 }
 

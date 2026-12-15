@@ -114,7 +114,7 @@ The hooks are versioned under `.githooks/` (`git config core.hooksPath .githooks
 `pre-push` blocks, among other things, an active barrierlab `[patch]`.
 
 Common pitfall: new fields in `NormalizedReport` break struct initializers in
-`src/audit/normalized.rs` and `src/audit/summary.rs`. Always check both.
+`src/audit/normalized/mod.rs` and `src/audit/summary.rs`. Always check both.
 `PipelineConfig` is `#[non_exhaustive]` and built from `PipelineConfig::default()` (the default
 CLI run) plus `with_*` setters or field assignment (#933), so a new field no longer breaks Studio
 or the doc example in `src/lib.rs`: give it its value in `Default` and let `from_args_and_config`
@@ -130,7 +130,9 @@ set it from the arguments; the test `default_is_the_default_cli_run` fails if th
 - Every new job gets `timeout-minutes`.
 - Decisions (#894, #783): the detector mutation check stays a blocking gate of the tag run, there
   is no weekly run on `main`; the E2E job is not split and is revisited if it passes ~38 min (it
-  runs 22–33 min against its 45 min limit). Details in `docs/guides/development.md`.
+  runs 22–33 min against its 45 min limit). The tag run skips its full QA call only on proof of a
+  green dispatch of every job on the same code; coverage is no QA job but `coverage.yml`, by hand.
+  Details in `docs/guides/development.md` ("Which gates run when").
 
 ## Release & `cargo publish` (MANDATORY — #588)
 A version published on crates.io can **never** be replaced, only yanked. And docs.rs builds each
@@ -155,13 +157,15 @@ version exactly once: what arrives broken there stays broken permanently. Theref
    "Human release smoke" in `docs/guides/development.md`.
 1. **Dispatch the full QA on the release candidate and wait for green before pushing the tag:**
    `gh workflow run ci.yml --ref <candidate>` (since PR #956 a branch dispatch also runs the
-   docs.rs sandbox build and the eight detector-mutation shards, #894). The eight mutation shards take
-   about as long as the E2E job (4 shards took 58–70 min each in 2.1.0); a failure found here costs a branch push, on the tag a
-   re-tag.
-2. **Set and push the tag `vX.Y.Z`.** This starts `release.yml`: version check, full CI,
-   binaries, GitHub release. The mutation shards are skipped there when step 1 passed on the
-   same code (only CHANGELOG/README/CLAUDE.md differ), else they run again.
-3. **Wait for the job `docs.rs Build (sandbox parity)`.** It runs on tags and on
+   docs.rs sandbox build and the sixteen detector-mutation shards, #894). The E2E job (22–33 min)
+   sets its wall time, the shards take about 22–28; a failure found here costs a branch push, on
+   the tag a re-tag.
+2. **Set and push the tag `vX.Y.Z` within 72 hours.** This starts `release.yml`: version check,
+   the full QA proof, binaries, GitHub release. When step 1 passed every job on the same code
+   (only CHANGELOG/README/CLAUDE.md differ), the job `Full QA proof (pre-tag dispatch)` links it
+   and the tag run skips its full CI call; otherwise the full CI runs on the tag as before.
+3. **Read the job `docs.rs Build (sandbox parity)`** on the dispatch that the proof links, or on
+   the tag run when its full CI ran. It runs on tags and on
    `workflow_dispatch` (step 1 is the first run) and builds the
    docs in the real docs.rs sandbox image — its nightly, its memory and time limits, and on what
    `cargo package` would publish. Nothing else in CI answers this: the docs step in
@@ -222,7 +226,7 @@ without limits.
   in a `#[serde(skip)]`/`skip_serializing_if` field); a pure `pub fn *_text(kind, .., en)` is the
   ONLY text source — the analysis calls it with `en=true`, the PDF builder with the run language.
   Examples: `source_quality`, `content_visibility`, `ai_visibility`, `journey`, `ux`,
-  `seo/page_health` (`collect_issues`), `screen_reader`.
+  `seo/issues` (`collect_seo_issues`), `screen_reader`.
 - **Rule texts live in Fluent, one message per rule id (#935):** `locales/{de,en}/rules.ftl`
   holds `rule-<id>` (`/` written as `-`) for every taxonomy rule: the value is the one title of the
   rule (finding, `fix_guidance[]`, PDF, table), `.user-impact` and `.technical-impact` are the
@@ -260,8 +264,8 @@ Whenever a new module is added, renamed, or removed, update `docs/ARCHITECTURE.m
   own type (`PipelineConfig`, `BatchConfig`, `output::terminal::TerminalOptions`), built in
   `src/cli/from_args.rs`. Do not add more backward edges — the rework proceeds step by step,
   not on the side in feature PRs. `cargo test --test architecture_test` enforces both: the
-  `cli` rule is strict, and `tests/fixtures/architecture/backward_imports.txt` counts the
-  analysis-module imports as a baseline that may only shrink.
+  `cli` rule and the `audit`/`output` rule are strict: no analysis module imports them (WP6, zero
+  baseline). A module that needs the whole `AuditReport` lives under `audit/`.
 
 ## Current State (v2.4.0)
 `CHANGELOG.md` follows Keep a Changelog (skill `keep-a-changelog`): every user-facing change gets

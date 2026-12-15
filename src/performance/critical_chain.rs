@@ -88,11 +88,11 @@ pub struct CriticalChain {
 /// Build the critical request chain from PerformanceResourceTiming entries.
 pub async fn analyze_critical_chain(
     page: &Page,
-) -> crate::audit::collection::Collected<CriticalChain> {
+) -> crate::contracts::collection::Collected<CriticalChain> {
     info!("Building critical request chain...");
 
     let js = include_str!("js/critical_chain.js");
-    let raw: Vec<RawResource> = match crate::audit::collection::evaluate_js(page, js)
+    let raw: Vec<RawResource> = match crate::contracts::collection::evaluate_js(page, js)
         .await
         .into_measurement()
     {
@@ -138,7 +138,7 @@ pub async fn analyze_critical_chain(
         total_requests, max_depth, critical_path_ms
     );
 
-    crate::audit::collection::Collected::Measured(CriticalChain {
+    crate::contracts::collection::Collected::Measured(CriticalChain {
         chains,
         total_requests,
         critical_path_bytes,
@@ -252,7 +252,7 @@ struct RawResource {
 /// Counter-cases of this collector (#769): an unread resource list is no empty chain.
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    crate::audit::collection::assert_js_contract::<Vec<RawResource>>(serde_json::json!([]));
+    crate::contracts::collection::assert_js_contract::<Vec<RawResource>>(serde_json::json!([]));
 }
 
 #[cfg(test)]

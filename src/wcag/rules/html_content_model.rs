@@ -54,6 +54,9 @@ pub fn check_html_content_model(html: &str, findings: &[HtmlConformFinding]) -> 
         };
 
         let stack = enclosing_tag_stack(html, byte_offset);
+        if !is_container_child(&stack) {
+            continue;
+        }
         let Some(family) = stack
             .iter()
             .rev()
@@ -135,6 +138,25 @@ pub fn german_texts(violations: &[Violation]) -> std::collections::HashMap<Strin
 /// only `relax-ng`'s message, whose attribute kinds start with these words.
 fn is_attribute_error(message: &str) -> bool {
     message.starts_with("unexpected attribute ") || message.starts_with("invalid value ")
+}
+
+/// Whether the finding sits directly in a container whose content model the
+/// family restricts: the container itself, a `<tr>` or `<colgroup>` of a
+/// table, or the `<div>` that groups `<dt>`/`<dd>` in a `<dl>`. A finding
+/// deeper down concerns the content model of another element, not the
+/// structure of the list or table: a `<source>` without `srcset` in a
+/// `<picture>` inside an `<li>` is no violation of the `<ul>`
+/// (deutschebahn.com: 840 such `<source>` elements in a gallery counted as
+/// 840 list violations).
+fn is_container_child(stack: &[String]) -> bool {
+    match stack {
+        [.., parent, last] if last == "div" => parent == "dl",
+        [.., last] => {
+            STRUCTURAL_FAMILIES.contains(&last.as_str())
+                || matches!(last.as_str(), "tr" | "colgroup")
+        }
+        [] => false,
+    }
 }
 
 const VOID_ELEMENTS: &[&str] = &[
@@ -472,9 +494,39 @@ mod tests {
     }
 
     #[test]
+    fn finding_deeper_than_the_containers_children_is_not_flagged() {
+        // deutschebahn.com: `<source>` without `srcset` in a `<picture>` of a
+        // gallery `<li>` (relax-ng: "missing required content").
+        let html = "<ul><li><a href=\"/x\"><picture>\n<source data-url=\"a.jpg\">HERE";
+        let offset = html.len() - "<source data-url=\"a.jpg\">HERE".len();
+        let mut missing = finding("schema.html5", Some(offset));
+        missing.message = "missing required content at 2:1".to_string();
+        assert!(check_html_content_model(html, &[missing]).is_empty());
+
+        let html = "<table><tbody><tr><td><p><div>HERE";
+        let findings = vec![finding("schema.html5", Some(html.len()))];
+        assert!(check_html_content_model(html, &findings).is_empty());
+    }
+
+    #[test]
+    fn child_of_a_table_row_or_dl_group_is_flagged() {
+        let html = "<table><tbody><tr><div>HERE";
+        let offset = html.len() - "<div>HERE".len();
+        let findings = vec![finding("schema.html5", Some(offset))];
+        let violations = check_html_content_model(html, &findings);
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].selector.as_deref(), Some("tbody"));
+
+        let html = "<div><img src=\"x\">HERE";
+        let findings = vec![finding("schema.html5", Some(html.len()))];
+        assert!(check_html_content_model(html, &findings).is_empty());
+    }
+
+    #[test]
     fn innermost_structural_family_wins_when_nested() {
+        // relax-ng locates an unexpected child at its start tag.
         let html = "<table><tbody><div>HERE";
-        let offset = html.len();
+        let offset = html.len() - "<div>HERE".len();
         let findings = vec![finding("schema.html5", Some(offset))];
         let violations = check_html_content_model(html, &findings);
         assert_eq!(violations.len(), 1);

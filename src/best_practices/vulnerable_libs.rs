@@ -124,11 +124,11 @@ pub struct DuplicateLibraryVersions {
 /// Detect JS libraries and check for known vulnerabilities.
 /// Library globals and `<script src>` URLs; the best-practices score reads
 /// the vulnerable libraries found in them.
-pub(crate) static LIBRARIES: crate::audit::collection::CollectorSpec =
-    crate::audit::collection::CollectorSpec {
+pub(crate) static LIBRARIES: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
         id: "best_practices.libraries",
         module: "best_practices",
-        method: crate::audit::collection::CollectionMethod::JavaScript,
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
         method_version: 1,
         scoring: true,
     };
@@ -145,8 +145,8 @@ pub(crate) struct RawLib {
 /// libraries (#777).
 pub async fn analyze_vulnerable_libraries(
     page: &Page,
-) -> crate::audit::collection::Collected<VulnerableLibrariesAnalysis> {
-    use crate::audit::collection::{evaluate_js, Collected};
+) -> crate::contracts::collection::Collected<VulnerableLibrariesAnalysis> {
+    use crate::contracts::collection::{evaluate_js, Collected};
     info!("Analyzing vulnerable JavaScript libraries...");
 
     // Read versions from well-known window globals
@@ -653,7 +653,7 @@ fn parse_semver(version: &str) -> Option<(u32, u32, u32)> {
 /// Counter-cases of [`LIBRARIES`] (#777).
 #[cfg(test)]
 pub(crate) fn counter_cases() {
-    use crate::audit::collection::assert_js_contract;
+    use crate::contracts::collection::assert_js_contract;
     assert_js_contract::<Vec<RawLib>>(
         serde_json::json!([{"name": "jQuery", "version": "1.0.0", "source": "global"}]),
     );

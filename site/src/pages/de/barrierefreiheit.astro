@@ -1,0 +1,128 @@
+---
+import { ElementList, Section } from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/url';
+
+const alternates = [
+  { lang: 'en' as const, href: url('accessibility/') },
+  { lang: 'de' as const, href: url('de/barrierefreiheit/') },
+];
+---
+
+<Base
+  lang="de"
+  alternates={alternates}
+  title="Erklärung zur Barrierefreiheit"
+  description="Hinweise zur Barrierefreiheit der Projekt-Website von auditmysite (casoon.github.io/auditmysite)."
+>
+  <header class="page-head">
+    <nav class="crumb" aria-label="Brotkrümel">
+      <ol>
+        <li><a href={url('de/')}>Startseite</a></li>
+        <li aria-current="page">Erklärung zur Barrierefreiheit</li>
+      </ol>
+    </nav>
+    <h1>Erklärung zur Barrierefreiheit</h1>
+    <p class="lead">
+      Diese Erklärung gilt für die statische Projekt- und Dokumentationsseite unter
+      <code>casoon.github.io/auditmysite</code>. Sie beschreibt sachlich, wie die Seite umgesetzt und
+      geprüft wird und wie sich Barrieren melden lassen.
+    </p>
+  </header>
+
+  <Section
+    width="narrow"
+    size="sub"
+    links={[
+      { label: 'Zur deutschen Startseite', href: url('de/') },
+      { label: 'Barriere auf GitHub melden', href: 'https://github.com/casoon/auditmysite/issues/new' },
+    ]}
+  >
+    <ElementList
+      items={[
+        { term: 'Zielstandard', body: 'WCAG 2.2 Stufe AA.' },
+        { term: 'Prüfgrundlage', body: 'Automatische Prüfung mit auditmysite selbst sowie manuelle Prüfung von Tastaturbedienung, Zoom sowie Hell-/Dunkel-Kontrasten.' },
+        { term: 'Stand der Prüfung', body: 'Dezember 2026 (Theme `@casoon/pages-theme` 0.23.0).' },
+      ]}
+    />
+  </Section>
+
+  <Section
+    width="narrow"
+    size="sub"
+    title="Umgesetzte Maßnahmen"
+    lead="Die Website besteht aus statischem HTML und CSS ohne Tracking-Skripte oder Cookie-Banner."
+  >
+    <ElementList
+      items={[
+        { term: 'Semantik & Struktur', body: 'Klare Landmarks (Header, Navigation, Hauptinhalt, Footer) und eine durchgehende Überschriftenhierarchie.' },
+        { term: 'Tastatur & Fokus', body: 'Alle Navigationslinks, Sprachumschalter, Kopier-Schaltflächen und Ausklappelemente sind per Tastatur mit sichtbarem Fokus bedienbar.' },
+        { term: 'Bewegung & Animationen', body: 'Die aufgezeichneten Terminal-Demos lassen sich per Schalter anhalten und als reiner Text anzeigen; `prefers-reduced-motion` wird beachtet.' },
+        { term: 'Farbe & Kontrast', body: 'Im hellen und dunklen Farbschema geprüft; Links im Fließtext sind unterstrichen und nicht allein über die Farbe unterscheidbar.' },
+        { term: 'Sprache', body: 'Jede Seite setzt das `lang`-Attribut (`de` oder `en`) und verknüpft Übersetzungen über `hreflang`.' },
+      ]}
+    />
+  </Section>
+
+  <Section
+    width="narrow"
+    size="sub"
+    title="Bekannte Einschränkungen & Kontakt"
+    lead="Falls dir eine Barriere auf dieser Website oder in einem erzeugten PDF-Bericht auffällt, melde sie gern direkt."
+  >
+    <ElementList
+      items={[
+        { term: 'Englische Referenz-Doku', body: 'Startseite, Praxisleitfaden und diese Erklärung liegen auf Deutsch und Englisch vor; die tiefere technische Referenz und die generierten Regelseiten sind derzeit auf Englisch.' },
+        { term: 'Breite Codeblöcke', body: 'Lange Terminalbefehle und JSON-Ausschnitte scrollen innerhalb ihres Rahmens horizontal, damit Befehle kopierbar bleiben.' },
+        { term: 'Kontakt', body: 'Über ein Issue unter `github.com/casoon/auditmysite/issues` oder per E-Mail an `info@casoon.de`.' },
+      ]}
+    />
+  </Section>
+</Base>
+
+<style>
+  .page-head {
+    max-width: calc(760px + 48px);
+    margin: 0 auto;
+    padding: 40px 24px 24px;
+  }
+  .crumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .crumb li + li::before {
+    content: '/';
+    margin-right: 8px;
+  }
+  .crumb a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .crumb a:hover {
+    color: var(--heading);
+  }
+  .crumb [aria-current] {
+    color: var(--text);
+  }
+  h1 {
+    margin: 0 0 12px;
+    color: var(--heading);
+    font-size: clamp(28px, 3.4vw, 40px);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.65;
+  }
+</style>

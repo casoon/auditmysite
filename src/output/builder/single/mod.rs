@@ -555,12 +555,11 @@ mod tests {
         report.discoverability.seo = Some(crate::seo::SeoAnalysis {
             headings: crate::seo::HeadingStructure {
                 h1_count: 2,
-                issues: vec![crate::seo::HeadingIssue {
-                    issue_type: "multiple_h1".to_string(),
-                    message: "Multiple H1 headings".to_string(),
-                    severity: Severity::Medium,
-                    values: None,
-                }],
+                issues: vec![crate::seo::SeoIssue::new(
+                    "multiple_h1".to_string(),
+                    "Multiple H1 headings".to_string(),
+                    Severity::Medium,
+                )],
                 ..Default::default()
             },
             ..Default::default()
@@ -820,12 +819,11 @@ mod tests {
         );
         report.discoverability.seo = Some(crate::seo::SeoAnalysis {
             headings: crate::seo::HeadingStructure {
-                issues: vec![crate::seo::HeadingIssue {
-                    issue_type: "empty_heading".to_string(),
-                    message: "Leere Überschrift".to_string(),
-                    severity: Severity::High,
-                    values: None,
-                }],
+                issues: vec![crate::seo::SeoIssue::new(
+                    "empty_heading".to_string(),
+                    "Leere Überschrift".to_string(),
+                    Severity::High,
+                )],
                 ..Default::default()
             },
             ..Default::default()

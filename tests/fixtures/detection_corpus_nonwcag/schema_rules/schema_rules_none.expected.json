@@ -68,6 +68,50 @@
     {
       "rule_id": "person",
       "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "image_metadata",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "paywalled_content",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "discussion_forum",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "qa_page",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "course_list",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "employer_aggregate_rating",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "review_snippet",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "service",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "software_source_code",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "creative_work",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "collection_page",
+      "verdict": "not_applicable"
     }
   ]
 }

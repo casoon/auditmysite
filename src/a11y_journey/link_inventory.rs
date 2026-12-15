@@ -4,9 +4,9 @@
 //! initial AXTree extraction. Detects:
 //!
 //! - Generic / ambiguous link names ("Mehr erfahren", "Read more", "here", …)
-//! - Duplicate link names with different destinations (not detectable without
-//!   DOM href access — we flag duplicates regardless of destination as a
-//!   conservative proxy)
+//! - Link names that occur three or more times and lead to at least two
+//!   different destinations (the node's `url` property; a link without one
+//!   counts as its own destination)
 //! - Missing or duplicate landmark regions
 //! - Heading-level skips (h1 → h3 without h2)
 //!
@@ -14,12 +14,12 @@
 //! "Landmark", "HeadingOutline") with severity Warning or Medium so they
 //! do not inflate legal_flags.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use crate::accessibility::AXTree;
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues,
 };
+use crate::accessibility::AXTree;
 use crate::i18n::I18n;
 use crate::taxonomy::Severity;
 
@@ -117,8 +117,9 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
 
     // Collect generic-text offenders.
     let mut generic: Vec<String> = Vec::new();
-    // Count occurrences per name (lowercase) for duplicate detection.
+    // Per name (lowercase): occurrences and the distinct destinations they lead to.
     let mut name_counts: HashMap<String, usize> = HashMap::new();
+    let mut name_targets: HashMap<String, HashSet<String>> = HashMap::new();
 
     for link in &links {
         let name = link.name.as_deref().unwrap_or("").trim().to_string();
@@ -126,7 +127,16 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
             continue; // Missing name is a WCAG violation, not a link-text issue.
         }
         let lower = name.to_lowercase();
-        *name_counts.entry(lower.clone()).or_insert(0) += 1;
+        let seen = name_counts.entry(lower.clone()).or_insert(0);
+        *seen += 1;
+        // No `url` property: the destination is unknown, so it counts as its own.
+        let target = link
+            .get_property_str("url")
+            .map_or_else(|| format!("\0unknown-{}", link.node_id), str::to_string);
+        name_targets
+            .entry(lower.clone())
+            .or_default()
+            .insert(target);
         if is_generic(&name, stopwords) {
             generic.push(name);
         }
@@ -164,7 +174,11 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
     // Duplicate link names — aggregate once.
     let duplicates: Vec<_> = name_counts
         .iter()
-        .filter(|(name, &count)| count >= 3 && !is_generic(name, stopwords))
+        .filter(|(name, &count)| {
+            count >= 3
+                && name_targets.get(*name).is_some_and(|t| t.len() > 1)
+                && !is_generic(name, stopwords)
+        })
         .map(|(name, count)| (name.clone(), *count))
         .collect();
 
@@ -196,16 +210,18 @@ fn check_link_texts(tree: &AXTree, stopwords: &[String]) -> Vec<InteractiveFindi
 
 fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
     let mut findings = Vec::new();
-    let mut headings = tree.headings();
+    // `headings()` is in document order; the outline must be read in it.
+    let headings = tree.headings();
 
     if headings.is_empty() {
         return findings;
     }
 
-    // Sort by DOM order via node_id (lexicographic is approximate but sufficient).
-    headings.sort_by_key(|h| h.node_id.as_str());
-
-    let levels: Vec<u8> = headings.iter().filter_map(|h| h.heading_level()).collect();
+    let leveled: Vec<(u8, &str)> = headings
+        .iter()
+        .filter_map(|h| Some((h.heading_level()?, h.name.as_deref().unwrap_or(""))))
+        .collect();
+    let levels: Vec<u8> = leveled.iter().map(|(level, _)| *level).collect();
 
     // Check: no h1.
     if !levels.contains(&1) {
@@ -240,11 +256,12 @@ fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
     }
 
     // Check: level skips (e.g. h1 -> h3 without h2).
-    let mut skips: Vec<(u8, u8)> = Vec::new();
+    // Each skip names the heading it lands on, so the report can be checked.
+    let mut skips: Vec<(u8, u8, &str)> = Vec::new();
     let mut prev: u8 = 0;
-    for &level in &levels {
+    for &(level, name) in &leveled {
         if level > prev.saturating_add(1) && prev != 0 {
-            skips.push((prev, level));
+            skips.push((prev, level, name));
         }
         prev = level;
     }
@@ -253,7 +270,10 @@ fn check_heading_outline(tree: &AXTree) -> Vec<InteractiveFinding> {
         let examples: Vec<_> = skips
             .iter()
             .take(3)
-            .map(|(from, to)| format!("H{from}→H{to}"))
+            .map(|(from, to, name)| {
+                let name: String = name.chars().take(60).collect();
+                format!("H{from}→H{to} ('{name}')")
+            })
             .collect();
         findings.push(InteractiveFinding::new(
             "HeadingOutline",
@@ -373,6 +393,60 @@ mod tests {
         }
     }
 
+    fn make_link_to(id: &str, name: &str, url: Option<&str>) -> AXNode {
+        use crate::accessibility::{AXProperty, AXValue};
+        AXNode {
+            node_id: id.to_string(),
+            properties: url
+                .map(|u| AXProperty {
+                    name: "url".to_string(),
+                    value: AXValue::String(u.to_string()),
+                })
+                .into_iter()
+                .collect(),
+            ..make_link(name)
+        }
+    }
+
+    /// #1307: the same name three times leading to one target is a repeated
+    /// link, not an ambiguous one (logo, breadcrumb and nav to the same page).
+    #[test]
+    fn same_name_same_target_is_not_a_duplicate() {
+        let tree = tree_from(vec![
+            make_link_to("1", "Erde im All", Some("https://x.test/space/de/")),
+            make_link_to("2", "Erde im All", Some("https://x.test/space/de/")),
+            make_link_to("3", "Erde im All", Some("https://x.test/space/de/")),
+        ]);
+        let findings = check_link_texts(&tree, &[]);
+        assert!(findings.is_empty(), "{findings:#?}");
+    }
+
+    #[test]
+    fn same_name_different_targets_is_a_duplicate() {
+        let tree = tree_from(vec![
+            make_link_to("1", "Details", Some("https://x.test/a")),
+            make_link_to("2", "Details", Some("https://x.test/a")),
+            make_link_to("3", "Details", Some("https://x.test/b")),
+        ]);
+        let findings = check_link_texts(&tree, &[]);
+        assert!(findings
+            .iter()
+            .any(|f| matches!(f.kind, InteractiveFindingKind::LinkTextDuplicate)));
+    }
+
+    #[test]
+    fn links_without_a_known_target_still_count_as_different() {
+        let tree = tree_from(vec![
+            make_link_to("1", "Details", None),
+            make_link_to("2", "Details", None),
+            make_link_to("3", "Details", None),
+        ]);
+        let findings = check_link_texts(&tree, &[]);
+        assert!(findings
+            .iter()
+            .any(|f| matches!(f.kind, InteractiveFindingKind::LinkTextDuplicate)));
+    }
+
     fn make_heading(level: u8, name: &str) -> AXNode {
         use crate::accessibility::{AXProperty, AXValue};
         AXNode {
@@ -485,6 +559,34 @@ mod tests {
         assert!(findings
             .iter()
             .any(|f| f.category == "HeadingOutline" && f.message.contains("H1")));
+    }
+
+    /// #1309: node ids are not in document order as strings ("10" < "2"); the
+    /// outline H1, H2, H3 must not turn into H1→H3 by sorting them.
+    #[test]
+    fn heading_order_is_the_document_order_not_the_id_order() {
+        let mut nodes = vec![
+            make_heading(1, "Mars"),
+            make_heading(2, "Aufbau"),
+            make_heading(3, "Kruste"),
+        ];
+        for (node, id) in nodes.iter_mut().zip(["1", "2", "10"]) {
+            node.node_id = id.to_string();
+        }
+        let findings = check_heading_outline(&tree_from(nodes));
+        assert!(findings.is_empty(), "{findings:#?}");
+    }
+
+    #[test]
+    fn a_skip_names_the_heading_it_lands_on() {
+        let tree = tree_from(vec![make_heading(1, "Mars"), make_heading(3, "Kruste")]);
+        let findings = check_heading_outline(&tree);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.message.contains("H1→H3 ('Kruste')")),
+            "{findings:#?}"
+        );
     }
 
     #[test]

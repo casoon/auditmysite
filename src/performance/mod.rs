@@ -7,15 +7,12 @@ pub(crate) mod content_weight;
 pub(crate) mod coverage;
 pub(crate) mod critical_chain;
 pub(crate) mod minification;
-pub mod module;
 pub(crate) mod render_blocking;
 pub(crate) mod runs;
 pub use runs::{MeasurementStability, MetricSpread, RunSpread};
 mod scoring;
 pub(crate) mod third_party;
 pub(crate) mod vitals;
-
-pub use module::PerformanceModule;
 
 pub use animations::{
     analyze_non_composited_animations, AnimationAnalysis, NonCompositedAnimation,

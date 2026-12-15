@@ -24,19 +24,7 @@ use crate::seo::SeoAnalysis;
 use crate::ux::UxAnalysis;
 use crate::wcag::WcagResults;
 
-/// Execution state shared by modules, subchecks and the overall audit.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum ExecutionStatus {
-    Completed,
-    Partial,
-    Failed,
-    Skipped,
-    NotApplicable,
-    #[default]
-    NotRequested,
-}
+pub use crate::model::ExecutionStatus;
 
 /// One recorded module or sub-analysis run. `reason_code` is stable and safe
 /// for public JSON; `message` is deliberately short and sanitized.

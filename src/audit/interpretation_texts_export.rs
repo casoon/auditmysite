@@ -27,7 +27,7 @@ use crate::model::WcagLevel;
 use crate::performance::render_blocking::{BlockingResource, RenderBlockingAnalysis};
 use crate::performance::{calculate_performance_score, VitalMetric, WebVitals};
 use crate::security::{SecurityAnalysis, SecurityHeaders, SslInfo};
-use crate::seo::headings::{long_heading_text, HeadingIssue, LongHeading};
+use crate::seo::headings::long_heading;
 use crate::seo::interpretation::{
     page_profile_optimization_note_text, page_profile_summary_text, seo_interpretation_text,
 };
@@ -1062,30 +1062,12 @@ fn small_texts(records: &mut Vec<Value>) {
             (3, 120, ""),
             (6, 5, "Überschrift"),
         ] {
-            let values = LongHeading {
-                level,
-                length,
-                excerpt: excerpt.to_string(),
-            };
             push(
                 records,
                 "long_heading_text",
                 format!("{level}/{length}/{excerpt}"),
                 lang,
-                json!(long_heading_text(&values, en)),
-            );
-            let issue = HeadingIssue {
-                issue_type: "long_heading".to_string(),
-                message: "stored".to_string(),
-                severity: Severity::Medium,
-                values: Some(crate::seo::HeadingValues::Long(values)),
-            };
-            push(
-                records,
-                "heading_issue_localized_message",
-                format!("{level}/{length}/{excerpt}"),
-                lang,
-                json!(issue.localized_message(en)),
+                json!(long_heading(level, length, excerpt, en).message),
             );
         }
         for area in ScoreArea::ALL {

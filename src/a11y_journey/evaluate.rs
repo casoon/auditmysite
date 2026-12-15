@@ -11,10 +11,11 @@
 //! - missing focus indicator (no outline / box-shadow / border on :focus)
 //! - tab order vs. DOM order (`tab_walk_order`, separate evaluator)
 
-use crate::accessibility::{FocusIndicatorStatus, FocusSnapshot};
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyTrace,
 };
+use crate::a11y_journey::tab_walk::{FOCUS_STUCK, TAB_SEQUENCE_CLOSED_EARLY, TAB_SEQUENCE_WRAPPED};
+use crate::accessibility::{FocusIndicatorStatus, FocusSnapshot};
 use crate::taxonomy::Severity;
 
 /// Evaluate a tab-walk trace and its per-step focus snapshots.
@@ -130,8 +131,9 @@ fn is_video_selector(selector: &str) -> bool {
 /// Evaluate whether every native `<video controls>` element found in the
 /// pre-walk DOM order was actually reached by the tab walk.
 ///
-/// Only trusted when the walk stopped because it detected a natural repeat
-/// (`focus_stuck`, see `tab_walk::record`) rather than simply running out of
+/// Only trusted when the walk stopped on its own — focus came back to the
+/// first element after a full pass (`tab_sequence_wrapped`) or stopped moving
+/// (`focus_stuck`), see `tab_walk::record` — rather than simply running out of
 /// its step budget — otherwise a video positioned late in a long page could
 /// be falsely flagged as unreachable merely because the walk never got that
 /// far. Pure function — takes the evidence from the tab-walk runner.
@@ -139,8 +141,10 @@ pub fn video_controls_reachability(
     trace: &JourneyTrace,
     dom_order: &[String],
 ) -> Vec<InteractiveFinding> {
-    let stopped_naturally =
-        trace.steps.last().and_then(|s| s.result.as_deref()) == Some("focus_stuck");
+    let stopped_naturally = matches!(
+        trace.steps.last().and_then(|s| s.result.as_deref()),
+        Some(FOCUS_STUCK | TAB_SEQUENCE_WRAPPED | TAB_SEQUENCE_CLOSED_EARLY)
+    );
     if !stopped_naturally {
         return Vec::new();
     }
@@ -192,7 +196,11 @@ pub fn video_controls_reachability(
 /// **backwards** relative to the DOM — that is, the focus moves to an
 /// element that comes earlier in the DOM than the previously focused one.
 /// Forward gaps (skipping elements) are ignored: Grid/Flex/Sticky layouts
-/// make them too ambiguous to call.
+/// make them too ambiguous to call. The browser's wrap-around from the last
+/// element of the tab sequence to the first (`tab_sequence_wrapped`) is no
+/// jump of the page's tab order (#1316), and neither is a step after focus
+/// was lost. Each example names the element before the jump and the one it
+/// jumped to.
 ///
 /// Pure function — takes the evidence from the tab-walk runner.
 pub fn tab_walk_order(trace: &JourneyTrace, dom_order: &[String]) -> Vec<InteractiveFinding> {
@@ -211,7 +219,13 @@ pub fn tab_walk_order(trace: &JourneyTrace, dom_order: &[String]) -> Vec<Interac
         if step.action != "tab" {
             continue;
         }
+        if step.result.as_deref() == Some(TAB_SEQUENCE_WRAPPED) {
+            continue;
+        }
         let Some(selector) = &step.focus else {
+            // Focus was lost: whatever Tab reaches next does not follow from
+            // the previous element.
+            last_dom_index = None;
             continue;
         };
         let Some(idx) = dom_index(selector) else {
@@ -221,7 +235,7 @@ pub fn tab_walk_order(trace: &JourneyTrace, dom_order: &[String]) -> Vec<Interac
         };
         if let Some(prev) = last_dom_index {
             if idx < prev {
-                reverse_jumps.push(selector.clone());
+                reverse_jumps.push(format!("{} \u{2192} {}", dom_order[prev], selector));
             }
         }
         last_dom_index = Some(idx);
@@ -261,7 +275,7 @@ pub fn tab_walk_order(trace: &JourneyTrace, dom_order: &[String]) -> Vec<Interac
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audit::normalized::JourneyStep;
+    use crate::a11y_journey::finding::JourneyStep;
 
     fn step_tab(selector: &str, label: &str) -> JourneyStep {
         JourneyStep {
@@ -448,7 +462,77 @@ mod tests {
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].category, "TabOrder");
         assert_eq!(findings[0].severity, Severity::Medium);
-        assert!(findings[0].message.contains("b"));
+        assert!(
+            findings[0].message.contains("c \u{2192} b"),
+            "the example names the element before the jump: {}",
+            findings[0].message
+        );
+    }
+
+    fn step_with_result(selector: &str, result: &str, label: &str) -> JourneyStep {
+        JourneyStep {
+            result: Some(result.to_string()),
+            ..step_tab(selector, label)
+        }
+    }
+
+    #[test]
+    fn wrap_around_from_the_last_element_is_no_jump() {
+        // #1316: last element → first element (skip link) is the browser's
+        // tab cycle, not a backward jump of the page.
+        let trace = trace_with(vec![
+            step_tab("skip", "after_tab_1"),
+            step_tab("b", "after_tab_2"),
+            step_tab("c", "after_tab_3"),
+            step_with_result("skip", TAB_SEQUENCE_WRAPPED, "after_tab_4"),
+        ]);
+        let dom = vec!["skip".to_string(), "b".to_string(), "c".to_string()];
+        assert!(tab_walk_order(&trace, &dom).is_empty());
+    }
+
+    #[test]
+    fn step_after_focus_was_lost_is_no_jump() {
+        let trace = trace_with(vec![
+            step_tab("b", "after_tab_1"),
+            step_tab("c", "after_tab_2"),
+            JourneyStep {
+                focus: None,
+                ..step_with_result("c", "focus_lost", "after_tab_3")
+            },
+            step_tab("skip", "after_tab_4"),
+        ]);
+        let dom = vec!["skip".to_string(), "b".to_string(), "c".to_string()];
+        assert!(tab_walk_order(&trace, &dom).is_empty());
+    }
+
+    #[test]
+    fn backward_jump_to_the_first_element_inside_the_page_is_flagged() {
+        // A script moves focus from "b" back to the skip link before the
+        // tab sequence reached "c": that is a backward jump.
+        let trace = trace_with(vec![
+            step_tab("skip", "after_tab_1"),
+            step_tab("b", "after_tab_2"),
+            step_with_result("skip", TAB_SEQUENCE_CLOSED_EARLY, "after_tab_3"),
+        ]);
+        let dom = vec!["skip".to_string(), "b".to_string(), "c".to_string()];
+        let findings = tab_walk_order(&trace, &dom);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].message.contains("b \u{2192} skip"));
+    }
+
+    #[test]
+    fn video_reachability_trusts_a_walk_that_wrapped() {
+        let trace = trace_with(vec![
+            step_tab("a", "after_tab_1"),
+            step_with_result("a", TAB_SEQUENCE_WRAPPED, "after_tab_2"),
+        ]);
+        let dom = vec!["a".to_string(), "video#clip".to_string()];
+        let findings = video_controls_reachability(&trace, &dom);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].kind,
+            InteractiveFindingKind::MediaControlsNotReachable
+        );
     }
 
     #[test]

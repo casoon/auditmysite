@@ -270,7 +270,7 @@ mod tests {
         // HTML Conformance carried "heuristic" (and so an "(Indikator)"
         // qualifier) while its score was distorted by a since-closed upstream
         // false-positive gap and a per-occurrence penalty. Both are fixed (see
-        // src/audit/normalized.rs), it is weighted and "measured" again, and a
+        // src/audit/normalized/), it is weighted and "measured" again, and a
         // measured module takes no qualifier.
         let de = crate::i18n::I18n::new("de").expect("i18n");
         assert_eq!(

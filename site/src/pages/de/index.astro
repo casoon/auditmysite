@@ -1,0 +1,326 @@
+---
+// German start page. Docs, rule pages and examples stay English; this page links to them.
+import { readFile } from 'node:fs/promises';
+import {
+  AudienceList,
+  Badge,
+  Badges,
+  CodeBlock,
+  ElementList,
+  Faq,
+  Hero,
+  Install,
+  Keymap,
+  Quickstart,
+  ReleaseHighlights,
+  Section,
+  SectionIntro,
+  Showcase,
+  Split,
+  StatBand,
+  Tradeoffs,
+} from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/url';
+import config from 'virtual:casoon-pages/config';
+import { parseChangelog } from '@casoon/pages-theme/lib/changelog';
+import { castDemo } from '../../showcase';
+
+// Die eingefrorenen WCAG-Zahlen kommen aus dem Paritätsvertrag, nicht von dieser Seite.
+const contract = JSON.parse(
+  (await readFile('../docs/PARITY_CONTRACT.jsonc', 'utf8')).replace(/^\s*\/\/.*$/gm, '')
+).frozen_numbers;
+const total = contract.wcag_aa_total_criteria;
+const automated = contract.automated_wcag_aa_criteria;
+const manual = contract.manual_review_criteria;
+
+const coverage = `{
+  "wcag_version": "2.2",
+  "level": "WCAG 2.2 AA",
+  "total_wcag_aa_criteria": ${total},
+  "automated_criteria": ${automated},
+  "manual_review_criteria": ${manual}
+}`;
+
+const latestRelease = config.changelog
+  ? parseChangelog(await readFile(config.changelog, 'utf8')).find(
+      (r) => r.version.toLowerCase() !== 'unreleased'
+    )
+  : undefined;
+
+const quickstart = `# direkt ohne Browser-Setup über Docker (Chromium ist enthalten)
+docker run --rm ghcr.io/casoon/auditmysite https://example.com
+
+# lokales Binary: prüfen, welcher Browser genutzt wird
+auditmysite browser detect
+
+# einzelne Seite: kompakte Tabelle im Terminal, keine Datei
+auditmysite https://example.com
+
+# 3-seitiger Kurzbericht als deutsches PDF
+auditmysite https://example.com -f pdf --report-level quick --lang de -o bericht.pdf
+
+# maschinenlesbares JSON für CI
+auditmysite https://example.com -f json -o report.json --quiet
+
+# ganze Domain über Sitemap, zusammengefasst
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20
+
+# zwei JSON-Berichte offline vergleichen
+auditmysite compare vorher.json nachher.json`;
+
+const alternates = [
+  { lang: 'en' as const, href: url() },
+  { lang: 'de' as const, href: url('de/') },
+];
+const stop = 'Animation anhalten, als Text zeigen';
+---
+
+<Base
+  lang="de"
+  alternates={alternates}
+  title="WCAG-Prüfung im echten Browser"
+  description="WCAG-2.2-AA-Prüfung gerenderter Seiten über das Chrome DevTools Protocol. JSON für die Automatisierung, PDF-Berichte auf Deutsch und Englisch."
+>
+  <Hero
+    lang="de"
+    title="Barrierefreiheit prüfen, wie der Browser die Seite baut."
+    lead="auditmysite lädt jede Seite in Chrome, liest Chromes eigenen Accessibility-Tree über das DevTools Protocol und prüft ihn gegen WCAG 2.2 AA. Ein Binary, JSON für die Automatisierung, PDF-Berichte auf Deutsch und Englisch."
+  >
+    <Install
+      label="Installationsweg"
+      commands={[
+        { label: 'Docker', command: 'docker run --rm ghcr.io/casoon/auditmysite https://example.com' },
+        { label: 'Installer', command: 'curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash' },
+        { label: 'cargo', command: 'cargo install auditmysite' },
+      ]}
+    />
+    <Badges>
+      <Badge>MIT</Badge>
+      <Badge>JSON + PDF</Badge>
+      <Badge>WCAG 2.2 AA</Badge>
+      <Badge>macOS · Linux · Windows</Badge>
+    </Badges>
+    <Fragment
+      slot="output"
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 1.7.0 auf casoon.de', 'hero-narrow', stop)}
+    />
+  </Hero>
+
+  <StatBand
+    lang="de"
+    items={[
+      { value: String(total), label: 'Erfolgskriterien WCAG 2.2 A/AA im Prüfumfang' },
+      { value: String(automated), label: 'davon durch automatische Prüfungen abgedeckt' },
+      { value: String(manual), label: 'zur manuellen Prüfung aufgeführt, nie stillschweigend bestanden' },
+      { value: '4', label: 'fertige Release-Ziele (macOS arm64, Linux x64/arm64, Windows x64)' },
+    ]}
+  />
+
+  <SectionIntro
+    title="Geprüft wird die gerenderte Seite, nicht der Quelltext."
+    lead="auditmysite prüft, was Chrome tatsächlich aufbaut: per JavaScript nachgeladene Inhalte, berechnete Styles und die zugänglichen Namen, die der Browser selbst vergibt."
+  />
+
+  <Split
+    index="01"
+    title="Chromes Accessibility-Tree statt statischer Vermutung"
+    lead="Die Seiten werden in Chrome gerendert und über das DevTools Protocol geprüft. So zählt, was ein Screenreader tatsächlich bekommt: nachgeladene Inhalte, berechnete Styles, zugängliche Namen."
+    note="Gemeinsame WCAG-Regeln, die Berechnung zugänglicher Namen und die HTML-Konformität kommen aus den [barrierlab](https://github.com/casoon/barrierlab)-Crates. Dieselbe Regel-ID bedeutet deshalb in auditmysite, astro-post-audit und LiveAudit dasselbe."
+  >
+    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite auf casoon.de', undefined, stop)} />
+  </Split>
+
+  <Split
+    index="02"
+    reverse
+    numbered
+    title="Ehrliche WCAG-Abdeckung"
+    lead="Ein Kriterium gilt nur dann als automatisiert, wenn eine Regel dafür einen Verstoß melden kann. Die Zahlen stehen fest in `docs/PARITY_CONTRACT.jsonc`, ein Test wacht darüber."
+    points={[
+      'Kriterien im Prüfumfang.',
+      'Durch eine automatische Regel abgedeckt.',
+      'Zur manuellen Prüfung aufgeführt, nie stillschweigend bestanden.',
+    ]}
+  >
+    <CodeBlock
+      code={coverage}
+      lang="json"
+      title="summary.wcag_coverage"
+      label="JSON"
+      marks={[
+        { line: 4, n: 1 },
+        { line: 5, n: 2 },
+        { line: 6, n: 3 },
+      ]}
+    />
+  </Split>
+
+  <Split
+    index="03"
+    title="JSON für Maschinen, PDF für Menschen"
+    lead="Der JSON-Bericht ist kanonisch englisch und per Schema beschrieben. Das PDF ist getaggt nach PDF/UA-1, erscheint in vier Detailstufen (`quick`, `executive`, `standard`, `technical`) und auf Deutsch oder Englisch (`--lang de|en`)."
+  >
+    <ElementList
+      items={[
+        { term: '-f table', body: 'Kompakte Zusammenfassung im Terminal; der Standard, es wird nichts geschrieben.' },
+        { term: '-f pdf', body: 'Getaggtes PDF/UA-1 für Menschen, vom 3-seitigen Kurzbericht bis zum technischen Bericht.' },
+        { term: '-f json', body: 'Kanonisch englisch, per Schema beschrieben, für Automatisierung, Baselines und Offline-`compare`.' },
+        { term: '-f sarif', body: 'SARIF 2.1.0 mit stabilen Fingerprints für GitHub Code Scanning.' },
+      ]}
+    />
+  </Split>
+
+  <Split
+    index="04"
+    reverse
+    title="Einzelne Seiten und ganze Websites"
+    lead="Eine URL in der Tiefe prüfen, oder eine Sitemap, eine URL-Liste oder einen Crawl derselben Domain als einen zusammengefassten Bericht: Durchschnittswerte, Rangfolge, wiederkehrende Probleme."
+  >
+    <ElementList
+      items={[
+        { term: '<url>', body: 'Eine Seite, in der Tiefe.' },
+        { term: '--sitemap', body: 'Eine Sitemap als ein zusammengefasster Bericht.' },
+        { term: '--url-file', body: 'Eine Liste von URLs aus einer Datei.' },
+        { term: '--crawl', body: 'Ein Crawl derselben Domain ab einer Start-URL.' },
+        { term: '--per-page-reports', body: 'Technikmodus: ein JSON pro Seite plus eine flache `findings.jsonl`.' },
+      ]}
+    />
+  </Split>
+
+  <Showcase
+    title="Ergebnisse aus echten Audits"
+    lead="Öffentliche Rankings, erstellt mit auditmysite, über öffentlich erreichbare Seiten. Stand des Bildschirmfotos: 16. September 2026."
+    link={{ label: 'rankinglab.casoon.dev', href: 'https://rankinglab.casoon.dev/' }}
+  >
+    <img
+      src={url('screens/rankinglab-start-700.webp')}
+      srcset={`${url('screens/rankinglab-start-700.webp')} 700w, ${url('screens/rankinglab-start.webp')} 1400w`}
+      sizes="(min-width: 760px) 720px, 100vw"
+      width="1400"
+      height="875"
+      loading="lazy"
+      alt="RankingLab: Startseite mit öffentlichen Barrierefreiheits-Rankings"
+    />
+  </Showcase>
+
+  <AudienceList
+    heading="Vier Wege zum Bericht"
+    items={[
+      {
+        title: 'Docker & GitHub Action',
+        body: 'Das Container-Image ghcr.io/casoon/auditmysite bringt Chromium direkt mit — reproduzierbare Läufe ohne lokale Browser-Einrichtung. Die GitHub Action (casoon/auditmysite) prüft direkt in der CI und liefert JSON und SARIF.',
+      },
+      {
+        title: 'Die CLI',
+        body: 'Ein Rust-Binary für macOS, Linux und Windows: einzelne URL, Sitemap, URL-Liste oder Crawl derselben Domain, Offline-Vergleich mit auditmysite compare sowie optionaler MCP-Server für Coding-Agents (Feature mcp).',
+      },
+      {
+        title: 'AuditMySite Studio',
+        body: 'Eine native Desktop-App (GPUI) auf derselben Prüf-Engine mit integrierter Chrome Headless Shell — ohne Terminal und ohne separate Browser-Installation. Audits nach Domain gruppiert, Verlauf und lokaler PDF-Export; Downloads unter casoon/auditmysite_downloads.',
+      },
+      {
+        title: 'Die Berichts-Engine',
+        body: 'Die PDF-Berichte entstehen mit renderreport und Typst als getaggtes PDF/UA-1 (Kurzbericht mit 3 Seiten, Executive, Standard oder Technik). Scheitert das Rendern, gibt es eine Diagnose statt eines stillen Ersatzes.',
+      },
+    ]}
+  />
+
+  <Keymap
+    heading="Häufige Optionen"
+    groups={[
+      {
+        heading: 'Was geprüft wird',
+        items: [
+          { label: 'Sitemap, als ein zusammengefasster Bericht', keys: ['-s', '<sitemap-url>'] },
+          { label: 'URL-Liste aus einer Datei', keys: ['-u', '<datei>'] },
+          { label: 'Crawl derselben Domain ab der URL', keys: ['--crawl'] },
+          { label: 'Anzahl der Seiten begrenzen', keys: ['-m', '<anzahl>'] },
+        ],
+      },
+      {
+        heading: 'Welche Prüfungen',
+        items: [
+          { label: 'Nur Barrierefreiheit (alle Module laufen standardmäßig)', keys: ['--modules', 'a11y'] },
+          { label: 'WCAG-Stufe (AAA ist unvollständig)', keys: ['-l', 'A|AA|AAA'] },
+          { label: 'Zwei JSON-Berichte offline vergleichen', keys: ['compare', '<alt>', '<neu>'] },
+        ],
+      },
+      {
+        heading: 'Was geschrieben wird',
+        items: [
+          { label: 'Berichtsformat', keys: ['-f', 'table|json|pdf|sarif'] },
+          { label: 'PDF-Detailstufe (quick = 3 Seiten)', keys: ['--report-level', 'quick|executive|standard|technical'] },
+          { label: 'Ausgabedatei', keys: ['-o', '<datei>'] },
+          { label: 'Berichtssprache (Standard en)', keys: ['--lang', 'en|de'] },
+        ],
+      },
+    ]}
+  />
+
+  <Quickstart
+    lang="de"
+    lead="Ohne lokales Chrome-Setup direkt per Docker testen, oder das lokale Binary installieren und auf eine URL richten. Die Dokumentation (englisch) beschreibt Batch-Modi, Baselines, Berichte und CI."
+    steps={[
+      'Schnellster Einstieg: <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium ist enthalten). Oder lokal per <code>install.sh</code> bzw. <code>cargo install auditmysite</code> installieren.',
+      'Beim lokalen Binary <code>auditmysite browser detect</code> ausführen. Ohne System-Chrome lädt <code>auditmysite browser install</code> Chrome for Testing.',
+      '<code>auditmysite &lt;url&gt;</code> für die Terminal-Übersicht, <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
+    ]}
+  >
+    <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />
+  </Quickstart>
+
+  <Tradeoffs
+    title="Was ein automatischer Audit nicht leistet"
+    lead="Automatische Prüfung deckt einen Teil der Barrierefreiheit ab. Der Rest braucht menschliches Urteil, und der Bericht sagt das."
+    items={[
+      '**Nicht jedes Kriterium lässt sich automatisieren.** Tastaturfallen, zeitgesteuerte Inhalte und Untertitel kann eine Maschine nicht verlässlich prüfen. Sie stehen im JSON als `not_testable` und im Prüfumfang des Berichts, nie stillschweigend bestanden.',
+      '**Keine Erklärung zur Barrierefreiheit.** Der Anhang nach EN 301 549 ist ein technischer Baustein für eine Erklärung, die Menschen schreiben. Er ist keine Erklärung, keine Rechtsberatung und keine Bestätigung der Konformität nach BFSG oder BITV 2.0.',
+      '**Heuristische Module zeigen Tendenzen.** Experimentelle Indikatoren wie UX oder KI-Sichtbarkeit sind standardmäßig aus; sie schätzen, statt zu messen, und sagen nichts über Konformität.',
+      '**AAA ist nicht vollständig umgesetzt.** `-l AAA` gibt es, die Abdeckung der Stufe AAA ist aber noch lückenhaft.',
+      '**Für die lokale CLI muss ein Browser vorhanden sein.** Ohne Chrome oder Chromium bricht die lokale CLI mit einem Fehler ab (Download nur auf Wunsch via `auditmysite browser install`). Docker und AuditMySite Studio bringen Chromium direkt mit.',
+      '**Verlinkte PDF-Dokumente werden nicht geprüft.** Geprüft werden gerenderte Webseiten. Verlinkte oder eingebettete PDF-Dateien sind ausdrücklich kein Ziel.',
+    ]}
+  />
+
+  {latestRelease && <ReleaseHighlights lang="de" release={latestRelease} />}
+
+  <Faq
+    lang="de"
+    items={[
+      {
+        q: 'Lädt oder installiert auditmysite selbst einen Browser?',
+        a: 'Nein. Die lokale CLI braucht Chrome, Chromium oder einen verwalteten Browser und endet sonst mit einem Fehler. auditmysite browser install lädt Chrome for Testing nur, wenn du es selbst aufrufst. Ohne lokales Browser-Setup funktionieren das Docker-Image (ghcr.io/casoon/auditmysite) und AuditMySite Studio direkt.',
+      },
+      {
+        q: 'Ist der PDF-Bericht eine Erklärung zur Barrierefreiheit, die ich veröffentlichen kann?',
+        a: 'Nein. Der Anhang nach EN 301 549 und die Befunde im JSON sind ein technischer Baustein für eine Erklärung, die ein Mensch schreibt. Der Bericht beansprucht ausdrücklich keine Konformität nach BFSG oder BITV 2.0.',
+      },
+      {
+        q: 'Heißt 100 % bei der automatischen Prüfung, dass die Seite WCAG 2.2 AA vollständig erfüllt?',
+        a: `Nein. Von den ${total} Erfolgskriterien der WCAG 2.2 A/AA gelten nur ${automated} als automatisiert, und ein Kriterium zählt dort nur, wenn eine Regel tatsächlich einen Verstoß melden kann. Die übrigen ${manual} sind zur manuellen Prüfung aufgeführt, nie stillschweigend als bestanden markiert.`,
+      },
+      {
+        q: 'Woher kommen die WCAG-Regel-IDs und Prüfungen?',
+        a: 'Aus den barrierlab-Crates (a11y-rules, a11y-dom, accname, html-conform und verwandte Crates), einem gemeinsamen Rust-Monorepo, das auch astro-post-audit und LiveAudit nutzen. Dieselbe Regel-ID bedeutet in allen drei Werkzeugen dasselbe. Die Regelkonsistenz wird gegen die W3C-ACT-Testfälle geprüft und als EARL-Bericht veröffentlicht.',
+      },
+      {
+        q: 'Kann es mehr als eine Seite auf einmal prüfen?',
+        a: 'Ja. Mit einer Sitemap, einer URL-Datei oder einer Start-URL mit --crawl entsteht ein zusammengefasster Bericht mit Durchschnittswerten, Rangfolge und wiederkehrenden Problemen über alle Seiten. --per-page-reports -f json schreibt im selben Lauf stattdessen ein JSON pro Seite plus eine flache findings.jsonl.',
+      },
+    ]}
+  />
+
+  <Section
+    width="narrow"
+    size="sub"
+    title="Weiterlesen"
+    lead="Kompakter Praxisleitfaden auf Deutsch, der vollständige Regelkatalog und die Erklärung zur Barrierefreiheit dieser Website."
+    links={[
+      { label: 'Nutzung & Einstieg (Deutsch)', href: url('de/nutzung/') },
+      { label: 'Regelkatalog (alle Prüfungen)', href: url('rules/') },
+      { label: 'Erklärung zur Barrierefreiheit', href: url('de/barrierefreiheit/') },
+      { label: 'Dokumentation (Englisch)', href: url('docs/') },
+    ]}
+  />
+</Base>

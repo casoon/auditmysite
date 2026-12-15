@@ -3,6 +3,10 @@
 //! Coordinates the audit pipeline from URL input to report output.
 
 mod access_block;
+#[cfg(feature = "experimental")]
+#[doc(hidden)]
+pub mod ai_visibility;
+pub mod annex;
 pub mod artifacts;
 pub mod baseline;
 mod batch;
@@ -11,6 +15,9 @@ pub mod budget;
 pub(crate) mod capture_collectors;
 pub mod catalog;
 pub mod collection;
+#[cfg(feature = "experimental")]
+#[doc(hidden)]
+pub mod content_visibility;
 mod crawl;
 mod dark_scheme;
 pub mod duplicate;
@@ -21,7 +28,7 @@ mod finding_derive;
 pub mod finding_text;
 pub mod finding_titles;
 pub mod frames;
-mod interactive_finding;
+pub(crate) use crate::a11y_journey::finding as interactive_finding;
 pub mod interpretation;
 pub mod management_risk;
 pub mod module;

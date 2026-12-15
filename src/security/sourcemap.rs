@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use tracing::debug;
 use url::Url;
 
-use crate::audit::collection::{reason, Collected};
+use crate::contracts::collection::{reason, Collected};
 
 /// Cap on how many JS/CSS assets get their sourceMappingURL checked, largest
 /// pages first in document order — bounds probe time on asset-heavy pages.

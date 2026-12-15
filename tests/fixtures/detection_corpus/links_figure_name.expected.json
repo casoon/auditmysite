@@ -1,0 +1,27 @@
+{
+  "case": "links_figure_name",
+  "expectations": [
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-img",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-text",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-empty",
+      "verdict": "violation",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "links/name-missing",
+      "selector": "a#figure-hidden",
+      "verdict": "violation",
+      "occurrences": 1
+    }
+  ]
+}

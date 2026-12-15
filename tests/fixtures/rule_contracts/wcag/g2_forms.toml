@@ -492,9 +492,12 @@ assistive technology, no aria-label, no aria-labelledby, no image alt. Each
 mechanism names it (aria-labelledby also to hidden text, accname 2B). An a
 without href is no link. A role=link element without a name is reported as
 names/required-missing, not under this id. Hidden links are not judged;
-visually hidden links in the accessibility tree are."""
-positive = ["forms_link_names", "empty_link_text", "forms_hidden", "forms_embedded", "forms_dynamic_responsive"]
-negative = ["forms_link_names", "forms_dynamic_responsive"]
+visually hidden links in the accessibility tree are. Content inside a figure
+in the link names it (accname 2F covers every child), also where Chrome's tree
+leaves the name empty; a figure without text or alt, or with its text hidden by
+CSS, does not."""
+positive = ["forms_link_names", "empty_link_text", "forms_hidden", "forms_embedded", "forms_dynamic_responsive", "links_figure_name"]
+negative = ["forms_link_names", "forms_dynamic_responsive", "links_figure_name", "links_figure_name_sr"]
 not_applicable = ["forms_static_text"]
 
 [rule.variants]

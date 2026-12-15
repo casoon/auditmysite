@@ -108,7 +108,7 @@ pub(super) fn build_seo_details(
 
             let mut grouped_structural_issues: std::collections::BTreeMap<
                 &str,
-                (&crate::seo::schema::SchemaIssue, usize),
+                (&crate::seo::SeoIssue, usize),
             > = std::collections::BTreeMap::new();
             for issue in &structural_issues {
                 grouped_structural_issues
@@ -188,6 +188,11 @@ pub(super) fn build_seo_details(
                             "{} - {}",
                             crate::seo::schema_rules::status_text(assessment, en),
                             i18n.t("pdf-seo-schema-rule-context-dependent")
+                        ),
+                        SchemaFeatureAvailability::Retired => format!(
+                            "{} - {}",
+                            crate::seo::schema_rules::status_text(assessment, en),
+                            i18n.t("pdf-seo-schema-rule-retired")
                         ),
                         SchemaFeatureAvailability::General => {
                             crate::seo::schema_rules::status_text(assessment, en)
@@ -519,7 +524,12 @@ pub(super) fn build_seo_details(
             tracking_summary_text: build_tracking_summary_text(i18n, &s.technical),
             profile,
             page_health: s.page_health.as_ref().map(|p| {
-                build_page_health_presentation(i18n, p, s.technical.www_redirect.as_ref())
+                build_page_health_presentation(
+                    i18n,
+                    p,
+                    s.technical.www_redirect.as_ref(),
+                    crate::seo::collect_seo_issues(s, en).page_health,
+                )
             }),
             // Re-derive SERP signals in the report locale; `s.serp` is canonical
             // English for JSON, the PDF localizes here (#406).
@@ -860,7 +870,8 @@ fn technical_issue_rows(
     en: bool,
     optional_hints: bool,
 ) -> Vec<(String, String, String)> {
-    crate::seo::collect_technical_issues(&s.technical, en)
+    crate::seo::collect_seo_issues(s, en)
+        .technical
         .iter()
         .filter(|i| crate::seo::is_optional_hint(&i.issue_type) == optional_hints)
         .map(|i| {
@@ -934,7 +945,7 @@ mod optional_hint_tests {
     #[test]
     fn a_missing_manifest_is_an_optional_hint_not_a_technical_issue() {
         let mut seo = SeoAnalysis::default();
-        seo.technical.issues = crate::seo::collect_technical_issues(&seo.technical, true);
+        crate::seo::issues::bake(&mut seo);
         assert!(seo
             .technical
             .issues

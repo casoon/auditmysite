@@ -328,6 +328,7 @@ seo-schema-rules-review-job-posting-is-open-position = Confirm that this is one 
 seo-schema-rules-review-software-rating-is-genuine = Confirm that the rating or review is visible, genuine, and specifically about this application.
 seo-schema-rules-review-profile-page-subject = Confirm that the page is primarily about one person or organization affiliated with the site.
 seo-schema-rules-review-item-list-canonical-urls = Confirm that each listed URL is unique and points to a canonical detail page represented by the visible list.
+seo-schema-rules-review-review-not-self-serving = Confirm that the review or rating is not self-serving: Google excludes reviews an organization or local business writes about itself from star results.
 
 ## robots.txt / llms.txt findings (#1270): `robots_finding_text`, $bots = restricted user agents
 seo-robots-finding-robots-disallow-all = robots.txt blocks all crawlers (User-agent: * / Disallow: /) — on production domains this prevents search indexing entirely.

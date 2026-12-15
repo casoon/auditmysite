@@ -2,12 +2,11 @@
 //! up into `cli`, `output` or `audit`. `audit` imports every analysis module,
 //! so any import back is a cycle (#932).
 //!
-//! Existing backward imports are a baseline that may only shrink
-//! (`tests/fixtures/architecture/backward_imports.txt`, `path count`). A new
-//! one — in a new file or beyond a file's count — fails this test, as does a
-//! baseline entry that no longer exists, so the list stays honest.
+//! The rule is strict (WP6): not one analysis module imports `cli`, `output`
+//! or `audit`. A module that needs the whole report belongs under `audit`
+//! (`audit::ai_visibility`, `audit::content_visibility`, `audit::annex`).
 //!
-//! The same ratchet counts the lines that pick a text by the output language
+//! A ratchet baseline counts the lines that pick a text by the output language
 //! (`if en { "a" } else { "b" }`, #936;
 //! `tests/fixtures/architecture/language_branches.txt`). Such a text belongs in a
 //! Fluent message; `UPDATE_LANGUAGE_BRANCHES=1` lowers the baseline after a file
@@ -21,10 +20,8 @@ use std::path::{Path, PathBuf};
 const ANALYSIS_MODULES: &[&str] = &[
     "a11y_journey",
     "accessibility",
-    "ai_visibility",
     "best_practices",
     "commerce",
-    "content_visibility",
     "mobile",
     "page_flow",
     "patterns",
@@ -132,15 +129,15 @@ fn ratchet_problems(
 
 #[test]
 fn analysis_modules_do_not_gain_imports_of_cli_output_or_audit() {
-    let problems = ratchet_problems(
-        &count_imports(BACKWARD_IMPORTS),
-        &baseline("backward_imports.txt"),
-        "imports",
-    );
+    let upward = count_imports(BACKWARD_IMPORTS);
     assert!(
-        problems.is_empty(),
-        "dependency direction, imports of cli/output/audit:\n{}",
-        problems.join("\n")
+        upward.is_empty(),
+        "dependency direction, imports of cli/output/audit in analysis modules:\n{}",
+        upward
+            .iter()
+            .map(|(file, n)| format!("{file}: {n}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     );
 }
 

@@ -137,7 +137,7 @@ finding-title-security-headers-wildcard-source = CSP allows wildcard sources
 finding-title-security-csp-missing-directive = CSP: { $directive } directive missing
 
 ## Mobile
-finding-title-mobile-missing-viewport = Viewport missing
+finding-title-mobile-missing-viewport = No mobile layout (viewport missing)
 finding-title-mobile-improper-viewport = Viewport misconfigured
 finding-title-mobile-not-scalable = Zoom disabled
 finding-title-mobile-small-targets = Touch targets below the recommended size

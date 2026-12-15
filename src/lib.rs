@@ -83,7 +83,7 @@ pub mod a11y_journey;
 pub mod accessibility;
 #[cfg(feature = "experimental")]
 #[doc(hidden)]
-pub mod ai_visibility;
+pub use audit::ai_visibility;
 #[doc(hidden)]
 pub mod annotations;
 pub(crate) mod assessment;
@@ -97,7 +97,8 @@ pub(crate) mod commerce;
 pub(crate) mod compare;
 #[cfg(feature = "experimental")]
 #[doc(hidden)]
-pub mod content_visibility;
+pub use audit::content_visibility;
+pub(crate) mod contracts;
 pub(crate) mod display;
 pub mod error;
 pub(crate) mod html_conform;

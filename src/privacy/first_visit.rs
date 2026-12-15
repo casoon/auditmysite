@@ -39,10 +39,10 @@ use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 use url::Url;
 
-use crate::audit::collection::{
+use crate::browser::BrowserManager;
+use crate::contracts::collection::{
     reason, Collected, CollectionMethod, CollectorSpec, COLLECTION_CONTRACT_VERSION,
 };
-use crate::browser::BrowserManager;
 
 /// The first-visit collector. Its record belongs to the `privacy` module run
 /// (created by the module of #871).
@@ -623,7 +623,7 @@ async fn read_cookies(
 const SIGNALS_SCRIPT: &str = include_str!("js/first_visit_signals.js");
 
 async fn read_signals(page: &chromiumoxide::Page) -> Option<PageSignals> {
-    match crate::audit::collection::evaluate_js::<PageSignals>(page, SIGNALS_SCRIPT).await {
+    match crate::contracts::collection::evaluate_js::<PageSignals>(page, SIGNALS_SCRIPT).await {
         Collected::Measured(signals) => Some(signals),
         other => {
             warn!("first-visit page signals not readable: {:?}", other.state());
@@ -750,7 +750,7 @@ pub(crate) mod tests {
     /// never went quiet leave no regular value; valid empty cookies and
     /// storage are a measurement.
     pub(crate) fn counter_cases() {
-        use crate::audit::collection::CollectionState;
+        use crate::contracts::collection::CollectionState;
         let state = |edit: fn(&mut RawVisit)| {
             let mut r = raw();
             edit(&mut r);

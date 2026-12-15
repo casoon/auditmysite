@@ -13,7 +13,6 @@
 # a place to put new modules: its count may only fall (QUEUED_CEILING in the test).
 a11y_journey hidden
 accessibility hidden
-ai_visibility hidden
 annotations hidden
 assessment crate
 audit curated
@@ -23,7 +22,6 @@ cli curated
 compare crate
 mcp hidden
 commerce crate
-content_visibility hidden
 display crate
 error curated
 html_conform crate

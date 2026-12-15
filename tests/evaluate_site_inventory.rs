@@ -71,7 +71,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             "src/a11y_journey/spa_navigation.rs",
             (2, Via(&["accessibility_journey.spa_navigation"], &["src/a11y_journey/mod.rs"])),
         ),
-        ("src/interaction/focus.rs", (4, Via(JOURNEYS, &["src/a11y_journey/tab_walk.rs"]))),
+        ("src/interaction/focus.rs", (5, Via(JOURNEYS, &["src/a11y_journey/tab_walk.rs"]))),
         ("src/interaction/pointer.rs", (1, Via(JOURNEYS, &["src/a11y_journey/menu_journey.rs"]))),
         ("src/interaction/live_regions.rs", (1, Via(JOURNEYS, &["src/a11y_journey/add_to_cart.rs"]))),
         (
@@ -120,7 +120,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
         ("src/wcag/rules/page_titled.rs", (1, RULES)),
         ("src/wcag/rules/reflow.rs", (1, RULES)),
         (
-            "src/audit/collection.rs",
+            "src/contracts/collection.rs",
             (
                 2,
                 Exempt(
@@ -147,7 +147,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             ),
         ),
         (
-            "src/audit/pipeline/mod.rs",
+            "src/audit/pipeline/viewport.rs",
             (
                 2,
                 Exempt(
@@ -156,7 +156,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
             ),
         ),
         (
-            "src/accessibility/dom_document.rs",
+            "src/accessibility/dom_document/passes.rs",
             (
                 4,
                 Exempt(
@@ -440,9 +440,7 @@ fn every_declared_file_to_collector_mapping_holds_in_the_code() {
             // records or maps it.
             let users: Vec<_> = sources
                 .iter()
-                .filter(|(path, code)| {
-                    path.as_str() != "src/audit/collection.rs" && mentions(code, &name)
-                })
+                .filter(|(path, code)| !path.ends_with("collection.rs") && mentions(code, &name))
                 .map(|(path, code)| (path, code.matches(name.as_str()).count()))
                 .collect();
             let uses: usize = users.iter().map(|(_, n)| n).sum();

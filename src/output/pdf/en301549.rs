@@ -16,11 +16,11 @@ use renderreport::components::text::Label;
 use renderreport::components::{AuditTable, TableColumn, TagCloud};
 use renderreport::prelude::*;
 
+use crate::audit::annex::en301549::{derive_annex, out_of_standard_finding_count, ClauseStatus};
 use crate::audit::normalized::NormalizedFinding;
 use crate::i18n::I18n;
 use crate::wcag::en301549::{
-    derive_annex, out_of_standard_finding_count, ClauseStatus, EN301549_DISCLAIMER_DE,
-    EN301549_DISCLAIMER_EN, OUT_OF_SCOPE_CHAPTERS,
+    EN301549_DISCLAIMER_DE, EN301549_DISCLAIMER_EN, OUT_OF_SCOPE_CHAPTERS,
 };
 use fluent_bundle::FluentValue;
 

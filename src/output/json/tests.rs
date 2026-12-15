@@ -1141,7 +1141,10 @@ fn test_bik_guide_present_on_single_detail() {
     let detail = page.detail.as_ref().expect("single report has detail");
     let guide = &detail.bik_guide;
 
-    assert_eq!(guide.guide, crate::wcag::bik_guide::BIK_GUIDE_SOURCE);
+    assert_eq!(
+        guide.guide,
+        crate::audit::annex::bik_guide::BIK_GUIDE_SOURCE
+    );
     assert_eq!(guide.chapters.len(), 6);
 
     let images = guide

@@ -429,7 +429,7 @@ fn names<'n>(
         Some(rendered) => accname::name_rendered(&rendered, node, ids),
         None => accname::name(node, ids),
     };
-    (doc.accessible_name(node), own)
+    (doc.chrome_name(node), own)
 }
 
 /// Gleich bis auf Groß-/Kleinschreibung. Verglichen wird über

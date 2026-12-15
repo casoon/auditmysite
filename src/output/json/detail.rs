@@ -370,7 +370,7 @@ pub(super) fn build_detail(ctx: &AuditContext<'_>, detail_ctx: DetailContext) ->
 
     let seo_technical_issues: Vec<crate::seo::SeoIssue> = ctx
         .raw_seo
-        .map(|m| crate::seo::collect_technical_issues(&m.technical, true))
+        .map(|m| crate::seo::collect_seo_issues(m, true).technical)
         .unwrap_or_default();
     let easy_language_detected = ctx
         .raw_patterns

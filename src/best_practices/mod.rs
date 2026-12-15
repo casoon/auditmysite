@@ -1,13 +1,11 @@
 //! Best practices analysis — console errors (#121) and vulnerable libraries (#124).
 
 pub(crate) mod console_errors;
-pub mod module;
 pub(crate) mod vulnerable_libs;
 
 pub use console_errors::{
     prepare_console_collection, take_console_results, ConsoleErrorsAnalysis, ConsoleMessage,
 };
-pub use module::BestPracticesModule;
 pub use vulnerable_libs::{
     analyze_vulnerable_libraries, AdvisoryRef, DetectedLibrary, Exploitability, ReviewStatus,
     VulnerableLibrariesAnalysis, VulnerableLibrary, CHECKED_LIBRARIES,
@@ -35,7 +33,7 @@ pub struct BestPracticesAnalysis {
 /// before navigation for results to be meaningful.
 pub async fn analyze_best_practices(
     page: &Page,
-    log: &crate::audit::collection::CollectionLog,
+    log: &crate::contracts::collection::CollectionLog,
 ) -> Result<BestPracticesAnalysis> {
     let console_errors = log
         .record(&console_errors::CONSOLE, take_console_results(page).await)

@@ -13,9 +13,8 @@ use crate::audit::{AuditReport, ConsentCookieSignal, ConsentPrivacySnapshot};
 use crate::i18n::I18n;
 use crate::model::WcagLevel;
 use crate::output::report_model::SeoPresentation;
-use crate::seo::headings::HeadingIssue;
 use crate::seo::meta::{MetaIssueKind, MetaIssueValues, MetaValidation};
-use crate::seo::schema::{JsonLdSchema, SchemaIssue, SchemaIssueSeverity};
+use crate::seo::schema::JsonLdSchema;
 use crate::seo::schema_rules::{
     ManualReview, SchemaFeature, SchemaFeatureAvailability, SchemaRequirementStatus,
     SchemaRuleAssessment,
@@ -23,6 +22,7 @@ use crate::seo::schema_rules::{
 use crate::seo::social::{OpenGraph, TwitterCard};
 use crate::seo::technical::{CookieInventoryItem, StorageItem, TrackingCookie};
 use crate::seo::SeoAnalysis;
+use crate::seo::SeoIssue;
 use crate::taxonomy::Severity;
 use crate::wcag::WcagResults;
 use serde_json::{json, Value};
@@ -204,11 +204,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                         s.headings.h1_count = h1;
                         s.headings.total_count = total;
                         s.headings.issues = (0..issues)
-                            .map(|_| HeadingIssue {
-                                issue_type: "skipped_level".to_string(),
-                                message: String::new(),
-                                severity: Severity::Medium,
-                                values: None,
+                            .map(|_| {
+                                SeoIssue::new(
+                                    "skipped_level".to_string(),
+                                    String::new(),
+                                    Severity::Medium,
+                                )
                             })
                             .collect();
                     }),
@@ -455,13 +456,14 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                 "jsonld_missing_type",
                 "schema_missing_name",
             ] {
-                s.structured_data.schema_issues.push(SchemaIssue {
-                    schema_type: "Article".to_string(),
-                    severity: SchemaIssueSeverity::Required,
-                    issue_type: issue_type.to_string(),
-                    message: "message".to_string(),
-                    values: Vec::new(),
-                });
+                s.structured_data
+                    .schema_issues
+                    .push(crate::seo::schema::schema_issue(
+                        "Article",
+                        crate::taxonomy::Severity::Medium,
+                        issue_type.to_string(),
+                        "message".to_string(),
+                    ));
             }
         }),
     );
@@ -511,6 +513,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
                 SchemaFeatureAvailability::General,
                 SchemaFeatureAvailability::Limited,
                 SchemaFeatureAvailability::ContextDependent,
+                SchemaFeatureAvailability::Retired,
             ] {
                 for (status, required, recommended) in [
                     (

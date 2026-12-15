@@ -43,10 +43,10 @@
 
 use chromiumoxide::Page;
 
-use crate::accessibility::{AXSnapshot, AXTreeDiff};
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyStep, JourneyTrace,
 };
+use crate::accessibility::{AXSnapshot, AXTreeDiff};
 use crate::error::Result;
 use crate::interaction::{keyboard, pointer, stability};
 use crate::patterns::JourneyCandidate;

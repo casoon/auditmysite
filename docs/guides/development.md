@@ -137,7 +137,7 @@ base history runs the checks. Superseded quick runs are cancelled.
 
 `ci.yml` is the full QA workflow: production-feature tests (PDF) and all-feature rustdoc, PDF smoke,
 browser integration, three WCAG corpus shards, dependency audit, unused-dependency
-checks, and mocked tests. Coverage runs on non-tag refs. Detector mutations (eight
+checks, and mocked tests. Detector mutations (sixteen
 shards) and docs.rs sandbox parity run on `v*` tags and on `workflow_dispatch`
 (any ref, #894), so a release candidate can be exercised before it is tagged. The
 docs.rs job remains advisory (`continue-on-error`), as before; the mutation check
@@ -145,8 +145,9 @@ is a blocking gate. On a tag the job `Detector mutation coverage` first looks fo
 successful dispatch of `ci.yml` whose mutation shards all passed and whose commit
 differs from the tagged one only in `CHANGELOG.md`, `README.md` or `CLAUDE.md`
 (`scripts/check-mutation-coverage.py`); then the shards are skipped in the tag run and
-that dispatch is the gate. Otherwise, or on any error, they run in the tag run as before. All jobs have time limits and the QA
-token has read-only contents access. Full runs use distinct concurrency groups
+that dispatch is the gate. Otherwise, or on any error, they run in the tag run as before.
+`release.yml` usually skips the whole call first (see [Which gates run when](#which-gates-run-when)).
+All jobs have time limits and the QA token has read-only contents access. Full runs use distinct concurrency groups
 per run and attempt, so dispatches and release calls cannot cancel or replace
 one another.
 
@@ -169,7 +170,7 @@ the same jobs as before. The rule-contract gate (`tests/rule_contract_gate.rs`)
 needs no Chrome and already runs inside the `cargo test` of Quick checks; a change
 under `rule_contracts/` additionally runs the corpus its contracts refer to.
 Detector mutations and docs.rs parity stay tag/dispatch only; native
-macOS/Windows smoke, audit and coverage stay in full runs only. A new push to the PR cancels the running
+macOS/Windows smoke and audit stay in full runs only. A new push to the PR cancels the running
 filtered jobs.
 
 To validate a release candidate without publishing, select **CI → Run workflow**
@@ -180,10 +181,39 @@ gh workflow run ci.yml --ref <candidate-branch-or-tag>
 ```
 
 The selected ref must contain this workflow. A dispatch runs every job, including
-docs.rs sandbox parity and the eight mutation shards (PR #956); a branch dispatch
-needs no tag. Only a pushed `v*` tag starts `release.yml`. It calls `ci.yml` from the same
-commit and requires both version/milestone validation and full QA before any
-binary packaging. `scripts/v2-readiness.json` retains exactly U01–U26; additional
+docs.rs sandbox parity and the sixteen mutation shards (PR #956); a branch dispatch
+needs no tag. Only a pushed `v*` tag starts `release.yml`. It requires both
+version/milestone validation and a green full QA before any binary packaging: its own
+call of `ci.yml` on the tagged commit, or the proof that a dispatch already passed it on
+the same code (below).
+
+Line coverage is no job of the full QA. It is a measurement, not a gate, and nothing
+reads it (the Codecov upload fails without a `CODECOV_TOKEN` secret), while at 46
+minutes it was the longest job of the 2.3.0 dispatch. It has its own workflow, started
+by hand:
+
+```bash
+gh workflow run coverage.yml --ref <branch>
+```
+
+#### Which gates run when
+
+| Run | Jobs | Wall time |
+|---|---|---|
+| Pre-tag dispatch `gh workflow run ci.yml --ref <candidate>` | every `ci.yml` job: check/test, all-features, PDF smoke, E2E, detection corpus 1–3/3, native smokes, audit, unused deps, mocked, docs.rs parity, mutation shards 1–16/16 | E2E (22–33 min) sets it; the shards take about 22–28 |
+| Tag run, dispatch is proof | `verify-version`, `qa-proof` (finds the dispatch), `quality-gates` **skipped**, then build, release, publish, image | gate about 1 min, then the builds (Windows about 24 min) |
+| Tag run, no proof | `verify-version`, `qa-proof` (`covered=false`), `quality-gates` = every `ci.yml` job except mutation shards already proven by an older green dispatch (`mutation-coverage`) | as before |
+
+`qa-proof` (`scripts/check-mutation-coverage.py --full`) accepts a dispatch only when
+all of these hold: the run of `ci.yml` was a `workflow_dispatch` and succeeded; every
+job in it concluded `success` (the tag-only `Detector mutation coverage` aside), so a
+docs.rs failure under `continue-on-error` is no proof; all mutation shards ran once; it
+started within the last 72 hours (dependency advisories and the runner's Chrome move on);
+and its commit differs from the tag only in `CHANGELOG.md`, `README.md` or `CLAUDE.md`.
+Since `ci.yml` and `release.yml` are not among those files, the dispatch ran the same
+jobs the tag would. Any error means no proof and the full call runs. `build` requires a
+green `quality-gates`, or its skip together with `covered == 'true'`; the jobs after it
+require their direct predecessor green. `scripts/v2-readiness.json` retains exactly U01–U26; additional
 open milestone issues and #792 also block 2.x, including prereleases. API errors
 fail closed. No prerelease publishing policy is added by this CI split.
 
@@ -295,17 +325,18 @@ It validates:
    gh run watch <run-id>
    ```
 
-   The dispatch runs the tag-only jobs too (docs.rs sandbox parity, eight detector
-   mutation shards). With four shards they set the wall time (58 to 70 minutes per shard in
-   v2.1.0, against a job limit of 90, #894); eight should bring them to the length of the E2E
-   job, 22 to 33 minutes. A mutation or docs.rs failure found here costs a branch push; found
+   The dispatch runs the tag-only jobs too (docs.rs sandbox parity, sixteen detector
+   mutation shards). With eight shards they set the wall time (34 to 46 minutes per shard in
+   2.3.0, longer than the E2E job); sixteen bring them to about 22 to 28 minutes, so the E2E
+   job (22 to 33) sets it. A mutation or docs.rs failure found here costs a branch push; found
    on the tag it costs a re-tag (2.0.0 and 2.0.1 both needed one).
-5. Push the tag `vX.Y.Z`; `release.yml` runs the same full QA on the tag commit, then builds.
-   The mutation shards do not run again when step 4 passed on the same code (only
-   `CHANGELOG.md`, `README.md` and `CLAUDE.md` may differ); the job `Detector mutation
-   coverage` says which case applied. Any other change after the dispatch means the shards run
-   in the tag run.
-6. Wait for the job `docs.rs Build (sandbox parity)` on the tag run, only then approve the job
+5. Push the tag `vX.Y.Z` within 72 hours of the dispatch. `release.yml` skips its full QA
+   call when step 4 passed every job on the same code (only `CHANGELOG.md`, `README.md` and
+   `CLAUDE.md` may differ); the job `Full QA proof (pre-tag dispatch)` says which case applied
+   and links the dispatch. Any other change after the dispatch, an older dispatch or a job
+   there that was not green means the full QA runs on the tag commit, as before.
+6. Check the job `docs.rs Build (sandbox parity)`, on the dispatch that `Full QA proof` links
+   or, when the gates ran, on the tag run; only then approve the job
    `Publish to crates.io` (environment `crates-io`). It publishes through crates.io Trusted
    Publishing with a short-lived OIDC token; no registry token is stored, and a local
    `cargo publish` is rejected.
@@ -365,11 +396,17 @@ No script enforces this; the checkboxes in the release PR are the record.
   dispatch as the gate when the code is the same and runs the shards itself otherwise (the
   gate is never skipped without a green run on the same code). The decision is written in the
   comment above the `mutation-check` job in `ci.yml`.
+- **The tag run does not repeat a proven full QA.** A green dispatch of every `ci.yml` job on
+  the same code within 72 hours is the gate of the tag; without it the tag run calls `ci.yml`
+  as before. The 2.2.0 tag run spent 25 minutes in a gate that the dispatch had already passed.
+- **Coverage is not part of the full QA.** It gates nothing and was the longest job of the
+  dispatch (46 minutes in 2.3.0); it runs from `coverage.yml` on demand.
 - **The E2E job (`Browser Integration Tests (E2E)`) is not split** like the detection corpus.
   The last 11 successful runs took 22 to 33 minutes against its 45-minute limit, and a split
-  would not shorten a tag or dispatch run on its own. Since the mutation check has eight shards
-  the E2E job is the longest one next to them, so revisit the split if it passes about 38
-  minutes (#894).
+  would not shorten a tag or dispatch run on its own. Since the mutation check has sixteen
+  shards the E2E job is the longest one of the dispatch, so revisit the split if it passes
+  about 38 minutes (#894). The shards grow with the mutations (about 2.5 minutes per sixteen
+  more); raise their count when they pass the E2E job again.
 
 ## Library / Development
 

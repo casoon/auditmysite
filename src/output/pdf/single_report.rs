@@ -1397,7 +1397,7 @@ pub(super) fn render_appendix_full(
                 .discoverability
                 .seo
                 .as_ref()
-                .map(|s| crate::seo::collect_technical_issues(&s.technical, en))
+                .map(|s| crate::seo::collect_seo_issues(s, en).technical)
                 .unwrap_or_default();
             let easy_language_detected = report
                 .patterns

@@ -50,7 +50,7 @@ No (b) is left. The three that existed were outside the four listed files and ar
 | `rule_assessment_issues` | (c) | Builds `schema_rule_missing_*` issue keys and messages. |
 | `refresh_rule_assessments` | (c) | Re-runs the upstream rules with the page-derived `ProductRuleContext`. |
 | `detect_structured_data`, `STRUCTURED_DATA` collector spec, `js/structured_data.js` | (c) | Browser collection. |
-| `StructuredData`, `JsonLdSchema`, `SchemaIssue`, `SchemaIssueSeverity` | (c) | Stored report model (JSON contract). |
+| `StructuredData`, `JsonLdSchema` (issues are `SeoIssue`, #939) | (c) | Stored report model (JSON contract). |
 | `schema_issue_text`, `schema_issue_label` | (c) | Wording; the language-neutral kind stays in the stored issue (#406). |
 | `SchemaType` (enum, `Display`, `FromStr`, `as_str`) | (c) | Closed list the report and other modules (`ai_visibility`, `source_quality`) match on; not a rule. |
 | `SchemaType::is_organization_like` | (c) | Consumed by `ai_visibility` and `source_quality`; `astro-post-audit` has no such predicate. |
@@ -110,7 +110,7 @@ two places:
 | Item | Class | Note |
 |---|---|---|
 | `src/performance/js/render_blocking.js`, `analyze_render_blocking`, `render_blocking_suggestions` (`src/performance/render_blocking.rs`) | (c) | Measures blocking scripts and stylesheets with transfer sizes from resource timing; browser, scoring and wording. |
-| `syncHeadScripts` in `src/seo/page_health/js/dom_inspection.js`, `sync_head_scripts` finding in `page_health/issues.rs` | (c) | Count of synchronous head scripts for the SEO page-health finding. |
+| `syncHeadScripts` in `src/seo/page_health/js/dom_inspection.js`, `sync_head_scripts` finding in `issues/page_health.rs` | (c) | Count of synchronous head scripts for the SEO page-health finding. |
 | Predicate "`head script[src]` without `async`, `defer` or `type=module`" | (d) | Written three times: the two scripts above and `astro-post-audit` `checks/render_blocking.rs` (`sync-head-scripts`). It is pure HTML (markup in, count out) and fits `web-checks` next to `social` and `meta`. |
 
 ## Hreflang and JSON-LD validity in page health (done, #1120)

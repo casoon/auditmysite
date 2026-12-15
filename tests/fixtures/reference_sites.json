@@ -14,10 +14,10 @@
       "url": "https://www.gov.ie/",
       "expected": {
         "min": 80,
-        "max": 98
+        "max": 100
       },
-      "reviewed": "2026-09-30",
-      "notes": "Only medium findings (text spacing). The 10 'links by colour' findings until 1.7.1 were standalone list links (li.home-list-item > a.home-list-link), false positives per #710."
+      "reviewed": "2026-12-15",
+      "notes": "Only medium findings (text spacing). The 10 'links by colour' findings until 1.7.1 were standalone list links (li.home-list-item > a.home-list-link), false positives per #710. Re-review 2026-12-15 (main after 2.3.0, 100 in both runs; 2.3.0 gives 98 on the same live page): the one remaining finding, html-content-model on a <fieldset> with a <div> child, was a false positive - a <div> is allowed in a <fieldset>; #579 counts only a container's own children. axe-core 4.14 reports no violation on /en/ (its html-has-lang hit is the redirect page before /en/). The journey and screen-reader observations (hidden mobile-menu checkbox, 1.3.1, 2.4.1) carry no score. Band 80-100."
     },
     {
       "url": "https://www.casoon.de/",
@@ -50,10 +50,10 @@
       "url": "https://www.dm.de/",
       "expected": {
         "min": 15,
-        "max": 68
+        "max": 88
       },
-      "reviewed": "2026-10-26",
-      "notes": "40x prohibited aria-label (star ratings), invalid ARIA values. B1 (#691): the search field's aria-controls=\"suggestions\" with aria-expanded=false is no longer a finding (the list only exists once expanded; a11y-rules 0.13.2, like axe), which removes one High rule and adds about 10 points (28 -> 38). #779 (a11y-rules 0.26): the search field input#input-search-composing-search-input-field has only a placeholder, now forms/placeholder-as-label (REVIEW) instead of a critical forms/label-missing, and the svg without role img is svg/name-missing REVIEW; same live page measured 42 with 0.25 and 55 with 0.26, so the upper bound moves by 13. Reference run 2026-11-02 (main, 62; the same live page gives 56 with the tool state of 4fb45ed, a11y-rules 0.26.0): the page did not change - 20x aria-label on role generic (star ratings), aria-expanded on the svg role=img, 36x description equal to name are identical in both runs and were re-checked in the live DOM. The six points are tool-side and documented: best-practice advice no longer fails WCAG (#779: landmark-region 2x, redundant role 3x, tooltip without aria-describedby 10x), and attribute errors inside lists are no longer content-model violations (108 -> 104 occurrences); Semantics 86 -> 92, Landmarks 97 -> 100. Band 15-68."
+      "reviewed": "2026-12-15",
+      "notes": "40x prohibited aria-label (star ratings), invalid ARIA values. B1 (#691): the search field's aria-controls=\"suggestions\" with aria-expanded=false is no longer a finding (the list only exists once expanded; a11y-rules 0.13.2, like axe), which removes one High rule and adds about 10 points (28 -> 38). #779 (a11y-rules 0.26): the search field input#input-search-composing-search-input-field has only a placeholder, now forms/placeholder-as-label (REVIEW) instead of a critical forms/label-missing, and the svg without role img is svg/name-missing REVIEW; same live page measured 42 with 0.25 and 55 with 0.26, so the upper bound moves by 13. Reference run 2026-11-02 (main, 62; the same live page gives 56 with the tool state of 4fb45ed, a11y-rules 0.26.0): the page did not change - 20x aria-label on role generic (star ratings), aria-expanded on the svg role=img, 36x description equal to name are identical in both runs and were re-checked in the live DOM. The six points are tool-side and documented: best-practice advice no longer fails WCAG (#779: landmark-region 2x, redundant role 3x, tooltip without aria-describedby 10x), and attribute errors inside lists are no longer content-model violations (108 -> 104 occurrences); Semantics 86 -> 92, Landmarks 97 -> 100. Band 15-68. Re-review 2026-12-15 (main after 2.3.0, 83 in both runs; 2.3.0 gives 67 on the same live page): the page did not change - 20x prohibited aria-label (star ratings), 1x attribute-not-allowed, 8x label-in-name mismatch (aria-label with the visible words reordered) are still there and agree with axe-core 4.14. The 16 points are tool-side: #579 counts only a container's own children for html-content-model, and the 105 occurrences on an <ol> were defects further down - no list on the live page has a direct child other than <li>. keyboard/hidden-focusable (7x, the Usercentrics consent dialog) appears only when the dialog is open and moves the score by about 1. Band 15-88."
     },
     {
       "url": "https://www.berlin.de/",

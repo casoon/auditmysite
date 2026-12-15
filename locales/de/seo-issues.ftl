@@ -328,6 +328,7 @@ seo-schema-rules-review-job-posting-is-open-position = Prüfen, ob genau eine ak
 seo-schema-rules-review-software-rating-is-genuine = Prüfen, ob Bewertung oder Rezension sichtbar, authentisch und eindeutig dieser Anwendung zugeordnet ist.
 seo-schema-rules-review-profile-page-subject = Prüfen, ob die Seite hauptsächlich eine mit der Website verbundene Person oder Organisation beschreibt.
 seo-schema-rules-review-item-list-canonical-urls = Prüfen, ob jede aufgeführte URL eindeutig ist und auf eine kanonische Detailseite verweist, die in der sichtbaren Liste enthalten ist.
+seo-schema-rules-review-review-not-self-serving = Prüfen, ob Bewertung oder Rezension nicht selbst gesteuert ist: Google schließt Bewertungen, die eine Organisation oder ein lokales Unternehmen über sich selbst abgibt, vom Sterne-Ergebnis aus.
 
 ## robots.txt / llms.txt findings (#1270): `robots_finding_text`, $bots = restricted user agents
 seo-robots-finding-robots-disallow-all = Die robots.txt sperrt alle Crawler (User-agent: * / Disallow: /) — auf einer Produktivdomain verhindert das jede Indexierung durch Suchmaschinen.

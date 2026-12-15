@@ -38,11 +38,11 @@ use std::time::Instant;
 
 use chromiumoxide::Page;
 
-use crate::accessibility::{AXSnapshot, AXTree, AXTreeDiff, AXValue};
-use crate::audit::normalized::{
+use crate::a11y_journey::finding::{
     FindingUncertainty, InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues,
     JourneyStep, JourneyTrace,
 };
+use crate::accessibility::{AXSnapshot, AXTree, AXTreeDiff, AXValue};
 use crate::error::Result;
 use crate::interaction::stability::StabilityProvenance;
 use crate::interaction::{pointer, stability};

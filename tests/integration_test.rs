@@ -566,6 +566,52 @@ async fn test_wcag_parity_gaps_on_stable_fixture() {
     );
 }
 
+/// A text still animating when the capture runs (a 10 s animation that holds
+/// opacity 0.2 outlasts the settle budget) is not judged on that frame: no
+/// contrast violation, one `contrast/text-undetermined` hint that says its
+/// contrast was not judged (a11y-rules 0.31.10, #706).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_contrast_of_an_animating_text_is_not_judged() {
+    let (url, shutdown) = serve_fixture("long_finite_animation.html");
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+
+    let (report, _snapshot) = audit_page(&page, &url, &default_config(), &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+
+    let contrast = |list: &[auditmysite::wcag::Violation]| -> Vec<(String, Option<String>)> {
+        list.iter()
+            .filter(|v| {
+                v.rule_id
+                    .as_deref()
+                    .is_some_and(|id| id.starts_with("contrast/"))
+            })
+            .map(|v| (v.rule_id.clone().unwrap_or_default(), v.selector.clone()))
+            .collect()
+    };
+    let results = &report.accessibility.wcag_results;
+    assert!(
+        contrast(&results.violations).is_empty(),
+        "contrast judged on a frame of the animation: {:?}",
+        contrast(&results.violations)
+    );
+    assert_eq!(
+        contrast(&results.not_testables),
+        vec![(
+            "contrast/text-undetermined".to_string(),
+            Some("p#notice".to_string())
+        )],
+        "the animating text is recorded as not judged"
+    );
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn test_perfect_page_scores_high() {
@@ -786,6 +832,99 @@ async fn test_mobile_issues_detected() {
         "Mobile score should be < 100 with issues, got {}",
         mobile.score
     );
+}
+
+/// Errors the browser logs itself — a 404 image, a CSP violation — never pass
+/// through `console.error` or `window.onerror`; they only arrive through the
+/// CDP Log domain. A page that triggers both must report them.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn console_errors_include_what_the_browser_logs_itself() {
+    let (url, shutdown) = serve_fixture("browser_logged_errors.html");
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    auditmysite::best_practices::prepare_console_collection(&page)
+        .await
+        .expect("console collection setup");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    let collected = auditmysite::best_practices::take_console_results(&page).await;
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    let analysis = collected.into_value().expect("console collected");
+    let texts: Vec<&str> = analysis.errors.iter().map(|m| m.message.as_str()).collect();
+    assert!(
+        texts.iter().any(|t| t.contains("Content Security Policy")),
+        "CSP violation missing: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t.contains("Failed to load resource")),
+        "failed resource load missing: {texts:?}"
+    );
+    assert_eq!(analysis.error_count, analysis.errors.len());
+}
+
+async fn mobile_of(fixture: &'static str) -> auditmysite::MobileFriendliness {
+    let (url, shutdown) = serve_fixture(fixture);
+    let config = default_config().with_modules(ModuleSet::none().with(Module::Mobile));
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    let (report, _snapshot) = audit_page(&page, &url, &config, &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    report
+        .experience
+        .mobile
+        .expect("Mobile analysis should be present")
+}
+
+/// A page without viewport meta and without media queries has no mobile
+/// layout: a phone renders it at the 980 px fallback and zooms it out, so
+/// nothing overflows and the old flat penalty left it at 80, "Good". It must
+/// land in the Critical band, and its content must not count as fitting the
+/// device. A responsive page keeps its perfect score.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn page_without_mobile_layout_scores_critical_and_responsive_page_does_not() {
+    let desktop_only = mobile_of("no_mobile_layout.html").await;
+    assert!(!desktop_only.viewport.has_viewport);
+    assert!(!desktop_only.content_sizing.uses_media_queries);
+    // The page is wider than the device (≈980 px layout on a 390 px phone):
+    // it only fits by being shrunk, so sizes are judged as they reach the eye.
+    assert!(
+        desktop_only.content_sizing.has_horizontal_scroll,
+        "layout wider than the device is overflow"
+    );
+    assert!(!desktop_only.content_sizing.fits_viewport);
+    assert!(
+        desktop_only.font_sizes.base_font_size < 8.0,
+        "16 px text on a zoomed-out page renders at ≈6 px, got {}",
+        desktop_only.font_sizes.base_font_size
+    );
+    assert!(desktop_only.font_sizes.legible_percentage < 50.0);
+    assert!(
+        desktop_only.touch_targets.small_targets > 0,
+        "a 48 px link renders at ≈19 px: {:?}",
+        desktop_only.touch_targets
+    );
+    assert!(
+        desktop_only.score < 40,
+        "no mobile layout must score in the Critical band, got {}",
+        desktop_only.score
+    );
+
+    let responsive = mobile_of("responsive_layout.html").await;
+    assert!(responsive.viewport.has_viewport);
+    assert!(responsive.content_sizing.uses_media_queries);
+    assert!(responsive.content_sizing.fits_viewport);
+    assert!(responsive.issues.is_empty(), "{:?}", responsive.issues);
+    assert_eq!(responsive.score, 100);
 }
 
 /// "little visible text in the upper area of the page" is a claim
@@ -1674,6 +1813,84 @@ async fn test_media_alternative_default_message_without_transcript_link() {
     assert!(findings[0]
         .message
         .contains("Verify that a full text alternative"));
+}
+
+/// Runs the tab walk on a fixture after focus was left on its last control,
+/// as earlier audit steps do, and returns the trace results and the
+/// messages of the tab-order findings.
+async fn tab_walk_order_on(fixture: &str) -> (Vec<Option<String>>, Vec<String>) {
+    let (url, shutdown) = serve_fixture(fixture);
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    page.evaluate("(() => { const b = document.querySelector('button'); b.focus(); b.blur(); })()")
+        .await
+        .expect("moving the focus starting point failed");
+
+    let record = auditmysite::a11y_journey::tab_walk::record(&page, 20)
+        .await
+        .expect("tab walk failed");
+    let findings =
+        auditmysite::a11y_journey::evaluate::tab_walk_order(&record.trace, &record.dom_order);
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    let results = record
+        .trace
+        .steps
+        .iter()
+        .map(|s| s.result.clone())
+        .collect();
+    (results, findings.into_iter().map(|f| f.message).collect())
+}
+
+/// #1316: the walk starts at the document start even when earlier steps left
+/// the focus starting point at the end, and the browser's wrap-around from
+/// the last control back to the skip link is no backward jump.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_tab_walk_wrap_around_is_not_a_backward_jump() {
+    let (results, findings) = tab_walk_order_on("tab_order_wrap.html").await;
+    assert_eq!(
+        results.last().cloned().flatten().as_deref(),
+        Some(auditmysite::a11y_journey::tab_walk::TAB_SEQUENCE_WRAPPED),
+        "the walk ends at the wrap-around: {results:?}"
+    );
+    assert!(
+        !results.iter().any(|r| r.as_deref() == Some("focus_stuck")),
+        "the walk starts at the document start: {results:?}"
+    );
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
+/// Links of identical cards nested deeper than six levels below the element
+/// that tells them apart get distinct paths, so a later card link is not
+/// mistaken for the first one and reported as a backward jump.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_tab_walk_identical_deep_cards_are_no_backward_jump() {
+    let (results, findings) = tab_walk_order_on("tab_order_deep_cards.html").await;
+    assert_eq!(
+        results.last().cloned().flatten().as_deref(),
+        Some(auditmysite::a11y_journey::tab_walk::TAB_SEQUENCE_WRAPPED),
+        "the walk ends at the wrap-around: {results:?}"
+    );
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
+/// A script that sends focus back to the skip link before the tab sequence
+/// reached its end is a backward jump, named with the element before it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_tab_walk_scripted_jump_to_first_element_is_flagged() {
+    let (_, findings) = tab_walk_order_on("tab_order_scripted_jump.html").await;
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert!(
+        findings[0].contains("#b \u{2192} html > body > a"),
+        "{}",
+        findings[0]
+    );
 }
 
 #[tokio::test]
