@@ -3,6 +3,12 @@
 //! Records a reproducible `JourneyTrace` along with the per-step
 //! `FocusSnapshot`s. The trace is the evidence; `evaluate::tab_walk()`
 //! turns it into `InteractiveFinding`s.
+//!
+//! The walk starts at the start of the document and covers one pass of the
+//! tab sequence: it ends when focus comes back to the element the walk
+//! started with. When that happens on Tab from the last element of the tab
+//! sequence, it is the browser's normal wrap-around and not part of the page's
+//! tab order (#1316); a Shift+Tab from the first element tells the two apart.
 
 use chromiumoxide::Page;
 
@@ -10,6 +16,19 @@ use crate::a11y_journey::finding::{JourneyStep, JourneyTrace};
 use crate::accessibility::FocusSnapshot;
 use crate::error::Result;
 use crate::interaction::{focus, keyboard, stability};
+
+/// Step result when focus did not move on Tab: the walk ends there.
+pub const FOCUS_STUCK: &str = "focus_stuck";
+
+/// Step result when Tab from the last element of the tab sequence brought
+/// focus back to the first one: the browser's wrap-around, which completes the
+/// walk and is no jump of the page's tab order.
+pub const TAB_SEQUENCE_WRAPPED: &str = "tab_sequence_wrapped";
+
+/// Step result when focus came back to the first element from an element that
+/// is not the last of the tab sequence (a script moved it): the walk ends
+/// there, and the evaluator counts the step as a backward jump.
+pub const TAB_SEQUENCE_CLOSED_EARLY: &str = "tab_sequence_closed_early";
 
 /// Record of one tab-walk run: the trace plus the rich `FocusSnapshot`
 /// per step. Snapshots are kept alongside (not embedded in the trace)
@@ -25,9 +44,9 @@ pub struct TabWalkRecord {
 
 /// Record a tab walk of up to `max_steps` Tab presses.
 ///
-/// Stops early when focus stops changing (loop or trap detected) or when
-/// no focusable element remains. The returned record is *evidence only*;
-/// findings come from the evaluator.
+/// Stops early when focus comes back to the first element of the walk (one
+/// full pass of the tab sequence) or stops changing (loop or trap detected).
+/// The returned record is *evidence only*; findings come from the evaluator.
 pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
     let mut trace = JourneyTrace {
         journey: "tab_walk".to_string(),
@@ -39,6 +58,12 @@ pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
     // evaluator can detect reverse jumps. Empty list on JS failure — the
     // evaluator treats that as "no order data".
     let dom_order = focus::collect_focusable_dom_order(page).await;
+
+    // Earlier steps leave the focus navigation starting point anywhere on
+    // the page; without this the walk starts mid-page and wraps around.
+    if !focus::move_to_document_start(page).await {
+        tracing::debug!("tab walk: could not move the focus starting point to the document start");
+    }
 
     // Initial focus snapshot — usually body / no element.
     let start = focus::capture_focus(page).await?;
@@ -52,22 +77,37 @@ pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
     let mut last_focus_selector = start.selector.clone();
     snapshots.push(start);
 
+    // The first element the walk reached, and the last element it reached
+    // before the current step (steps where no element has focus skipped).
+    let mut first_element: Option<String> = None;
+    let mut previous_element: Option<String> = None;
+
     for i in 0..max_steps {
         keyboard::press_tab(page).await?;
         stability::settle(page).await?;
         let snap = focus::capture_focus(page).await?;
         let current = snap.selector.clone();
 
-        let result = if current == last_focus_selector {
+        let back_at_first = current.is_some() && current == first_element;
+
+        let result = if back_at_first {
+            if previous_element.is_some()
+                && previous_in_tab_sequence(page).await? == previous_element
+            {
+                Some(TAB_SEQUENCE_WRAPPED.to_string())
+            } else {
+                Some(TAB_SEQUENCE_CLOSED_EARLY.to_string())
+            }
+        } else if current == last_focus_selector {
             // Focus did not move — likely trapped or no further focusables.
-            Some("focus_stuck".to_string())
+            Some(FOCUS_STUCK.to_string())
         } else if current.is_none() {
             Some("focus_lost".to_string())
         } else {
             None
         };
 
-        let stuck = result.as_deref() == Some("focus_stuck");
+        let walk_ends = back_at_first || result.as_deref() == Some(FOCUS_STUCK);
 
         trace.steps.push(JourneyStep {
             action: "tab".to_string(),
@@ -78,8 +118,14 @@ pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
         });
         snapshots.push(snap);
 
-        if stuck {
+        if walk_ends {
             break;
+        }
+        if current.is_some() {
+            if first_element.is_none() {
+                first_element = current.clone();
+            }
+            previous_element = current.clone();
         }
         last_focus_selector = current;
     }
@@ -89,4 +135,20 @@ pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
         snapshots,
         dom_order,
     })
+}
+
+/// The element Shift+Tab reaches from the focused one: from the first element
+/// of the tab sequence that is the last one. Focus may pass through the
+/// browser's own controls on the way (no element focused), so a second
+/// Shift+Tab follows when the first leaves no element focused.
+async fn previous_in_tab_sequence(page: &Page) -> Result<Option<String>> {
+    for _ in 0..2 {
+        keyboard::press_shift_tab(page).await?;
+        stability::settle(page).await?;
+        let selector = focus::capture_focus(page).await?.selector;
+        if selector.is_some() {
+            return Ok(selector);
+        }
+    }
+    Ok(None)
 }

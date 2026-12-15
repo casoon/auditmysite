@@ -1815,6 +1815,69 @@ async fn test_media_alternative_default_message_without_transcript_link() {
         .contains("Verify that a full text alternative"));
 }
 
+/// Runs the tab walk on a fixture after focus was left on its last control,
+/// as earlier audit steps do, and returns the trace results and the
+/// messages of the tab-order findings.
+async fn tab_walk_order_on(fixture: &str) -> (Vec<Option<String>>, Vec<String>) {
+    let (url, shutdown) = serve_fixture(fixture);
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    page.evaluate("(() => { const b = document.querySelector('button'); b.focus(); b.blur(); })()")
+        .await
+        .expect("moving the focus starting point failed");
+
+    let record = auditmysite::a11y_journey::tab_walk::record(&page, 20)
+        .await
+        .expect("tab walk failed");
+    let findings =
+        auditmysite::a11y_journey::evaluate::tab_walk_order(&record.trace, &record.dom_order);
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    let results = record
+        .trace
+        .steps
+        .iter()
+        .map(|s| s.result.clone())
+        .collect();
+    (results, findings.into_iter().map(|f| f.message).collect())
+}
+
+/// #1316: the walk starts at the document start even when earlier steps left
+/// the focus starting point at the end, and the browser's wrap-around from
+/// the last control back to the skip link is no backward jump.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_tab_walk_wrap_around_is_not_a_backward_jump() {
+    let (results, findings) = tab_walk_order_on("tab_order_wrap.html").await;
+    assert_eq!(
+        results.last().cloned().flatten().as_deref(),
+        Some(auditmysite::a11y_journey::tab_walk::TAB_SEQUENCE_WRAPPED),
+        "the walk ends at the wrap-around: {results:?}"
+    );
+    assert!(
+        !results.iter().any(|r| r.as_deref() == Some("focus_stuck")),
+        "the walk starts at the document start: {results:?}"
+    );
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
+/// A script that sends focus back to the skip link before the tab sequence
+/// reached its end is a backward jump, named with the element before it.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_tab_walk_scripted_jump_to_first_element_is_flagged() {
+    let (_, findings) = tab_walk_order_on("tab_order_scripted_jump.html").await;
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert!(
+        findings[0].contains("#b \u{2192} html > body > a"),
+        "{}",
+        findings[0]
+    );
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn test_video_controls_missing_name_flagged_during_tab_walk() {
