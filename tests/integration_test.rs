@@ -566,6 +566,52 @@ async fn test_wcag_parity_gaps_on_stable_fixture() {
     );
 }
 
+/// A text still animating when the capture runs (a 10 s animation that holds
+/// opacity 0.2 outlasts the settle budget) is not judged on that frame: no
+/// contrast violation, one `contrast/text-undetermined` hint that says its
+/// contrast was not judged (a11y-rules 0.31.10, #706).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_contrast_of_an_animating_text_is_not_judged() {
+    let (url, shutdown) = serve_fixture("long_finite_animation.html");
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+
+    let (report, _snapshot) = audit_page(&page, &url, &default_config(), &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+
+    let contrast = |list: &[auditmysite::wcag::Violation]| -> Vec<(String, Option<String>)> {
+        list.iter()
+            .filter(|v| {
+                v.rule_id
+                    .as_deref()
+                    .is_some_and(|id| id.starts_with("contrast/"))
+            })
+            .map(|v| (v.rule_id.clone().unwrap_or_default(), v.selector.clone()))
+            .collect()
+    };
+    let results = &report.accessibility.wcag_results;
+    assert!(
+        contrast(&results.violations).is_empty(),
+        "contrast judged on a frame of the animation: {:?}",
+        contrast(&results.violations)
+    );
+    assert_eq!(
+        contrast(&results.not_testables),
+        vec![(
+            "contrast/text-undetermined".to_string(),
+            Some("p#notice".to_string())
+        )],
+        "the animating text is recorded as not judged"
+    );
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn test_perfect_page_scores_high() {
