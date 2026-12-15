@@ -209,6 +209,19 @@ pub const BEST_PRACTICE_DECISIONS: &[BestPracticeDecision] = &[
         None,
     ),
     row(
+        "motion/reduced-motion-running",
+        Review,
+        Local,
+        true,
+        false,
+        Some(
+            "Measured on the running page with prefers-reduced-motion: reduce emulated: an \
+             endless animation that still runs moves content for longer than five seconds, but \
+             whether it is essential or decorative is a human decision, and ignoring the \
+             preference is no proof of a 2.2.2 breach. A visible pause control silences it.",
+        ),
+    ),
+    row(
         "names/description-duplicates-name",
         Review,
         Barrierlab,

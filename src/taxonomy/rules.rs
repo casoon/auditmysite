@@ -1387,6 +1387,23 @@ pub static RULES: &[Rule] = &[
         report_visibility: VIS_STANDARD,
     },
     Rule {
+        id: "motion/reduced-motion-running",
+        dimension: Dimension::Accessibility,
+        subcategory: Subcategory::NavigationInteraction,
+        issue_class: IssueClass::Missing,
+        severity: Severity::Low,
+        // Best practice: the preference being ignored is no proof of a 2.2.2 breach.
+        external_ref: Some("WCAG 2.2.2"),
+        external_level: Some("A"),
+        axe_id: Some("motion/reduced-motion-running"),
+        score_impact: ScoreImpact {
+            base_penalty: 0.5,
+            max_penalty: 1.5,
+            occurrence_scaling: Scaling::Logarithmic,
+        },
+        report_visibility: VIS_STANDARD,
+    },
+    Rule {
         id: "patterns/tooltip-unreferenced",
         dimension: Dimension::Accessibility,
         subcategory: Subcategory::VisualPresentation,

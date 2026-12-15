@@ -209,6 +209,7 @@ static RULE_AREAS: &[(&str, ScoreArea)] = &[
     // ── 2.2.x — Zeitlimits ──
     ("timing/meta-refresh", Semantics),
     ("timing/meta-refresh-enhanced", Semantics),
+    ("motion/reduced-motion-running", Semantics),
     ("motion/infinite-animation", Semantics),
     ("manual/timing", Semantics),
     ("manual/no-timing", Semantics),
