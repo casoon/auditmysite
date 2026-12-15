@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Long finite animation</title>
+  <style>
+    body { color: #000; background: #fff; }
+    /* One 10 s animation that holds opacity 0.2: outlasts the settle
+       budget, so the notice is still animating when the audit measures.
+       At rest it is black on white; during the animation it falls below
+       every contrast threshold. */
+    .fade { animation: fade 10s linear 1; }
+    @keyframes fade { from { opacity: 0.2; } to { opacity: 0.2; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Long finite animation</h1>
+    <p class="fade" id="notice">Notice that fades once</p>
+  </main>
+</body>
+</html>

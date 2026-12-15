@@ -18,6 +18,19 @@
                                           !content.includes('user-scalable=0');
         }
 
+        // Without a viewport meta tag a phone lays the page out at its ~980 px
+        // fallback width and zooms it down to the device: everything measured
+        // in layout pixels reaches the eye at deviceWidth / layoutWidth of its
+        // size. A responsive page renders 1:1.
+        const deviceWidth = window.screen.width;
+        const layoutWidth = window.innerWidth;
+        const scale = (!viewport && deviceWidth > 0 && layoutWidth > deviceWidth)
+            ? deviceWidth / layoutWidth
+            : 1;
+        result.content.deviceWidth = deviceWidth;
+        result.content.layoutWidth = layoutWidth;
+        result.content.renderScale = scale;
+
         // Touch targets analysis
         const interactiveElements = document.querySelectorAll('a, button, input, select, textarea, [onclick], [role="button"]');
         result.touchTargets.total = interactiveElements.length;
@@ -25,11 +38,13 @@
         const smallTargetDetails = [];
 
         interactiveElements.forEach(el => {
-            const rect = el.getBoundingClientRect();
+            const box = el.getBoundingClientRect();
             // Skip elements that are fully hidden (behind hamburger, display:none, etc.)
-            if (rect.width === 0 && rect.height === 0) return;
+            if (box.width === 0 && box.height === 0) return;
             // Skip visually hidden elements (sr-only pattern: clipped to 1×1px)
-            if (rect.width <= 1 && rect.height <= 1) return;
+            if (box.width <= 1 && box.height <= 1) return;
+            // Device size: what a finger meets on the phone screen.
+            const rect = { width: box.width * scale, height: box.height * scale };
             if (rect.width < 44 || rect.height < 44) {
                 result.touchTargets.small++;
                 // Classify context of small target
@@ -77,7 +92,7 @@
 
         textElements.forEach(el => {
             const style = window.getComputedStyle(el);
-            const fontSize = parseFloat(style.fontSize);
+            const fontSize = parseFloat(style.fontSize) * scale;
             if (fontSize > 0) {
                 result.fonts.totalCount++;
                 if (fontSize >= 12) {
@@ -89,8 +104,8 @@
             }
         });
 
-        result.fonts.smallest = smallestFont < 100 ? smallestFont : 16;
-        result.fonts.base = parseFloat(window.getComputedStyle(document.body).fontSize) || 16;
+        result.fonts.smallest = smallestFont < 100 ? smallestFont : 16 * scale;
+        result.fonts.base = (parseFloat(window.getComputedStyle(document.body).fontSize) || 16) * scale;
 
         // Count interactive elements with small font (distinguishes real violations from decorative)
         let smallInteractiveCount = 0;
@@ -98,7 +113,7 @@
             const rect = el.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
             const style = window.getComputedStyle(el);
-            const fontSize = parseFloat(style.fontSize);
+            const fontSize = parseFloat(style.fontSize) * scale;
             if (fontSize > 0 && fontSize < 12) smallInteractiveCount++;
         });
         result.fonts.smallInteractiveCount = smallInteractiveCount;
@@ -106,7 +121,9 @@
         // Content sizing
         result.content.viewportWidth = window.innerWidth;
         result.content.documentWidth = document.documentElement.scrollWidth;
-        result.content.hasHorizontalScroll = document.documentElement.scrollWidth > window.innerWidth;
+        // Wider than the device counts as overflow: the page only fits by shrinking.
+        result.content.hasHorizontalScroll = document.documentElement.scrollWidth > window.innerWidth
+            || scale < 1;
 
         // Check for responsive images
         const images = document.querySelectorAll('img');

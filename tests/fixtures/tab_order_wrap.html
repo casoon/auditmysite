@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tab order: normal wrap-around</title></head>
+<body>
+<!-- #1316: the tab sequence follows the DOM; the only way back to the skip
+     link is the browser's wrap-around after the last control. -->
+<a href="#main">Skip to content</a>
+<nav><a href="/a">A</a> <a href="/b">B</a></nav>
+<main id="main">
+  <h1>Wrap-around</h1>
+  <p>Text</p>
+  <button id="done" type="button">Done</button>
+</main>
+</body>
+</html>
