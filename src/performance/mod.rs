@@ -36,5 +36,6 @@ pub use third_party::{
 };
 pub use vitals::{
     extract_web_vitals, finalize_lcp, mark_throttled_mobile, prepare_vitals_collection,
-    validate_metrics, ClsShift, ClsSource, MeasurementContext, ShiftRect, VitalMetric, WebVitals,
+    run_scroll_pass, validate_metrics, ClsShift, ClsSource, LongFrames, MeasurementContext,
+    ScrollPass, ShiftRect, VitalMetric, WebVitals,
 };

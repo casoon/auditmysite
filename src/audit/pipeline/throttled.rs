@@ -165,7 +165,19 @@ pub(super) async fn collect_throttled_performance(
             )
             .await
             {
-                Ok(vitals) => {
+                Ok(mut vitals) => {
+                    // CLS and long frames over a scroll through the page, under
+                    // the throttle of the canonical profile. The other
+                    // profiles are diagnostic: a scroll in each of them times
+                    // `--perf-runs` would add up to a minute per URL.
+                    if profile == ThrottleProfile::LhMobile {
+                        crate::performance::run_scroll_pass(
+                            page,
+                            &crate::audit::collection::CollectionLog::new(),
+                            &mut vitals,
+                        )
+                        .await;
+                    }
                     // Pass the headline content_weight so the size/JS/request caps
                     // apply to throttled profiles too — otherwise a throttled
                     // profile can out-score the headline (and Slow3G out-score
