@@ -7,7 +7,7 @@
 
         // Meta tags
         const getMeta = (name) => {
-            const el = document.querySelector(`meta[name="${name}"], meta[property="${name}"]`);
+            const el = document.querySelector(`meta[name="${name}" i], meta[property="${name}"]`);
             return el ? el.getAttribute('content') : null;
         };
 
