@@ -1864,6 +1864,21 @@ async fn test_tab_walk_wrap_around_is_not_a_backward_jump() {
     assert!(findings.is_empty(), "{findings:?}");
 }
 
+/// Links of identical cards nested deeper than six levels below the element
+/// that tells them apart get distinct paths, so a later card link is not
+/// mistaken for the first one and reported as a backward jump.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn test_tab_walk_identical_deep_cards_are_no_backward_jump() {
+    let (results, findings) = tab_walk_order_on("tab_order_deep_cards.html").await;
+    assert_eq!(
+        results.last().cloned().flatten().as_deref(),
+        Some(auditmysite::a11y_journey::tab_walk::TAB_SEQUENCE_WRAPPED),
+        "the walk ends at the wrap-around: {results:?}"
+    );
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
 /// A script that sends focus back to the skip link before the tab sequence
 /// reached its end is a backward jump, named with the element before it.
 #[tokio::test]
