@@ -740,8 +740,20 @@ jobs:
           EXPECT_OS: ${{ matrix.os }}
           EXPECT_ARCH: ${{ matrix.arch }}
           EXPECT_PRODUCTS: ${{ matrix.products }}
-          EXPECT_VERSION: ${{ steps.browser.outputs.number }}
+          BROWSER_PATH: ${{ steps.browser.outputs.path }}
         run: |
+          # Read the installed version now, after the audit: a runner image
+          # ships an older Chrome and its updater replaces the app on disk
+          # during the job (macOS: 158 at the start, 159 over CDP), so the
+          # number read in "Select browser" can be outdated by this point.
+          if [ "${{ matrix.browser }}" = "edge" ]; then
+            version="$(powershell -NoProfile -Command "(Get-Item '$BROWSER_PATH').VersionInfo.ProductVersion" | tr -d '\r')"
+          else
+            version="$("$BROWSER_PATH" --version | tr -d '\r')"
+          fi
+          EXPECT_VERSION="$(echo "$version" | grep -Eo '[0-9]+(\.[0-9]+){3}' | head -n 1)"
+          export EXPECT_VERSION
+          echo "Installed browser now: $version"
           py="$(command -v python3 || command -v python)"
           "$py" - <<'PY'
           import json, os, sys
