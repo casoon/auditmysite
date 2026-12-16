@@ -22,7 +22,8 @@ use crate::error::Result;
 use crate::performance::{
     analyze_content_weight, analyze_critical_chain, analyze_minification,
     analyze_non_composited_animations, analyze_render_blocking, analyze_third_party_attribution,
-    calculate_performance_score, extract_web_vitals, take_coverage_results, validate_metrics,
+    calculate_performance_score, extract_web_vitals, run_scroll_pass, take_coverage_results,
+    validate_metrics,
 };
 
 pub(crate) struct PerformanceModule;
@@ -46,7 +47,7 @@ impl AuditModule for PerformanceModule {
         let url = ctx.url;
         let log = ctx.collection;
 
-        let vitals = match extract_web_vitals(page, log).await {
+        let mut vitals = match extract_web_vitals(page, log).await {
             Ok(v) => v,
             Err(e) => {
                 warn!("Performance analysis failed: {}", e);
@@ -60,6 +61,8 @@ impl AuditModule for PerformanceModule {
             .record(&CONTENT_WEIGHT, analyze_content_weight(page).await)
             .into_value();
 
+        // Preliminary: only decides whether anything was measurable. The
+        // reported score is computed after the scroll pass below.
         let score = calculate_performance_score(&vitals, content_weight.as_ref());
 
         // If not a single Web Vital could be measured, the 0 the scorer returns is
@@ -99,6 +102,12 @@ impl AuditModule for PerformanceModule {
                 None
             }
         };
+
+        // Last measurement of the loaded page: scrolling triggers lazy content
+        // the analyses above must not see. CLS becomes the larger of the load
+        // and the scroll value, so the score is computed from it.
+        run_scroll_pass(page, log, &mut vitals).await;
+        let score = calculate_performance_score(&vitals, content_weight.as_ref());
 
         let mut measurement_warnings = validate_metrics(&vitals);
         if let Some(cov) = &coverage {

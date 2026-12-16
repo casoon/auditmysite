@@ -865,6 +865,44 @@ async fn console_errors_include_what_the_browser_logs_itself() {
     assert_eq!(analysis.error_count, analysis.errors.len());
 }
 
+/// HTML compares the `name` of a `<meta>` ASCII case-insensitively, so
+/// `name="Description"` is the description. tele-media-gmbh.de writes it that
+/// way; the SEO check reported it missing, and a `Viewport` tag would have
+/// made a responsive page read as "no mobile layout".
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn meta_names_are_read_regardless_of_case() {
+    let (url, shutdown) = serve_fixture("meta_names_mixed_case.html");
+    let config =
+        default_config().with_modules(ModuleSet::none().with(Module::Seo).with(Module::Mobile));
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    let (report, _snapshot) = audit_page(&page, &url, &config, &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    let seo = report.discoverability.seo.expect("seo analysis");
+    assert!(
+        seo.meta
+            .description
+            .as_deref()
+            .is_some_and(|d| d.contains("capital D")),
+        "description not read: {:?}",
+        seo.meta.description
+    );
+    assert_eq!(seo.meta.robots.as_deref(), Some("noindex"));
+    assert!(seo.meta.viewport.is_some(), "viewport not read");
+    let mobile = report.experience.mobile.expect("mobile analysis");
+    assert!(
+        mobile.viewport.has_viewport,
+        "mobile did not see the viewport"
+    );
+}
+
 async fn mobile_of(fixture: &'static str) -> auditmysite::MobileFriendliness {
     let (url, shutdown) = serve_fixture(fixture);
     let config = default_config().with_modules(ModuleSet::none().with(Module::Mobile));

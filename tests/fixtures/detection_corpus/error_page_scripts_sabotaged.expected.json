@@ -32,6 +32,10 @@
     {
       "rule_id": "css-overflow-hidden",
       "verdict": "errored"
+    },
+    {
+      "rule_id": "motion/reduced-motion-running",
+      "verdict": "errored"
     }
   ]
 }

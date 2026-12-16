@@ -30,7 +30,8 @@ use crate::wcag::WcagLevel;
 use super::{
     check_display_modes_with_page, check_media_alternative_with_page,
     check_modern_attributes_with_page, check_on_input_with_page, check_page_titled_with_page,
-    check_same_origin_iframes_with_page, check_video_caption_tracks_with_page,
+    check_reduced_motion_running_with_page, check_same_origin_iframes_with_page,
+    check_video_caption_tracks_with_page,
 };
 
 /// One row of the page-rule catalog.
@@ -103,6 +104,14 @@ pub const PAGE_RULES: &[PageRuleEntry] = &[
         name: "display-mode convention",
         min_level: WcagLevel::A,
         check_fn: |p| Box::pin(check_display_modes_with_page(p)),
+    },
+    // Endless animations under emulated prefers-reduced-motion: reduce (best practice, 2.2.2).
+    PageRuleEntry {
+        rule_id: "motion/reduced-motion-running",
+        outcome_ids: &["motion/reduced-motion-running"],
+        name: "reduced-motion-running",
+        min_level: WcagLevel::A,
+        check_fn: |p| Box::pin(check_reduced_motion_running_with_page(p)),
     },
     // ── Level AA and above ────────────────────────────────────────────────────
     // ── Level AAA only ────────────────────────────────────────────────────────
@@ -211,7 +220,8 @@ mod tests {
         // - pointer-cancellation und timing-adjustable: ersetzt durch
         //   `manual/pointer-cancellation` und `manual/timing` im geteilten
         //   Bestand (#1114) = 6
-        assert_eq!(count, 6);
+        // + motion/reduced-motion-running (2.2.2, best practice) = 7
+        assert_eq!(count, 7);
     }
 
     #[test]
@@ -284,7 +294,8 @@ mod tests {
         // - pointer-cancellation und timing-adjustable (Level A): ersetzt durch
         //   `manual/pointer-cancellation` und `manual/timing` im geteilten
         //   Bestand (#1114) = 6.
-        assert_eq!(count, 6);
+        // + motion/reduced-motion-running (2.2.2, best practice) = 7
+        assert_eq!(count, 7);
     }
 
     #[test]
