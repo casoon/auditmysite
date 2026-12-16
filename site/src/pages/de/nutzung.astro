@@ -28,8 +28,8 @@ docker run --rm ghcr.io/casoon/auditmysite https://example.com
 docker run --rm -v "$PWD:/out" ghcr.io/casoon/auditmysite \\
   https://example.com -f pdf --report-level quick --lang de -o /out/bericht.pdf`;
 
-const localCmd = `# 1. Binary installieren (macOS / Linux)
-curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash
+const localCmd = `# 1. Binary installieren (macOS / Linux; Windows: siehe Installation)
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.sh | sh
 
 # 2. Prüfen, welcher Chrome/Chromium gefunden wird
 auditmysite browser detect

@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: auditmysite is a single binary. Install it with the installer script, from crates.io, from a release archive, or build it from source. It needs a Chrome or Chromium at run time.
+description: auditmysite is a single binary. Install it with the installer, from crates.io, from a release archive, or build it from source. It needs a Chrome or Chromium at run time.
 order: 1
 ---
 
@@ -15,13 +15,30 @@ order: 1
 >
 <div slot="installer">
 
+macOS and Linux:
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.sh | sh
 ```
 
-macOS and Linux. The script downloads the latest GitHub release for your platform and checks it
-against the published `.sha256` file before installing. Run it again to upgrade: it replaces the
-binary where it already lives.
+Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.ps1 | iex"
+```
+
+Every release ships both installers. They download the archive for your platform, check it
+against the published SHA-256 and put `auditmysite` into `~/.local/bin`, adding that directory to
+`PATH` if it is missing. Run the command again to upgrade.
+
+| Variable | Purpose |
+| --- | --- |
+| `AUDITMYSITE_UNMANAGED_INSTALL` | Install into this directory instead, without touching `PATH` |
+| `AUDITMYSITE_NO_MODIFY_PATH` | Set to `1` to leave the shell configuration alone |
+
+To install a specific version, replace `latest/download` with `download/vX.Y.Z`. The older
+`install.sh` link (`curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash`)
+still works: it hands over to the installer and replaces an existing binary where it already lives.
 
 </div>
 <div slot="cargo">
@@ -40,10 +57,16 @@ target, each with a `.sha256` checksum:
 
 | Target | Archive |
 | --- | --- |
-| macOS, Apple silicon | `auditmysite-vX.Y.Z-aarch64-apple-darwin.tar.gz` |
-| Linux x86_64 | `auditmysite-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz` |
-| Linux arm64 | `auditmysite-vX.Y.Z-aarch64-unknown-linux-gnu.tar.gz` |
-| Windows x86_64 | `auditmysite-vX.Y.Z-x86_64-pc-windows-msvc.zip` |
+| macOS, Apple silicon | `auditmysite-aarch64-apple-darwin.tar.gz` |
+| macOS, Intel | `auditmysite-x86_64-apple-darwin.tar.gz` |
+| Linux x86_64 | `auditmysite-x86_64-unknown-linux-musl.tar.gz` |
+| Linux arm64 | `auditmysite-aarch64-unknown-linux-musl.tar.gz` |
+| Windows x86_64 | `auditmysite-x86_64-pc-windows-msvc.zip` |
+| Windows arm64 | `auditmysite-aarch64-pc-windows-msvc.zip` |
+
+The Linux binaries are static musl builds, so the distribution does not matter. Each archive
+holds a folder `auditmysite-<target>/` with the binary, README, LICENSE and CHANGELOG. Releases up
+to v2.4 use the names `auditmysite-vX.Y.Z-<target>` with gnu builds for Linux.
 
 </div>
 <div slot="source">
@@ -63,7 +86,7 @@ no MSRV promise, older compilers are not supported.
 
 <Callout type="caution">
   If you installed with `cargo install` before, remove `~/.cargo/bin/auditmysite` before using the
-  installer script, so only one binary is on your `PATH`.
+  installer, so only one binary is on your `PATH`.
 </Callout>
 
 ## Optional Cargo features
