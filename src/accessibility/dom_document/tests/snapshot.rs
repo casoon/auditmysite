@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use a11y_dom::{Color, ComputedStyle, Layout, Rect};
+use a11y_dom::{Color, ColorPairs, ComputedStyle, Layout, Rect};
 use chromiumoxide::cdp::browser_protocol::dom_snapshot::CaptureSnapshotReturns;
 
 use crate::accessibility::dom_document::passes::{
@@ -462,6 +462,110 @@ fn svg_text_wird_mit_fill_gemalt() {
         None,
         "ein Farbverlauf als Füllung ist unbestimmt"
     );
+}
+
+/// Hintergrund und Farbpaare des SVG-Texts in `body` > `div` (helle Karte) >
+/// `svg` > Form, Text. `shape_fill` und `shape_rect` beschreiben die Form vor
+/// dem Text (`None`: keine), `shape_after` legt sie hinter den Text in der
+/// Dokumentreihenfolge. Der Text liegt bei `[10, 10, 100, 20]`.
+fn svg_text_ueber_form(
+    shape_fill: Option<&str>,
+    shape_rect: [f64; 4],
+    shape_after: bool,
+) -> (Option<Color>, Option<ColorPairs>) {
+    let body = werte("block", "rgb(17, 17, 17)", "rgb(255, 255, 255)", "none");
+    let card = werte("block", "rgb(17, 17, 17)", "rgb(240, 226, 195)", "none");
+    let svg = werte("block", "rgb(17, 17, 17)", "rgba(0, 0, 0, 0)", "none");
+    let shape = mit(
+        werte("block", "rgb(17, 17, 17)", "rgba(0, 0, 0, 0)", "none"),
+        "fill",
+        shape_fill.unwrap_or("none"),
+    );
+    let text = mit(
+        werte("block", "rgb(17, 17, 17)", "rgba(0, 0, 0, 0)", "none"),
+        "fill",
+        "rgb(234, 223, 198)",
+    );
+    let text_rect = [10.0, 10.0, 100.0, 20.0];
+    let mut names = vec!["#document", "BODY", "DIV", "svg", "text", "#text"];
+    let mut types = vec![9, 1, 1, 1, 1, 3];
+    let mut parents = vec![-1, 0, 1, 2, 3, 4];
+    let mut layout: Vec<(i64, &[&str], [f64; 4])> = vec![
+        (1, &body, [0.0, 0.0, 800.0, 600.0]),
+        (2, &card, [0.0, 0.0, 420.0, 200.0]),
+        (3, &svg, [0.0, 0.0, 400.0, 150.0]),
+        (4, &text, text_rect),
+        (5, &text, text_rect),
+    ];
+    if shape_after {
+        names.insert(6, "rect");
+        types.insert(6, 1);
+        parents.insert(6, 3);
+        layout.push((6, &shape, shape_rect));
+    } else {
+        names.insert(4, "rect");
+        types.insert(4, 1);
+        parents.insert(4, 3);
+        parents[5] = 3;
+        parents[6] = 5;
+        layout.insert(3, (4, &shape, shape_rect));
+        layout[4].0 = 5;
+        layout[5].0 = 6;
+    }
+    let snapshot = snapshot_mit_namen(&parents, &types, &names, &layout);
+    let styles = LayoutStyles::from_snapshot(&snapshot);
+    let at = names.iter().position(|n| *n == "text").unwrap() as i64 + 1;
+    let entry = &styles.by_backend[&at];
+    (entry.style.background_color, entry.color_pairs.clone())
+}
+
+/// SVG-Text über einer gefüllten Form im selben `svg` (casoon.de
+/// `div.bento-bild`, helles Licht auf dunklem `rect` in heller Karte): Der
+/// Hintergrund ist die Form, nicht der CSS-Kasten der Karte; er ist nicht aus
+/// den Stilen bestimmbar, der Kontrast bleibt offen. Eine Form ohne Füllung,
+/// neben dem Text oder erst danach gemalt ist kein Hintergrund.
+#[test]
+fn svg_text_ueber_gefuellter_form_hat_keinen_css_hintergrund() {
+    let karte = Color {
+        r: 240,
+        g: 226,
+        b: 195,
+        a: 255,
+    };
+    let ueber = [0.0, 0.0, 400.0, 150.0];
+    let (hintergrund, paare) = svg_text_ueber_form(Some("rgb(90, 78, 56)"), ueber, false);
+    assert_eq!(hintergrund, None, "die Form liegt hinter dem Text");
+    assert_eq!(
+        paare,
+        Some(ColorPairs::default()),
+        "leere Paare: gebraucht, aber nicht bestimmbar"
+    );
+    let (hintergrund, _) = svg_text_ueber_form(Some("url(\"#verlauf\")"), ueber, false);
+    assert_eq!(hintergrund, None, "ein Verlauf als Füllung malt auch");
+    for (fill, rect, danach, grund) in [
+        (None, ueber, false, "fill: none malt nichts"),
+        (
+            Some("rgba(0, 0, 0, 0)"),
+            ueber,
+            false,
+            "ganz durchsichtig malt nichts",
+        ),
+        (
+            Some("rgb(90, 78, 56)"),
+            [300.0, 100.0, 50.0, 40.0],
+            false,
+            "die Form liegt neben dem Text",
+        ),
+        (
+            Some("rgb(90, 78, 56)"),
+            ueber,
+            true,
+            "die Form wird erst nach dem Text gemalt",
+        ),
+    ] {
+        let (hintergrund, _) = svg_text_ueber_form(fill, rect, danach);
+        assert_eq!(hintergrund, Some(karte), "{grund}");
+    }
 }
 
 /// Ein klebender Kopfbereich über einer ebenfalls klebenden dunklen Bühne

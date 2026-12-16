@@ -311,6 +311,9 @@ pub(super) fn sample_candidates(styles: &LayoutStyles, area: (f32, f32)) -> Vec<
             e.own_text
                 && e.style.color.is_some()
                 && e.style.background_color.is_none()
+                // Undetermined by its colour pairs (SVG text over a shape): the rule
+                // does not read a sample.
+                && !e.color_pairs.as_ref().is_some_and(|p| p.pairs.is_empty())
                 && e.style.display.as_deref() != Some("none")
                 && e.style.visibility.as_deref() != Some("hidden")
                 && e.visually_hidden != Some(true)
