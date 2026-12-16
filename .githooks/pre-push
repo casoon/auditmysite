@@ -29,4 +29,28 @@ if [ "${SKIP_RUST_CHECKS:-0}" = "1" ]; then
   exit 0
 fi
 
+# stdin: "<local ref> <local sha> <remote ref> <remote sha>" per ref. A push that
+# only touches documentation (the path list of Quick CI, scripts/quick-ci-scope.sh)
+# skips clippy and the tests; everything else, a new branch included, runs them.
+seen=0
+docs_only=1
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  if printf '%s' "$local_sha" | grep -Eq '^0+$'; then
+    continue # branch deletion
+  fi
+  seen=1
+  base="$remote_sha"
+  if printf '%s' "$base" | grep -Eq '^0+$'; then
+    base=$(git merge-base origin/main "$local_sha" 2>/dev/null || true)
+  fi
+  scope=$(BASE_SHA="$base" HEAD_SHA="$local_sha" EVENT_NAME=push "$REPO_ROOT/scripts/quick-ci-scope.sh" 2>/dev/null || echo "rust=true")
+  if [ "$scope" != "rust=false" ]; then
+    docs_only=0
+  fi
+done
+if [ "$seen" = "1" ] && [ "$docs_only" = "1" ]; then
+  PRE_PUSH_DOCS_ONLY=1
+  export PRE_PUSH_DOCS_ONLY
+fi
+
 "$REPO_ROOT/scripts/pre-push-check.sh"
