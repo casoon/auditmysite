@@ -5,3 +5,10 @@
 - name: Check Cargo.lock is up to date
   shell: bash
   run: cargo metadata --locked --format-version 1 > /dev/null
+
+# aws-lc-sys needs NASM on Windows x64, which the runner image lacks; this makes it
+# use its bundled prebuilt objects (ignored when NASM is found, nothing to do on arm64)
+- name: Allow prebuilt NASM objects for aws-lc-sys
+  if: runner.os == 'Windows'
+  shell: bash
+  run: echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"

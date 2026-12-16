@@ -50,3 +50,11 @@ publish-jobs = ["./publish-crate", "./publish-image"]
 aarch64-unknown-linux-musl = "ubuntu-24.04-arm"
 # Windows arm64 natively: the default cross-build (cargo-xwin on Linux) cannot compile C code
 aarch64-pc-windows-msvc = "windows-11-arm"
+
+# Actions of the generated release.yml pinned by commit SHA (tag in the comment);
+# dist 0.34 reads them from here, so release.yml stays generated
+[dist.github-action-commits]
+"actions/attest" = "1e69f48acb82d1966a394da916b4c1698aa569d6" # v4
+"actions/checkout" = "d23441a48e516b6c34aea4fa41551a30e30af803" # v6
+"actions/download-artifact" = "9000827ccba6bdab643e8b6fd33ac0654aef8333" # v8
+"actions/upload-artifact" = "cf430e030ddbb5b0abf93d22962f4752f3646cd9" # v7
