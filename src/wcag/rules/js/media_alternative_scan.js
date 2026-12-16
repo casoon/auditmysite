@@ -13,7 +13,7 @@ var mediaEls = Array.prototype.slice.call(document.querySelectorAll('video, ifra
 var mediaAncestors = mediaEls.map(function(el) { return ancestors(el, 4); });
 var transcriptHref = null;
 var transcriptText = null;
-var links = Array.prototype.slice.call(document.querySelectorAll('a[href], [role="link"]'));
+var links = Array.prototype.slice.call(document.querySelectorAll('a[href], [role="link" i]'));
 outer:
 for (var i = 0; i < links.length; i++) {
   var link = links[i];

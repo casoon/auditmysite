@@ -59,12 +59,12 @@
           });
         };
 
-        deepQuery('[popover], [role="menu"]').forEach(({ el, frameSel }) => {
+        deepQuery('[popover], [role="menu" i]').forEach(({ el, frameSel }) => {
           const isOpenPopover = el.matches('[popover]:popover-open');
-          const isMenu = el.getAttribute('role') === 'menu' && isVisible(el);
+          const isMenu = (el.getAttribute('role') || '').toLowerCase() === 'menu' && isVisible(el);
           // Ein Dialog -- auch als Popover -- ist `dialog/name-missing` im
           // geteilten Bestand (#692).
-          const isDialog = el.matches('dialog, [role="dialog"], [role="alertdialog"]');
+          const isDialog = el.matches('dialog, [role="dialog" i], [role="alertdialog" i]');
           // WAI-ARIA 1.2 requires no name for `menu`, HTML none for a
           // popover: whether the open surface is identifiable without one is a
           // judgement call, never a confirmed violation.

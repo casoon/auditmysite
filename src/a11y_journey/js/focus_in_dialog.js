@@ -1,2 +1,2 @@
 document.activeElement !== null &&
-            document.activeElement.closest('[role="dialog"],[aria-modal="true"]') !== null
+            document.activeElement.closest('[role="dialog" i],[aria-modal="true"]') !== null

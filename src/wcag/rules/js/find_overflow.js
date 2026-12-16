@@ -3,9 +3,9 @@
   const vw = window.innerWidth;
   // Check if the document itself overflows horizontally
   if (document.documentElement.scrollWidth <= vw + 5) return null;
-  const TWO_D = 'table:not([role="presentation"]):not([role="none"]), img, picture, svg, ' +
-    'canvas, video, iframe, object, embed, [role="img"], [role="table"], [role="grid"], ' +
-    '[role="treegrid"], [role="application"]';
+  const TWO_D = 'table:not([role="presentation" i]):not([role="none" i]), img, picture, svg, ' +
+    'canvas, video, iframe, object, embed, [role="img" i], [role="table" i], [role="grid" i], ' +
+    '[role="treegrid" i], [role="application" i]';
   // Find the widest element to give a useful selector hint
   let worst = null;
   let worstRight = vw + 5;

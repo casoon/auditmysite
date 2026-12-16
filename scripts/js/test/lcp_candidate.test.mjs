@@ -30,9 +30,12 @@ function inspect(lcpEntries, preloads = []) {
   return typeof out === "string" ? JSON.parse(out) : out;
 }
 
+/** The script reads the reflected, lower-case keywords, as the browser gives them. */
 const img = (loading) => ({
   tagName: "IMG",
   src: "https://x.test/hero.webp",
+  loading: (loading || "").toLowerCase() === "lazy" ? "lazy" : "eager",
+  fetchPriority: "auto",
   getAttribute: (n) => (n === "loading" ? loading : null),
 });
 

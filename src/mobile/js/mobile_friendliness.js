@@ -12,10 +12,13 @@
         if (viewport) {
             const content = viewport.getAttribute('content') || '';
             result.viewport.content = content;
-            result.viewport.hasDeviceWidth = content.includes('width=device-width');
-            result.viewport.hasInitialScale = content.includes('initial-scale=1');
-            result.viewport.isScalable = !content.includes('user-scalable=no') &&
-                                          !content.includes('user-scalable=0');
+            // Keys and values are case-insensitive and may have spaces around
+            // `=` (`Width = Device-Width`), as the browser parses them.
+            const normalized = content.toLowerCase().replace(/\s*=\s*/g, '=');
+            result.viewport.hasDeviceWidth = normalized.includes('width=device-width');
+            result.viewport.hasInitialScale = normalized.includes('initial-scale=1');
+            result.viewport.isScalable = !normalized.includes('user-scalable=no') &&
+                                          !normalized.includes('user-scalable=0');
         }
 
         // Without a viewport meta tag a phone lays the page out at its ~980 px
@@ -32,7 +35,7 @@
         result.content.renderScale = scale;
 
         // Touch targets analysis
-        const interactiveElements = document.querySelectorAll('a, button, input, select, textarea, [onclick], [role="button"]');
+        const interactiveElements = document.querySelectorAll('a, button, input, select, textarea, [onclick], [role="button" i]');
         result.touchTargets.total = interactiveElements.length;
         const smallByContext = {};
         const smallTargetDetails = [];
@@ -60,7 +63,7 @@
                     else ctx = 'social/utility';
                 } else if (tag === 'input' || tag === 'select' || tag === 'textarea') {
                     ctx = 'form';
-                } else if (tag === 'button' || el.getAttribute('role') === 'button') {
+                } else if (tag === 'button' || (el.getAttribute('role') || '').toLowerCase() === 'button') {
                     ctx = 'button';
                 }
                 smallByContext[ctx] = (smallByContext[ctx] || 0) + 1;
