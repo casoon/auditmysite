@@ -7,7 +7,7 @@ and verification for each change is in the
 
 ## [Unreleased]
 
-## [2.4.0] - 2026-12-04
+## [2.5.0] - 2026-12-16
 
 ### Added
 
