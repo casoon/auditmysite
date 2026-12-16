@@ -14,7 +14,7 @@
     'cookie-notice': '#cookie-notice',
     'cookieconsent': '.cc-window, .cc-banner',
     'generic-banner': '#cookiebanner, #cookie-banner, .cookie-banner, #cookie-consent, .cookie-consent, [class*="cookie-consent" i], [class*="consent-banner" i], [id*="consent-banner" i]',
-    'consent-dialog': '[role="dialog"][aria-label*="cookie" i], [role="dialog"][aria-label*="consent" i], [role="dialog"][aria-label*="datenschutz" i], dialog[id*="cookie" i], dialog[id*="consent" i]'
+    'consent-dialog': '[role="dialog" i][aria-label*="cookie" i], [role="dialog" i][aria-label*="consent" i], [role="dialog" i][aria-label*="datenschutz" i], dialog[id*="cookie" i], dialog[id*="consent" i]'
   };
   const out = { consent_signals: [], links: [] };
   for (const g of globals) { try { if (typeof window[g] !== 'undefined') out.consent_signals.push('global:' + g); } catch (e) {} }

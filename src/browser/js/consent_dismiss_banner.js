@@ -37,7 +37,7 @@
         '[data-accept-all]',
         '[data-consent="accept"]',
         // Last resort: any button with accept-like text in a dialog
-        '[role="dialog"] button',
+        '[role="dialog" i] button',
     ];
 
     for (const sel of selectors) {
@@ -46,7 +46,7 @@
             for (const btn of btns) {
                 const rect = btn.getBoundingClientRect();
                 if (rect.width > 0 && rect.height > 0) {
-                    if (sel === '[role="dialog"] button') {
+                    if (sel === '[role="dialog" i] button') {
                         const text = (btn.textContent || '').toLowerCase().trim();
                         const isAccept = text.includes('accept') || text.includes('allow') ||
                             text.includes('agree') || text.includes('akzeptieren') ||

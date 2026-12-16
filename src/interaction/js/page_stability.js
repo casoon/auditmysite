@@ -12,7 +12,7 @@ new Promise(resolve => {
             const hasContent = () => {
                 const body = document.body;
                 if (!body) return false;
-                if (document.querySelector('main, [role="main"], h1, h2, h3')) return true;
+                if (document.querySelector('main, [role="main" i], h1, h2, h3')) return true;
                 return (body.innerText || '').trim().length > 0;
             };
             let awaitedContent = false;

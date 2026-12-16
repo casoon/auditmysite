@@ -1313,8 +1313,8 @@ killed_by = "corpus:aria_variant_responsive"
 [[rule.test_strength.mutations]]
 target = "src/wcag/rules/js/modern_attributes.js"
 change = "drop the visibility condition for menus"
-find = "const isMenu = el.getAttribute('role') === 'menu' && isVisible(el);"
-replace = "const isMenu = el.getAttribute('role') === 'menu';"
+find = "const isMenu = (el.getAttribute('role') || '').toLowerCase() === 'menu' && isVisible(el);"
+replace = "const isMenu = (el.getAttribute('role') || '').toLowerCase() === 'menu';"
 killed_by = "corpus:aria_variant_hidden"
 
 [[rule.test_strength.mutations]]

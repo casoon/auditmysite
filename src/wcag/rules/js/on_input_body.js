@@ -34,7 +34,7 @@
   }
 
   var buttonNames = [];
-  var buttons = document.querySelectorAll('button, input[type="submit"], [role="button"]');
+  var buttons = document.querySelectorAll('button, input[type="submit"], [role="button" i]');
   for (var b = 0; b < buttons.length && buttonNames.length < CAP; b++) {
     buttonNames.push(accessibleName(buttons[b]).toLowerCase());
   }
@@ -55,12 +55,12 @@
   }
 
   var controls = [];
-  var nodes = document.querySelectorAll('select, [role="combobox"], [role="listbox"], input[type="radio"], [role="radio"]');
+  var nodes = document.querySelectorAll('select, [role="combobox" i], [role="listbox" i], input[type="radio"], [role="radio" i]');
   for (var i = 0; i < nodes.length && __amsReal(controls) < CAP; i++) {
     var el = nodes[i];
     var handler = el.getAttribute('onchange');
     __amsPush(controls, el, {
-      role: (el.getAttribute('role') || el.tagName.toLowerCase()),
+      role: (el.getAttribute('role') || el.tagName).toLowerCase(),
       name: accessibleName(el).toLowerCase(),
       selector: __amsCssSelector(el),
       handler: handler,
