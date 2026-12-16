@@ -1,7 +1,7 @@
 
 (function() {
     // Check visible role=dialog elements with consent-related content
-    const dialogs = document.querySelectorAll('[role="dialog"],[role="alertdialog"]');
+    const dialogs = document.querySelectorAll('[role="dialog" i],[role="alertdialog" i]');
     for (const d of dialogs) {
         const rect = d.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {

@@ -58,8 +58,8 @@
         // Excerpt from the main content where it is unambiguous and long
         // enough; header, navigation and consent texts otherwise make every
         // page look alike.
-        const mains = Array.from(document.querySelectorAll('main, [role="main"]'))
-            .filter(m => !m.parentElement || !m.parentElement.closest('main, [role="main"]'));
+        const mains = Array.from(document.querySelectorAll('main, [role="main" i]'))
+            .filter(m => !m.parentElement || !m.parentElement.closest('main, [role="main" i]'));
         const mainText = mains.length === 1 ? (mains[0].innerText || '').trim() : '';
         const useMain = mainText.length >= 200;
         result.textExcerpt = (useMain ? mainText : text).slice(0, 4000);

@@ -10,7 +10,7 @@
         if (href === currentHref) return;              // same page
         if (a.getAttribute('href').startsWith('#')) return; // hash-only
         if (a.download) return;                        // download
-        if (a.target === '_blank') return;             // new tab
+        if (a.target.toLowerCase() === '_blank') return;             // new tab
         // Only path-different links (ignore query/hash for classification).
         var aPath = new URL(href).pathname;
         var curPath = new URL(currentHref).pathname;
