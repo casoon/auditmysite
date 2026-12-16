@@ -5,9 +5,9 @@
       "domain": "wcag",
       "label": "WCAG rules",
       "automatic": 80,
-      "hint_only": 80,
+      "hint_only": 81,
       "manual": 13,
-      "total": 173
+      "total": 174
     },
     {
       "domain": "security",
@@ -34,7 +34,7 @@
       "total": 8
     }
   ],
-  "total": 223,
+  "total": 224,
   "rules": [
     {
       "id": "display/text-hidden",
@@ -615,6 +615,14 @@
     {
       "id": "motion/infinite-animation",
       "title": "Check that endless motion can be paused, stopped or hidden",
+      "domain": "wcag",
+      "outcome": "hint-only",
+      "criterion": "2.2.2",
+      "level": "A"
+    },
+    {
+      "id": "motion/reduced-motion-running",
+      "title": "Endless animation keeps running under reduced motion",
       "domain": "wcag",
       "outcome": "hint-only",
       "criterion": "2.2.2",

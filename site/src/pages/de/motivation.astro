@@ -1,0 +1,229 @@
+---
+import { Section } from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/url';
+
+const alternates = [
+  { lang: 'en' as const, href: url('motivation/') },
+  { lang: 'de' as const, href: url('de/motivation/') },
+];
+---
+
+<Base
+  lang="de"
+  alternates={alternates}
+  title="Für ein besseres Internet"
+  description="Warum es auditmysite gibt: ein persönliches Leitbild zu digitaler Barrierefreiheit, technischer Qualität unabhängig vom Budget und Automatisierung als Schlüssel zur Verbesserung."
+>
+  <header class="page-head">
+    <nav class="crumb" aria-label="Brotkrümel">
+      <ol>
+        <li><a href={url('de/')}>Startseite</a></li>
+        <li aria-current="page">Motivation</li>
+      </ol>
+    </nav>
+    <h1>Für ein besseres Internet</h1>
+    <p class="lead">
+      Hinter der Entwicklung von AuditMySite steht eine persönliche Motivation: einen Beitrag zu
+      einem besseren Internet zu leisten. Einem Internet, das technisch zuverlässiger, effizienter,
+      zugänglicher und für möglichst viele Menschen gleichermaßen nutzbar ist.
+    </p>
+  </header>
+
+  <div class="prose">
+    <Section width="narrow" size="sub" title="Warum es AuditMySite gibt">
+      <p>
+        Für mich bedeutet die Qualität einer Webseite mehr als ein ansprechendes Design oder die
+        Erfüllung ihrer eigentlichen Funktion. Sie zeigt sich auch darin, wie zuverlässig eine
+        Webseite funktioniert, wie effizient sie mit den verfügbaren Ressourcen umgeht und wie
+        selbstverständlich sie sich auf unterschiedlichen Endgeräten nutzen lässt. Mobile Endgeräte
+        und Desktop-Systeme verdienen dabei gleichermaßen Aufmerksamkeit.
+      </p>
+      <p>Einen besonderen Stellenwert nimmt für mich jedoch die digitale Barrierefreiheit ein.</p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Digitale Teilhabe als Selbstverständlichkeit">
+      <p>
+        Das Internet ist längst ein zentraler Bestandteil unseres gesellschaftlichen Lebens. Wir
+        informieren uns, kommunizieren miteinander, nutzen öffentliche und private Dienstleistungen,
+        kaufen ein, bilden uns weiter und konsumieren Medien.
+      </p>
+      <p>
+        Der Zugang zu diesen Möglichkeiten sollte nicht davon abhängen, welche körperlichen,
+        sensorischen oder kognitiven Voraussetzungen ein Mensch mitbringt.
+      </p>
+      <p>
+        Menschen mit Behinderungen und Einschränkungen haben ebenso das Recht, am digitalen und
+        damit auch am gesellschaftlichen Leben teilzunehmen. Dieses Recht ist nicht allein eine
+        moralische oder ethische Frage, sondern findet zunehmend auch in gesetzlichen Anforderungen
+        seinen Ausdruck.
+      </p>
+      <p>
+        Digitale Barrierefreiheit sollte deshalb nicht erst dann berücksichtigt werden, wenn
+        gesetzliche Verpflichtungen, wirtschaftliche Interessen oder Beschwerden dazu Anlass geben.
+        Sie sollte Teil unseres Selbstverständnisses bei der Entwicklung digitaler Angebote sein.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Technische Qualität darf keine Frage des Budgets sein">
+      <p>
+        Nicht jedes Unternehmen verfügt über die finanziellen oder personellen Möglichkeiten, seine
+        Webseiten regelmäßig umfassend überprüfen und überarbeiten zu lassen.
+      </p>
+      <p>
+        Gerade kleinere Unternehmen betreiben häufig ältere Webseiten, deren vollständige
+        Neuentwicklung mit erheblichen Kosten verbunden wäre. Gleichzeitig lassen sich viele
+        bestehende Probleme bereits durch vergleichsweise überschaubare technische Anpassungen
+        beheben.
+      </p>
+      <p>
+        Fehlende Beschriftungen, unzureichende Farbkontraste, fehlerhafte semantische Strukturen oder
+        nicht zugängliche Bedienelemente können für einzelne Menschen erhebliche Barrieren
+        darstellen, obwohl ihre Behebung oftmals keinen grundlegenden Relaunch erfordert.
+      </p>
+      <p>
+        Mein Anliegen ist es, die technischen und wirtschaftlichen Hürden für solche Verbesserungen
+        zu senken. Auch eine Webseite mit einem begrenzten Entwicklungsbudget kann und sollte ein
+        gutes Maß an technischer Qualität und Zugänglichkeit erreichen.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Automatisierung als Schlüssel zur Verbesserung">
+      <p>
+        AuditMySite verfolgt den Ansatz, möglichst viele objektiv überprüfbare Qualitätsmerkmale
+        automatisiert zu erfassen.
+      </p>
+      <p>
+        Statt wiederkehrende Prüfungen ausschließlich manuell durchzuführen, sollen Fehler
+        systematisch erkannt, nachvollziehbar dokumentiert und in bestehende Entwicklungsprozesse
+        integriert werden können.
+      </p>
+      <p>
+        Durch maschinenlesbare Ergebnisse und die zunehmenden Möglichkeiten KI-gestützter
+        Softwareentwicklung lassen sich viele dieser Probleme heute nicht nur automatisiert
+        identifizieren, sondern auch mit deutlich geringerem Aufwand beheben. Idealerweise werden
+        sie bereits während der Entwicklung erkannt und entstehen gar nicht erst auf einer
+        veröffentlichten Webseite.
+      </p>
+      <p>
+        Dabei geht es nicht darum, menschliche Expertise zu ersetzen. Es geht darum, wiederkehrende
+        und quantitativ aufwendige Arbeiten zu automatisieren, damit die verfügbare Zeit und das
+        vorhandene Budget gezielt für jene Aufgaben eingesetzt werden können, die tatsächlich
+        menschliche Erfahrung, Beurteilung und individuelle Entscheidungen erfordern.
+      </p>
+      <p>
+        Automatisierte Prüfungen können keine vollständige Barrierefreiheit garantieren. Sie können
+        aber einen wesentlichen Beitrag dazu leisten, ihr näherzukommen.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Qualität ganzheitlich betrachten">
+      <p>
+        Barrierefreiheit steht im Mittelpunkt von AuditMySite, ist jedoch nicht der einzige
+        Bestandteil einer qualitativ hochwertigen Webseite.
+      </p>
+      <p>
+        Auch technische Korrektheit, Performance, Sicherheit, mobile Nutzbarkeit und eine
+        nachvollziehbare Informationsstruktur tragen dazu bei, wie gut digitale Angebote von
+        Menschen genutzt werden können.
+      </p>
+      <p>
+        Diese Aspekte sollten nicht isoliert betrachtet werden. Eine ressourcenschonende Webseite
+        hilft beispielsweise auch Menschen mit älteren Endgeräten oder eingeschränkten
+        Internetverbindungen. Eine saubere semantische Struktur verbessert sowohl die technische
+        Verarbeitbarkeit von Inhalten als auch deren Zugänglichkeit für assistive Technologien.
+      </p>
+      <p>
+        AuditMySite versucht deshalb, über einzelne Prüfbereiche hinauszublicken und die Qualität
+        einer Webseite aus unterschiedlichen Perspektiven zu betrachten.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Ein offener Beitrag zur Verbesserung des Webs">
+      <p>
+        AuditMySite ist nicht das erste und wird auch nicht das einzige Werkzeug zur automatisierten
+        Qualitätsprüfung von Webseiten sein. Es versteht sich als Teil eines größeren Ökosystems aus
+        offenen Standards, Werkzeugen, Wissen und gemeinschaftlicher Weiterentwicklung.
+      </p>
+      <p>
+        Die Veröffentlichung als Open-Source-Projekt ist dabei eine bewusste Entscheidung.
+        Werkzeuge, die zur Verbesserung des Internets beitragen können, sollten möglichst vielen
+        Menschen zur Verfügung stehen – unabhängig von ihrer Unternehmensgröße, ihrem Budget oder
+        ihrem technischen Umfeld.
+      </p>
+      <p>
+        Mein Ziel ist es, mit AuditMySite und den damit verbundenen Projekten einen nachhaltigen
+        Beitrag dazu zu leisten, dass technische Qualität und digitale Barrierefreiheit zunehmend
+        selbstverständlich werden.
+      </p>
+      <p class="closing">
+        Ein besseres Internet entsteht nicht allein durch neue Technologien, sondern vor allem durch
+        die Art und Weise, wie verantwortungsvoll wir sie einsetzen.
+      </p>
+      <p class="signature">
+        Jörn Seidel<br />
+        Entwickler von AuditMySite · CASOON
+      </p>
+    </Section>
+  </div>
+</Base>
+
+<style>
+  .page-head {
+    max-width: calc(760px + 48px);
+    margin: 0 auto;
+    padding: 40px 24px 24px;
+  }
+  .crumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .crumb li + li::before {
+    content: '/';
+    margin-right: 8px;
+  }
+  .crumb a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .crumb a:hover {
+    color: var(--heading);
+  }
+  .crumb [aria-current] {
+    color: var(--text);
+  }
+  h1 {
+    margin: 0 0 12px;
+    color: var(--heading);
+    font-size: clamp(28px, 3.4vw, 40px);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.65;
+  }
+  .prose p {
+    margin: 0 0 1em;
+    font-size: 17px;
+    line-height: 1.7;
+  }
+  .prose .closing {
+    margin-top: 1.5em;
+    color: var(--heading);
+    font-weight: 600;
+  }
+  .prose .signature {
+    color: var(--muted);
+  }
+</style>

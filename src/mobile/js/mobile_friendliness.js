@@ -8,7 +8,7 @@
         };
 
         // Viewport analysis
-        const viewport = document.querySelector('meta[name="viewport"]');
+        const viewport = document.querySelector('meta[name="viewport" i]');
         if (viewport) {
             const content = viewport.getAttribute('content') || '';
             result.viewport.content = content;

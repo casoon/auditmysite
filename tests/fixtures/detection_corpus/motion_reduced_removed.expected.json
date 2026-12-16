@@ -1,0 +1,24 @@
+{
+  "case": "motion_reduced_removed",
+  "expectations": [
+    {
+      "rule_id": "motion/reduced-motion-running",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "motion/infinite-animation",
+      "selector": "div#a",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "motion/infinite-animation",
+      "selector": "div#b",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "motion/infinite-animation",
+      "selector": "div#late-host",
+      "verdict": "needs_review"
+    }
+  ]
+}

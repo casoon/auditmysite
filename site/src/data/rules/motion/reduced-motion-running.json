@@ -1,0 +1,44 @@
+{
+  "id": "motion/reduced-motion-running",
+  "url": "https://casoon.github.io/auditmysite/rules/motion/reduced-motion-running/",
+  "domain": "wcag",
+  "title": "Endless animation keeps running under reduced motion",
+  "outcome": "hint-only",
+  "area": "Accessibility, Navigation & Operation",
+  "criterion": "2.2.2",
+  "level": "A",
+  "axe_id": "motion/reduced-motion-running",
+  "severity": "low",
+  "user_impact": "Users who asked their system for less motion, for example because of vestibular disorders or attention difficulties, still get moving content that they cannot switch off.",
+  "technical_impact": "With prefers-reduced-motion: reduce emulated, an animation with an endless iteration count still runs on a rendered element, and the page has no visible control labelled to pause or stop it; typical causes are elements created by script that the reduce rule's selector does not match. Reported as a review hint, because whether the motion is essential or decorative is a human decision, and a page that reads the preference only once at start-up is measured as it started.",
+  "checks": [
+    {
+      "contract_id": "motion/reduced-motion-running",
+      "outcome": "hint-only",
+      "source": "WCAG 2.2 SC 2.2.2 Pause, Stop, Hide (moving content that lasts more than five seconds); Media Queries 5 'prefers-reduced-motion'; Web Animations 'Document.getAnimations'",
+      "applicability": "Pages with an animation of endless iteration count that is running on a rendered element once prefers-reduced-motion: reduce is emulated.",
+      "expectation": "One review per distinct animation name at its first rendered element when,\nwith prefers-reduced-motion: reduce emulated after load, an animation of\nendless iteration count (iterations Infinity) is still running on a rendered\nelement and the page has no visible control labelled to pause or stop motion.\nAn animation switched off by the page's own reduce rule is not running and\npasses, also for elements a script created after load. A finite animation\n(iteration count 3), an endless one on an element that is not shown\n(visibility: hidden, display: none) and one that is paused move nothing. A visible control such\nas a button labelled \"Pause animations\" (text or aria-label) is taken as the\nmechanism of 2.2.2; whether it works is for a human. Review, not a violation:\nwhether the motion is essential or decorative is a human decision, and a page\nthat reads the preference only once at start-up is measured as it started.\nThe shared motion/reduced-motion-ignored reads the stylesheets, this rule\nmeasures the running page.",
+      "method": "page",
+      "capabilities": [
+        "dom",
+        "computed_style",
+        "geometry"
+      ],
+      "page_level": false,
+      "failing": {
+        "case": "visual_motion_infinite",
+        "file": "corpus/visual_motion_infinite.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/visual_motion_infinite.html",
+        "verdict": "needs_review",
+        "selector": "div#spinner",
+        "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Endless loading spinners without a pause control</title>\n<style>\n  body { color: #111111; background: #ffffff; }\n  .spinner { width: 40px; height: 40px; border: 4px solid #333333; border-top-color: transparent;\n             border-radius: 50%; animation: spin 1.2s linear infinite; }\n  /* Three runs, then it stops: not endless. */\n  .wiggle { width: 40px; height: 40px; background: #333333; animation: spin 1s linear 3; }\n  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n</style>\n</head>\n<body>\n<header>\n  <a href=\"#main\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Skip to main content</a>\n  <p>Order tracking</p>\n  <nav aria-label=\"Main\"><a href=\"#main\" aria-current=\"page\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Overview</a></nav>\n</header>\n<main id=\"main\">\n  <h1>Your order is being prepared</h1>\n  <div><div id=\"spinner\" class=\"spinner\" role=\"img\" aria-label=\"Loading\"></div></div>\n  <div><div id=\"finite\" class=\"wiggle\" role=\"img\" aria-label=\"New\"></div></div>\n  <!-- Endless, but not rendered. -->\n  <div style=\"display: none\"><div id=\"hidden-spinner\" class=\"spinner\"></div></div>\n  <!-- Dynamic: the class is added by a script after load. -->\n  <div><div id=\"late-spinner\" role=\"img\" aria-label=\"Refreshing\"></div></div>\n  <p>We will send you an e-mail as soon as the parcel leaves our warehouse.</p>\n</main>\n<footer><p>Footer text</p></footer>\n<script>\n  window.addEventListener('load', function () {\n    document.getElementById('late-spinner').className = 'spinner';\n  });\n</script>\n</body>\n</html>"
+      },
+      "passing": {
+        "case": "motion_reduced_pausable",
+        "file": "tests/fixtures/detection_corpus/motion_reduced_pausable.html",
+        "verdict": "pass",
+        "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Endless pulsing stars with a pause control</title>\n<style>\n  body { color: #111111; background: #ffffff; }\n  .pulse { width: 40px; height: 40px; background: #333333; animation: pulse 1.5s ease-in-out infinite; }\n  .finite { width: 40px; height: 40px; background: #333333; animation: pulse 1s ease-in-out 3; }\n  @keyframes pulse { from { opacity: 1; } to { opacity: 0.3; } }\n</style>\n</head>\n<body>\n<header>\n  <a href=\"#main\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Skip to main content</a>\n  <p>Night sky</p>\n  <nav aria-label=\"Main\"><a href=\"#main\" aria-current=\"page\" style=\"display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px\">Overview</a></nav>\n</header>\n<main id=\"main\">\n  <h1>Stars above the lake</h1>\n  <div><div id=\"a\" class=\"pulse\" role=\"img\" aria-label=\"Star\"></div></div>\n  <button type=\"button\" aria-label=\"Pause animations\" style=\"min-width: 44px; min-height: 44px\"\n    onclick=\"document.querySelectorAll(&#39;.pulse&#39;).forEach(function (e) { e.style.animationPlayState = &#39;paused&#39;; })\">&#10073;&#10073;</button>\n  <p>The sky changes every evening.</p>\n</main>\n<footer><p>Footer text</p></footer>\n</body>\n</html>"
+      }
+    }
+  ]
+}

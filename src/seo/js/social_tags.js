@@ -12,7 +12,7 @@
         // Twitter Card tags
         const twitterTags = ['card', 'title', 'description', 'image', 'site', 'creator'];
         twitterTags.forEach(tag => {
-            const el = document.querySelector(`meta[name="twitter:${tag}"]`);
+            const el = document.querySelector(`meta[name="twitter:${tag}" i]`);
             if (el) result.twitter[tag] = el.getAttribute('content');
         });
 

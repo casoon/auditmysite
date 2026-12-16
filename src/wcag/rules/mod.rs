@@ -13,6 +13,7 @@ mod modern_attributes;
 mod on_input;
 mod page_rules;
 mod page_titled;
+mod reduced_motion_running;
 mod reflow;
 
 pub use display_modes::{
@@ -32,4 +33,7 @@ pub use modern_attributes::check_modern_attributes_with_page;
 pub use on_input::check_on_input_with_page;
 pub use page_rules::{PageRuleEntry, PAGE_RULES};
 pub use page_titled::check_page_titled_with_page;
+pub use reduced_motion_running::{
+    check_reduced_motion_running_with_page, REDUCED_MOTION_RUNNING_RULE,
+};
 pub use reflow::{check_reflow_with_page, REFLOW_RULE};

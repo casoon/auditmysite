@@ -1,7 +1,7 @@
 
 (function() {
   const result = {};
-  const metaGenerator = (document.querySelector('meta[name="generator"]') || {}).content || '';
+  const metaGenerator = (document.querySelector('meta[name="generator" i]') || {}).content || '';
   const scripts = Array.from(document.querySelectorAll('script[src]')).map(s => s.src);
   const links   = Array.from(document.querySelectorAll('link[href]')).map(l => l.href);
   const allSrc  = scripts.concat(links);
@@ -77,7 +77,7 @@
 
   // Shopify
   const shopifyGlob = typeof window.Shopify !== 'undefined';
-  const shopifyMeta = !!document.querySelector('meta[name="shopify-checkout-api-token"]');
+  const shopifyMeta = !!document.querySelector('meta[name="shopify-checkout-api-token" i]');
   if (shopifyGlob || shopifyMeta) {
     result.shopify = { signals: [shopifyGlob ? 'window.Shopify' : null, shopifyMeta ? 'shopify meta tag' : null].filter(Boolean) };
   }
