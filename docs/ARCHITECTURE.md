@@ -107,6 +107,7 @@ src/
 │       ├── headings.rs           # 2.4.6
 │       ├── target_size_minimum.rs # 2.5.8
 │       ├── display_modes.rs      # display/* checks of the data-display convention that need the running page (#653, best-practice); the static ones are shared (viz/*, #699)
+│       ├── reduced_motion_running.rs # motion/reduced-motion-running: endless animations still running with prefers-reduced-motion emulated (best-practice, 2.2.2); embedded script js/reduced_motion_running.js
 │       └── ... (registered in rules/mod.rs)
 │
 ├── display/             # Display modes (#653): --display pre-navigation setup (localStorage.display,
@@ -361,7 +362,7 @@ src/
 │   └── advisories.json  # Versioned advisory data read by vulnerable_libs (validated on load)
 │
 ├── performance/         # Core Web Vitals, render-blocking, content weight
-│   ├── mod.rs, vitals.rs
+│   ├── mod.rs, vitals.rs # Web vitals and the post-load scroll pass (CLS, long frames; js/scroll_pass.js)
 │   ├── animations.rs    # Non-composited animation detection
 │   ├── coverage.rs      # Unused JS/CSS detection via CDP Coverage API
 │   ├── critical_chain.rs # Critical request chain analysis

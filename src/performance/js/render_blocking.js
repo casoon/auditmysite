@@ -6,7 +6,7 @@
         result.blockingScriptUrls = Array.from(
             document.head ? document.head.querySelectorAll('script[src]') : []
         )
-        .filter(s => !s.defer && !s.async && !(s.type || '').includes('module'))
+        .filter(s => !s.defer && !s.async && !(s.type || '').toLowerCase().includes('module'))
         .map(s => s.src)
         .filter(Boolean);
 

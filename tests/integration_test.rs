@@ -865,6 +865,44 @@ async fn console_errors_include_what_the_browser_logs_itself() {
     assert_eq!(analysis.error_count, analysis.errors.len());
 }
 
+/// HTML compares the `name` of a `<meta>` ASCII case-insensitively, so
+/// `name="Description"` is the description. tele-media-gmbh.de writes it that
+/// way; the SEO check reported it missing, and a `Viewport` tag would have
+/// made a responsive page read as "no mobile layout".
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn meta_names_are_read_regardless_of_case() {
+    let (url, shutdown) = serve_fixture("meta_names_mixed_case.html");
+    let config =
+        default_config().with_modules(ModuleSet::none().with(Module::Seo).with(Module::Mobile));
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &url)
+        .await
+        .expect("Navigation failed");
+    let (report, _snapshot) = audit_page(&page, &url, &config, &manager)
+        .await
+        .expect("Audit failed");
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    let seo = report.discoverability.seo.expect("seo analysis");
+    assert!(
+        seo.meta
+            .description
+            .as_deref()
+            .is_some_and(|d| d.contains("capital D")),
+        "description not read: {:?}",
+        seo.meta.description
+    );
+    assert_eq!(seo.meta.robots.as_deref(), Some("noindex"));
+    assert!(seo.meta.viewport.is_some(), "viewport not read");
+    let mobile = report.experience.mobile.expect("mobile analysis");
+    assert!(
+        mobile.viewport.has_viewport,
+        "mobile did not see the viewport"
+    );
+}
+
 async fn mobile_of(fixture: &'static str) -> auditmysite::MobileFriendliness {
     let (url, shutdown) = serve_fixture(fixture);
     let config = default_config().with_modules(ModuleSet::none().with(Module::Mobile));
@@ -3639,4 +3677,112 @@ async fn batch_runs_requested_privacy_check_body() {
     assert_eq!(privacy.scope.phase, "A");
     assert_eq!(privacy.checks.len(), 6);
     assert!(privacy.findings.iter().all(|f| !f.message.is_empty()));
+}
+
+/// The `name` of a `<meta>` tag is case-insensitive in HTML: `<meta
+/// name="Description">` is a description. A selector with the exact value
+/// missed it and reported "Missing meta description".
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn meta_names_are_matched_without_regard_to_case() {
+    use auditmysite::audit::collection::CollectionLog;
+    let fixture = common::fixture_server::serve_html(
+        "<!doctype html><html lang=en><head><title>Meta case</title>\
+         <meta name=\"Description\" content=\"A described page\">\
+         <meta name=\"VIEWPORT\" content=\"width=device-width, initial-scale=1\">\
+         <meta name=\"Robots\" content=\"index, follow\">\
+         <meta name=\"Twitter:Card\" content=\"summary\">\
+         </head><body><main><h1>Meta case</h1></main></body></html>"
+            .into(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    manager.navigate(&page, &fixture.url).await.unwrap();
+    let log = CollectionLog::new();
+
+    let meta = auditmysite::seo::extract_meta_tags(&page, &log)
+        .await
+        .unwrap();
+    assert_eq!(meta.description.as_deref(), Some("A described page"));
+    assert_eq!(
+        meta.viewport.as_deref(),
+        Some("width=device-width, initial-scale=1")
+    );
+    assert_eq!(meta.robots.as_deref(), Some("index, follow"));
+
+    let social = auditmysite::seo::extract_social_tags(&page, &log)
+        .await
+        .unwrap();
+    let card = social.twitter_card.expect("twitter card");
+    assert_eq!(card.card.as_deref(), Some("summary"));
+
+    let technical = auditmysite::seo::analyze_technical_seo(&page, &fixture.url, &log)
+        .await
+        .unwrap();
+    assert_eq!(technical.robots_meta.as_deref(), Some("index, follow"));
+
+    let mobile = auditmysite::analyze_mobile_friendliness(&page, &log)
+        .await
+        .unwrap();
+    assert!(mobile.viewport.has_viewport);
+    assert!(mobile.viewport.uses_device_width);
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
+/// Enumerated attribute values, `rel` tokens, roles, URL schemes and file
+/// extensions are case-insensitive: a page written in capitals gets the same
+/// result as one in lower case, and no finding from the spelling alone.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn probes_read_html_values_without_regard_to_case() {
+    use auditmysite::audit::collection::CollectionLog;
+    let fixture = common::fixture_server::serve_html(
+        "<!doctype html><html lang=en><head><title>Value case</title>\
+         <meta name=\"viewport\" content=\"Width = Device-Width, Initial-Scale=1, User-Scalable=NO\">\
+         <link rel=\"Preload\" href=\"/font.woff2\" as=\"font\" crossorigin>\
+         <script type=\"Module\" src=\"/module.js\"></script>\
+         </head><body><main><h1>Value case</h1>\
+         <a href=\"JavaScript:void(0)\">Menu</a>\
+         <div role=\"Button\">Open</div>\
+         <img src=\"/LOGO.SVG\" alt=\"Logo\"><img src=\"/logo.svg?v=2\" alt=\"Logo\">\
+         <div style=\"height:3000px\"></div>\
+         <img src=\"/below.png\" srcset=\"/below.png 1x\" loading=\"Lazy\" width=\"10\" height=\"10\" alt=\"Below\">\
+         </main></body></html>"
+            .into(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    manager.navigate(&page, &fixture.url).await.unwrap();
+    let log = CollectionLog::new();
+
+    let mobile = auditmysite::analyze_mobile_friendliness(&page, &log)
+        .await
+        .unwrap();
+    assert!(mobile.viewport.uses_device_width);
+    assert!(!mobile.viewport.is_scalable);
+    // The link and the element with role "Button".
+    assert_eq!(mobile.touch_targets.total_targets, 2);
+
+    let health = auditmysite::seo::analyze_page_health(&page, &fixture.url, &log)
+        .await
+        .expect("page health");
+    assert_eq!(health.offscreen_images_without_lazy, 0);
+    assert_eq!(health.images_without_srcset, 0);
+    assert_eq!(health.preload_hints, 1);
+    assert_eq!(health.non_crawlable_links, 1);
+
+    let blocking = auditmysite::performance::analyze_render_blocking(&page, &fixture.url)
+        .await
+        .into_value()
+        .expect("render blocking");
+    assert!(
+        blocking.blocking_scripts.is_empty(),
+        "{:?}",
+        blocking.blocking_scripts
+    );
+
+    page.close().await.unwrap();
+    fixture.stop();
 }

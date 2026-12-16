@@ -1119,6 +1119,75 @@ find = "if (reason && !hiddenWithFig) {"
 replace = "if (reason) {"
 killed_by = "corpus:display_modes_hidden_panel"
 
+[[rule]]
+id = "motion/reduced-motion-running"
+errored = ["error_page_scripts_sabotaged"]
+automation = "automated"
+review_only = true
+method = "page"
+source = "WCAG 2.2 SC 2.2.2 Pause, Stop, Hide (moving content that lasts more than five seconds); Media Queries 5 'prefers-reduced-motion'; Web Animations 'Document.getAnimations'"
+capabilities = ["dom", "computed_style", "geometry"]
+applicability = "Pages with an animation of endless iteration count that is running on a rendered element once prefers-reduced-motion: reduce is emulated."
+expectation = """
+One review per distinct animation name at its first rendered element when,
+with prefers-reduced-motion: reduce emulated after load, an animation of
+endless iteration count (iterations Infinity) is still running on a rendered
+element and the page has no visible control labelled to pause or stop motion.
+An animation switched off by the page's own reduce rule is not running and
+passes, also for elements a script created after load. A finite animation
+(iteration count 3), an endless one on an element that is not shown
+(visibility: hidden, display: none) and one that is paused move nothing. A visible control such
+as a button labelled "Pause animations" (text or aria-label) is taken as the
+mechanism of 2.2.2; whether it works is for a human. Review, not a violation:
+whether the motion is essential or decorative is a human decision, and a page
+that reads the preference only once at start-up is measured as it started.
+The shared motion/reduced-motion-ignored reads the stylesheets, this rule
+measures the running page."""
+page_level = false
+positive = ["motion_reduced_running", "visual_motion_infinite"]
+negative = ["motion_reduced_removed", "motion_reduced_pausable"]
+not_applicable = ["motion_reduced_none", "visual_motion_none"]
+
+[rule.variants]
+visibility = { cases = ["motion_reduced_running"] }
+native_vs_aria = { not_relevant = "Motion comes from CSS or script, independent of roles or ARIA." }
+alternative_labels = { cases = ["motion_reduced_pausable"] }
+frames_shadow_dom = { not_relevant = "Animations inside frames run in their own document; the rule reads document.getAnimations() of the top document." }
+responsive = { not_relevant = "prefers-reduced-motion is a user preference, not a viewport feature; both viewports are measured alike." }
+dynamic = { cases = ["motion_reduced_running", "motion_reduced_removed"] }
+thresholds = { cases = ["motion_reduced_running"] }
+
+[rule.test_strength]
+status = "killed"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/reduced_motion_running.js"
+change = "count finite animations as endless"
+find = "if (timing.iterations !== Infinity) continue;"
+replace = ""
+killed_by = "corpus:motion_reduced_running"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/reduced_motion_running.js"
+change = "count animations of elements that are not rendered"
+find = "if (!el || el.nodeType !== 1 || !rendered(el)) continue;"
+replace = "if (!el || el.nodeType !== 1) continue;"
+killed_by = "corpus:motion_reduced_running"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/reduced_motion_running.js"
+change = "ignore a visible pause control"
+find = "if (PAUSE.test(label) && rendered(b)) control = true;"
+replace = ""
+killed_by = "corpus:motion_reduced_pausable"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/reduced_motion_running.rs"
+change = "emulate no reduction instead of reduce"
+find = "if let Err(e) = emulate(page, true).await {"
+replace = "if let Err(e) = emulate(page, false).await {"
+killed_by = "corpus:motion_reduced_removed"
+
 # --- Timing ---------------------------------------------------------------------
 
 [[rule]]

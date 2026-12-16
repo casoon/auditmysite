@@ -395,6 +395,10 @@ rule-motion-reduced-motion-ignored = Animations without prefers-reduced-motion
     .user-impact = Users with vestibular disorders or photosensitivity cannot disable motion.
     .technical-impact = Style rules start movement (an animation with moving @keyframes, or a transition of a motion property such as transform or position) on elements that exist on the page and are not switched off under @media (prefers-reduced-motion: reduce), so people with vestibular disorders cannot avoid the motion; reported as a review hint.
 
+rule-motion-reduced-motion-running = Endless animation keeps running under reduced motion
+    .user-impact = Users who asked their system for less motion, for example because of vestibular disorders or attention difficulties, still get moving content that they cannot switch off.
+    .technical-impact = With prefers-reduced-motion: reduce emulated, an animation with an endless iteration count still runs on a rendered element, and the page has no visible control labelled to pause or stop it; typical causes are elements created by script that the reduce rule's selector does not match. Reported as a review hint, because whether the motion is essential or decorative is a human decision, and a page that reads the preference only once at start-up is measured as it started.
+
 rule-patterns-tooltip-unreferenced = Tooltip not referenced by its trigger
     .user-impact = Screen reader users are never told the tooltip text, because nothing points to it.
     .technical-impact = An element with role="tooltip" is not referenced by any aria-describedby or aria-labelledby, so assistive technology never announces its text for the element that triggers it; reported as a best practice.

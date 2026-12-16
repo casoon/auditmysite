@@ -12,6 +12,10 @@
         }
     } catch(e) {}
 
+    // The scroll pass counts every shift after this read, so shifts between
+    // the read and its own start are not lost.
+    window.__ams_read_at = performance.now();
+
     return JSON.stringify({
         lcp: window.__ams_lcp || 0,
         longTasks: window.__ams_long_tasks || [],

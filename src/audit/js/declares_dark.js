@@ -15,7 +15,7 @@
     if (rules && walk(rules)) return true;
   }
   const names = v => /(^|\s)dark(\s|$)/.test(v || '');
-  const meta = document.querySelector('meta[name="color-scheme"]');
+  const meta = document.querySelector('meta[name="color-scheme" i]');
   if (meta && names(meta.getAttribute('content'))) return true;
   return names(getComputedStyle(document.documentElement).colorScheme);
 })()

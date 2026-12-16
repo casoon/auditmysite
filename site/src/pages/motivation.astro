@@ -1,0 +1,221 @@
+---
+import { Section } from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/url';
+
+const alternates = [
+  { lang: 'en' as const, href: url('motivation/') },
+  { lang: 'de' as const, href: url('de/motivation/') },
+];
+---
+
+<Base
+  lang="en"
+  alternates={alternates}
+  title="For a Better Web"
+  description="Why auditmysite exists: a personal mission statement on accessibility, technical quality that does not depend on budget, and automation as a key to improvement."
+>
+  <header class="page-head">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href={url()}>Home</a></li>
+        <li aria-current="page">Motivation</li>
+      </ol>
+    </nav>
+    <h1>For a Better Web</h1>
+    <p class="lead">
+      The development of AuditMySite is driven by a personal motivation: to contribute to a better
+      web. A web that is more reliable, efficient, accessible and usable by as many people as
+      possible.
+    </p>
+  </header>
+
+  <div class="prose">
+    <Section width="narrow" size="sub" title="Why AuditMySite Exists">
+      <p>
+        To me, website quality means more than appealing design or fulfilling a particular purpose.
+        It also means technical reliability, efficient use of resources and a consistent experience
+        across different devices. Mobile and desktop users deserve equal consideration.
+      </p>
+      <p>Digital accessibility, however, holds a particularly important place in this vision.</p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Digital Participation as a Fundamental Principle">
+      <p>
+        The internet has become an essential part of modern society. We use it to access
+        information, communicate, shop, learn, consume media and interact with public and private
+        services.
+      </p>
+      <p>
+        Access to these opportunities should not depend on a person's physical, sensory or
+        cognitive abilities.
+      </p>
+      <p>
+        People with disabilities have the same right to participate in digital and social life.
+        This is not merely a moral or ethical consideration; it is also increasingly reflected in
+        legal requirements.
+      </p>
+      <p>
+        Digital accessibility should therefore not be considered only when regulations, commercial
+        interests or complaints demand it. It should be an integral part of how we design and
+        develop digital experiences.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Technical Quality Should Not Depend on Budget">
+      <p>
+        Not every business has the financial or human resources to regularly conduct comprehensive
+        website audits and implement extensive improvements.
+      </p>
+      <p>
+        Smaller businesses in particular often operate older websites for which a complete redesign
+        would represent a significant investment. Yet many existing problems can be addressed
+        through relatively modest technical improvements.
+      </p>
+      <p>
+        Missing labels, insufficient colour contrast, incorrect semantic structures and
+        inaccessible interface elements can create substantial barriers for individual users, even
+        though fixing them often does not require rebuilding an entire website.
+      </p>
+      <p>
+        My intention is to lower the technical and financial barriers to making these improvements.
+        Even websites developed and maintained with limited budgets can and should achieve a
+        meaningful level of technical quality and accessibility.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="Automation as a Key to Improvement">
+      <p>
+        AuditMySite aims to automate the evaluation of as many objectively testable website quality
+        characteristics as possible.
+      </p>
+      <p>
+        Rather than relying exclusively on repetitive manual inspections, problems should be
+        identified systematically, documented clearly and integrated into existing development
+        workflows.
+      </p>
+      <p>
+        Machine-readable results and the growing capabilities of AI-assisted software development
+        make it possible not only to detect many of these issues automatically, but also to resolve
+        them with significantly less effort. Ideally, they are identified during development, before
+        they ever reach a published website.
+      </p>
+      <p>
+        The purpose is not to replace human expertise. It is to automate repetitive and
+        time-consuming work so that available resources can be directed towards tasks that
+        genuinely require human experience, judgement and individual decisions.
+      </p>
+      <p>
+        Automated testing cannot guarantee complete accessibility. It can, however, make a
+        meaningful contribution towards achieving it.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="A Holistic Approach to Website Quality">
+      <p>
+        Accessibility is at the heart of AuditMySite, but it is not the only characteristic of a
+        high-quality website.
+      </p>
+      <p>
+        Technical correctness, performance, security, mobile usability and well-structured
+        information all contribute to how effectively people can use digital services.
+      </p>
+      <p>
+        These aspects should not be considered in isolation. A resource-efficient website also
+        benefits people using older devices or limited internet connections. Well-structured
+        semantic markup improves both the machine readability of content and its accessibility
+        through assistive technologies.
+      </p>
+      <p>
+        AuditMySite therefore aims to look beyond individual testing categories and evaluate website
+        quality from multiple perspectives.
+      </p>
+    </Section>
+
+    <Section width="narrow" size="sub" title="An Open Contribution to a Better Web">
+      <p>
+        AuditMySite is neither the first nor the only tool for automated website quality
+        assessment. It is intended to be part of a broader ecosystem of open standards, tools,
+        shared knowledge and collaborative development.
+      </p>
+      <p>
+        Publishing it as an open-source project is a deliberate decision. Tools that can contribute
+        to improving the web should be available to as many people as possible, regardless of their
+        organisation's size, budget or technical environment.
+      </p>
+      <p>
+        Through AuditMySite and its related projects, my goal is to make a lasting contribution
+        towards a web where technical quality and digital accessibility are increasingly taken for
+        granted.
+      </p>
+      <p class="closing">
+        A better web is not created by new technologies alone, but by how responsibly we choose to
+        use them.
+      </p>
+      <p class="signature">
+        Jörn Seidel<br />
+        Developer of AuditMySite · CASOON
+      </p>
+    </Section>
+  </div>
+</Base>
+
+<style>
+  .page-head {
+    max-width: calc(760px + 48px);
+    margin: 0 auto;
+    padding: 40px 24px 24px;
+  }
+  .crumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .crumb li + li::before {
+    content: '/';
+    margin-right: 8px;
+  }
+  .crumb a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .crumb a:hover {
+    color: var(--heading);
+  }
+  .crumb [aria-current] {
+    color: var(--text);
+  }
+  h1 {
+    margin: 0 0 12px;
+    color: var(--heading);
+    font-size: clamp(28px, 3.4vw, 40px);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.65;
+  }
+  .prose p {
+    margin: 0 0 1em;
+    font-size: 17px;
+    line-height: 1.7;
+  }
+  .prose .closing {
+    margin-top: 1.5em;
+    color: var(--heading);
+    font-weight: 600;
+  }
+  .prose .signature {
+    color: var(--muted);
+  }
+</style>

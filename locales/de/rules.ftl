@@ -395,6 +395,10 @@ rule-motion-reduced-motion-ignored = Animationen ohne prefers-reduced-motion
     .user-impact = Nutzer mit vestibulären Störungen oder Photosensitivität können Bewegung nicht deaktivieren.
     .technical-impact = Stilregeln lösen Bewegung aus (eine Animation mit bewegten @keyframes oder einen Übergang einer Bewegungseigenschaft wie transform oder position) an Elementen, die es auf der Seite gibt, und werden unter @media (prefers-reduced-motion: reduce) nicht abgeschaltet, daher können Menschen mit Vestibularstörungen die Bewegung nicht vermeiden; als Prüfhinweis gemeldet.
 
+rule-motion-reduced-motion-running = Endlose Animation läuft trotz reduzierter Bewegung weiter
+    .user-impact = Nutzer, die ihr System auf weniger Bewegung eingestellt haben, zum Beispiel wegen vestibulärer Störungen oder Aufmerksamkeitsproblemen, bekommen trotzdem bewegte Inhalte, die sie nicht abschalten können.
+    .technical-impact = Bei emuliertem prefers-reduced-motion: reduce läuft an einem gerenderten Element weiterhin eine Animation mit endloser Wiederholung, und die Seite hat kein sichtbares Bedienelement, das zum Anhalten oder Stoppen beschriftet ist; typische Ursache sind per Skript erzeugte Elemente, die der Selektor der Reduce-Regel nicht trifft. Als Prüfhinweis gemeldet, weil ob die Bewegung wesentlich oder dekorativ ist, eine menschliche Entscheidung bleibt und eine Seite, die die Einstellung nur einmal beim Start liest, so gemessen wird, wie sie gestartet ist.
+
 rule-patterns-tooltip-unreferenced = Tooltip nicht vom auslösenden Element referenziert
     .user-impact = Screenreader-Nutzer erfahren den Tooltip-Text nie, weil nichts darauf verweist.
     .technical-impact = Ein Element mit role="tooltip" wird von keinem aria-describedby oder aria-labelledby referenziert, daher sagt die Hilfstechnik seinen Text für das auslösende Element nie an; als Best Practice gemeldet.

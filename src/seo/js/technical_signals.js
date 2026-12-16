@@ -11,7 +11,7 @@
         result.lang = document.documentElement.getAttribute('lang');
 
         // Robots meta
-        const robots = document.querySelector('meta[name="robots"]');
+        const robots = document.querySelector('meta[name="robots" i]');
         result.robots = robots ? robots.getAttribute('content') : null;
 
         // Hreflang
@@ -58,8 +58,8 @@
         // Excerpt from the main content where it is unambiguous and long
         // enough; header, navigation and consent texts otherwise make every
         // page look alike.
-        const mains = Array.from(document.querySelectorAll('main, [role="main"]'))
-            .filter(m => !m.parentElement || !m.parentElement.closest('main, [role="main"]'));
+        const mains = Array.from(document.querySelectorAll('main, [role="main" i]'))
+            .filter(m => !m.parentElement || !m.parentElement.closest('main, [role="main" i]'));
         const mainText = mains.length === 1 ? (mains[0].innerText || '').trim() : '';
         const useMain = mainText.length >= 200;
         result.textExcerpt = (useMain ? mainText : text).slice(0, 4000);
@@ -204,8 +204,8 @@
         const ogImageAltEl = document.querySelector('meta[property="og:image:alt"]');
         result.hasOgImage = !!ogImageEl;
         result.hasOgImageAlt = !!(ogImageAltEl && (ogImageAltEl.getAttribute('content') || '').trim());
-        const twitterImageEl = document.querySelector('meta[name="twitter:image"]');
-        const twitterImageAltEl = document.querySelector('meta[name="twitter:image:alt"]');
+        const twitterImageEl = document.querySelector('meta[name="twitter:image" i]');
+        const twitterImageAltEl = document.querySelector('meta[name="twitter:image:alt" i]');
         result.hasTwitterImage = !!twitterImageEl;
         result.hasTwitterImageAlt = !!(twitterImageAltEl && (twitterImageAltEl.getAttribute('content') || '').trim());
 
@@ -217,7 +217,7 @@
 
         const manifestEl = document.querySelector('link[rel~="manifest"][href]');
         result.webManifestUrl = manifestEl ? manifestEl.href : null;
-        const themeColorEl = document.querySelector('meta[name="theme-color"]');
+        const themeColorEl = document.querySelector('meta[name="theme-color" i]');
         result.themeColor = themeColorEl ? themeColorEl.getAttribute('content') : null;
         result.serviceWorkerSupported = 'serviceWorker' in navigator;
         result.serviceWorkerControlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);

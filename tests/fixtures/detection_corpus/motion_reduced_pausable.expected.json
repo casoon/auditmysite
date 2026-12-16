@@ -1,0 +1,9 @@
+{
+  "case": "motion_reduced_pausable",
+  "expectations": [
+    {
+      "rule_id": "motion/reduced-motion-running",
+      "verdict": "pass"
+    }
+  ]
+}

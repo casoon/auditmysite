@@ -172,7 +172,7 @@ jobs:
       security-events: write
     steps:
       - name: Install auditmysite
-        run: curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash
+        run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.sh | sh
       - name: Audit
         run: auditmysite https://staging.example.com -f sarif -o auditmysite.sarif --quiet --report-mode
       - name: Upload SARIF

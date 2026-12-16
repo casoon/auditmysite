@@ -91,7 +91,8 @@ const stop = 'Animation anhalten, als Text zeigen';
       label="Installationsweg"
       commands={[
         { label: 'Docker', command: 'docker run --rm ghcr.io/casoon/auditmysite https://example.com' },
-        { label: 'Installer', command: 'curl -fsSL https://raw.githubusercontent.com/casoon/auditmysite/main/install.sh | bash' },
+        { label: 'macOS / Linux', command: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.sh | sh" },
+        { label: 'Windows', command: 'powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/auditmysite/releases/latest/download/auditmysite-installer.ps1 | iex"' },
         { label: 'cargo', command: 'cargo install auditmysite' },
       ]}
     />
@@ -262,7 +263,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     lang="de"
     lead="Ohne lokales Chrome-Setup direkt per Docker testen, oder das lokale Binary installieren und auf eine URL richten. Die Dokumentation (englisch) beschreibt Batch-Modi, Baselines, Berichte und CI."
     steps={[
-      'Schnellster Einstieg: <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium ist enthalten). Oder lokal per <code>install.sh</code> bzw. <code>cargo install auditmysite</code> installieren.',
+      'Schnellster Einstieg: <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium ist enthalten). Oder lokal per Installer bzw. <code>cargo install auditmysite</code> installieren.',
       'Beim lokalen Binary <code>auditmysite browser detect</code> ausführen. Ohne System-Chrome lädt <code>auditmysite browser install</code> Chrome for Testing.',
       '<code>auditmysite &lt;url&gt;</code> für die Terminal-Übersicht, <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
     ]}
@@ -309,6 +310,14 @@ const stop = 'Animation anhalten, als Text zeigen';
         a: 'Ja. Mit einer Sitemap, einer URL-Datei oder einer Start-URL mit --crawl entsteht ein zusammengefasster Bericht mit Durchschnittswerten, Rangfolge und wiederkehrenden Problemen über alle Seiten. --per-page-reports -f json schreibt im selben Lauf stattdessen ein JSON pro Seite plus eine flache findings.jsonl.',
       },
     ]}
+  />
+
+  <Section
+    width="narrow"
+    size="sub"
+    title="Mehr als ein Audit-Tool"
+    lead="AuditMySite entstand aus der Überzeugung, dass technische Qualität und digitale Barrierefreiheit keine Frage des Budgets oder der Unternehmensgröße sein sollten. Durch offene Werkzeuge, automatisierte Prüfungen und moderne Entwicklungsprozesse möchte das Projekt dazu beitragen, das Internet zuverlässiger, effizienter und für möglichst alle Menschen zugänglich zu gestalten."
+    links={[{ label: 'Mehr über die Motivation hinter AuditMySite erfahren', href: url('de/motivation/') }]}
   />
 
   <Section

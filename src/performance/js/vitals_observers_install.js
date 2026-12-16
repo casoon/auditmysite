@@ -82,6 +82,21 @@
         window.__ams_cls_available = PerformanceObserver.supportedEntryTypes.includes('layout-shift');
     } catch(e) {}
 
+    // Long animation frames, raw: the scroll pass slices this list at
+    // its own start time. Chromium 123+; absent elsewhere.
+    window.__ams_loaf = window.__ams_loaf || [];
+    window.__ams_loaf_available = false;
+    try {
+        new PerformanceObserver(function(list) {
+            var entries = list.getEntries();
+            for (var i = 0; i < entries.length; i++) {
+                var e = entries[i];
+                window.__ams_loaf.push({ start: e.startTime, duration: e.duration, blocking: e.blockingDuration || 0 });
+            }
+        }).observe({ type: 'long-animation-frame', buffered: true });
+        window.__ams_loaf_available = PerformanceObserver.supportedEntryTypes.includes('long-animation-frame');
+    } catch(e) {}
+
     // INP via event-timing (#134) — captures real interaction durations
     window.__ams_inp = window.__ams_inp || 0;
     try {

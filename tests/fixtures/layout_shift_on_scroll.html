@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout shift only after scrolling</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; overflow-anchor: none; }
+  section { height: 600px; padding: 24px; box-sizing: border-box; border-bottom: 1px solid #ccc; }
+  .promo { height: 320px; background: #fde68a; padding: 24px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quiet during load</h1>
+  <section id="s0"><p>First screen. Nothing moves while the page loads.</p></section>
+  <section id="s1"><p>Second screen.</p></section>
+  <section id="s2"><p>Third screen: a promo box is inserted above this text once it is reached.</p></section>
+  <section id="s3"><p>Fourth screen.</p></section>
+  <section id="s4"><p>Fifth screen.</p></section>
+</main>
+<script>
+  // A late-inserted element above content that is already visible, after the
+  // user has scrolled: the layout shift happens only in a scroll pass.
+  var inserted = false;
+  window.addEventListener('scroll', function () {
+    if (inserted || window.scrollY < 700) return;
+    inserted = true;
+    var promo = document.createElement('div');
+    promo.className = 'promo';
+    promo.textContent = 'Promo';
+    var anchor = document.getElementById('s2');
+    anchor.parentNode.insertBefore(promo, anchor);
+  }, { passive: true });
+</script>
+</body>
+</html>
