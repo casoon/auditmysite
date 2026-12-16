@@ -558,7 +558,7 @@ async fn check_www_redirect(
     };
 
     let (status, redirects_to_primary) =
-        match follow_alternative(&client, &alternative, &primary_host).await {
+        match follow_alternative_retrying(&client, &alternative, &primary_host).await {
             Ok(outcome) => outcome,
             Err(e) => {
                 // The alternative host not answering is no measured status.
@@ -615,6 +615,26 @@ fn alternate_hop(
         Some(host) if host == primary_host => AlternateHop::Primary,
         Some(host) if Some(host) == current.host_str() => AlternateHop::Follow(target),
         _ => AlternateHop::Final,
+    }
+}
+
+/// Pause before the one retry of an alternative host that did not answer.
+const ALTERNATE_RETRY_PAUSE: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// `follow_alternative`, asked a second time after an error: one dropped
+/// connection or timeout must not stand as "the variant does not answer".
+async fn follow_alternative_retrying(
+    client: &reqwest::Client,
+    alternative: &str,
+    primary_host: &str,
+) -> std::result::Result<(u16, bool), reqwest::Error> {
+    match follow_alternative(client, alternative, primary_host).await {
+        Ok(outcome) => Ok(outcome),
+        Err(first) => {
+            tracing::debug!("alternate host {alternative} failed once, retrying: {first}");
+            tokio::time::sleep(ALTERNATE_RETRY_PAUSE).await;
+            follow_alternative(client, alternative, primary_host).await
+        }
     }
 }
 
@@ -1797,6 +1817,38 @@ pub(crate) mod counter_cases {
         );
     }
 
+    /// One dropped connection is retried; the second answer counts.
+    pub(crate) fn alternate_host_is_asked_twice() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            // First connection: dropped without an answer.
+            drop(listener.accept().unwrap());
+            // Second connection: a redirect onto the primary host.
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = stream.read(&mut buf);
+            stream
+                .write_all(
+                    b"HTTP/1.1 301 Moved Permanently\r\nLocation: http://primary.example/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .unwrap();
+        });
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap();
+        let outcome = block_on(follow_alternative_retrying(
+            &client,
+            &format!("http://127.0.0.1:{port}/"),
+            "primary.example",
+        ))
+        .expect("the second attempt answers");
+        assert_eq!(outcome, (301, true));
+        server.join().unwrap();
+    }
+
     /// The finding exists exactly for a recorded unanswered variant.
     pub(crate) fn unanswered_issue_follows_the_record() {
         let mut technical = TechnicalSeo::default();
@@ -1921,6 +1973,7 @@ pub(crate) mod counter_cases {
         www_redirect();
         alternate_host_variants();
         unanswered_alternate_host();
+        alternate_host_is_asked_twice();
         unanswered_issue_follows_the_record();
         alternate_hops();
         no_redirect_issue_by_status();
