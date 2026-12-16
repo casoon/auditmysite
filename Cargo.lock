@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "a11y-corpus"
 version = "0.0.0"
-source = "git+https://github.com/casoon/barrierlab?rev=f2de7c977c6c21140f5f34138b804edd20f79336#f2de7c977c6c21140f5f34138b804edd20f79336"
+source = "git+https://github.com/casoon/barrierlab?rev=bbdac47d110358df9237f69577bf5058ca6db234#bbdac47d110358df9237f69577bf5058ca6db234"
 dependencies = [
  "include_dir",
  "serde",
@@ -14,9 +14,9 @@ dependencies = [
 
 [[package]]
 name = "a11y-dom"
-version = "0.31.11"
+version = "0.31.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "867a1fa341e324b7e442ac7d750ebe360516042c350449df70e1e143e7427fb2"
+checksum = "c69f736e2b0298da93e13651101a2dc0cf95613f6b6d1c9e1fd6b278ea178374"
 
 [[package]]
 name = "a11y-perception"
@@ -29,18 +29,18 @@ dependencies = [
 
 [[package]]
 name = "a11y-report"
-version = "0.31.11"
+version = "0.31.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "478fd00c39ad5b7e872f0774cc2a6a7f1f84558589e922b0fb601ce5711d3701"
+checksum = "fa689c18902304e5374001b87ec6e86afeb12537dace914deba788b8d73acba3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-rules"
-version = "0.31.11"
+version = "0.31.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "875c34414344eb6d20073fb3626d414ffb20c6d2c979de274d9294572feb40f9"
+checksum = "3059c750845be8d94133041e8da593cdba66b5e26fa2d85667ea458578b5a4f9"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -50,9 +50,9 @@ dependencies = [
 
 [[package]]
 name = "accname"
-version = "0.31.11"
+version = "0.31.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cd0add7dcda39c0f49c3b91b337d101aac802714b9e3a66f15ee6187574d4a4"
+checksum = "4ac4b54c4f39bf83c9461fe889412d3900bdeedf48d0e6ed5df10bfcbbd96b17"
 dependencies = [
  "a11y-dom",
 ]
