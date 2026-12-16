@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVG text backdrop</title>
+<style>
+  body { margin: 0; background: #ffffff; color: #111111; font-family: sans-serif; }
+  main { padding: 16px; }
+  .card { background: #f0e2c3; max-width: 420px; padding: 8px; margin-bottom: 16px; }
+  svg { display: block; max-width: 100%; height: auto; }
+  .gone { opacity: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Illustration cards</h1>
+
+  <!-- Light text over a dark rect inside a light card: the backdrop of the
+       text is the rect (6.1:1), not the card (1.03:1). Which pixels lie behind
+       SVG text is not in the styles, so over a filled shape the contrast is
+       undetermined (a review), for the light text and for the dark text on
+       the same rect (1.28:1) alike. Invisible text is no text on screen. -->
+  <div class="card" aria-hidden="true">
+    <svg width="400" height="150" viewBox="0 0 400 150">
+      <rect x="0" y="0" width="400" height="150" fill="#5a4e38"></rect>
+      <text id="over-dark" x="10" y="35" fill="#eadfc6" font-size="22">Light on a dark shape</text>
+      <text id="over-dark-low" x="10" y="75" fill="#6a5e48" font-size="22">Dark on a dark shape</text>
+      <text id="invisible" class="gone" x="10" y="115" fill="#6a5e48" font-size="22">Invisible on a dark shape</text>
+    </svg>
+  </div>
+
+  <!-- No shape behind the text: the page is the backdrop, measured. -->
+  <svg role="img" aria-label="Contrast samples" width="400" height="80" viewBox="0 0 400 80">
+    <text id="plain-ok" x="10" y="30" fill="#111111" font-size="22">Dark on the page</text>
+    <text id="plain-low" x="10" y="65" fill="#e8e8e8" font-size="22">Light on the page</text>
+  </svg>
+</main>
+</body>
+</html>

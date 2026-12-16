@@ -1,0 +1,18 @@
+{
+  "case": "contrast_svg_text_backdrop",
+  "expectations": [
+    { "rule_id": "contrast/text-insufficient", "selector": "text#over-dark", "verdict": "pass" },
+    { "rule_id": "contrast/text-undetermined", "selector": "text#over-dark", "verdict": "needs_review" },
+    { "rule_id": "contrast/text-insufficient", "selector": "text#over-dark-low", "verdict": "pass" },
+    { "rule_id": "contrast/text-undetermined", "selector": "text#over-dark-low", "verdict": "needs_review" },
+    { "rule_id": "contrast/text-insufficient", "selector": "text#invisible", "verdict": "pass" },
+    { "rule_id": "contrast/text-undetermined", "selector": "text#invisible", "verdict": "pass" },
+    { "rule_id": "contrast/text-insufficient", "selector": "text#plain-ok", "verdict": "pass" },
+    { "rule_id": "contrast/text-undetermined", "selector": "text#plain-ok", "verdict": "pass" },
+    { "rule_id": "contrast/text-insufficient", "selector": "text#plain-low", "verdict": "violation" },
+    { "rule_id": "focus-visible", "selector": "root", "verdict": "needs_review" },
+    { "rule_id": "landmarks/banner-missing", "selector": "html", "verdict": "needs_review" },
+    { "rule_id": "landmarks/contentinfo-missing", "selector": "html", "verdict": "needs_review" },
+    { "rule_id": "landmarks/navigation-missing", "selector": "html", "verdict": "needs_review" }
+  ]
+}

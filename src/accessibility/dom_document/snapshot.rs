@@ -158,6 +158,68 @@ fn is_svg_text(name: &str) -> bool {
     matches!(name, "text" | "tspan" | "textPath")
 }
 
+/// SVG elements that paint a surface of their own.
+fn is_svg_shape(name: &str) -> bool {
+    matches!(
+        name,
+        "rect" | "circle" | "ellipse" | "path" | "polygon" | "polyline" | "image" | "use"
+    )
+}
+
+/// Per node: whether it is SVG text with a filled SVG shape behind it. Shapes
+/// paint in document order, so a shape earlier in the same outermost `svg`
+/// whose box overlaps the text lies behind it. The CSS box chain (the card
+/// around the `svg`) is then not the backdrop: the text is neither measured
+/// against it nor against a gradient or opacity layer built from it: its
+/// contrast is undetermined (a review hint, never a pass or a failure), the
+/// same semantics as barrierlab's static cascade. Shapes without a paint (`fill: none`, a fully transparent
+/// colour), invisible shapes and shapes without a layout box do not count;
+/// stroke-only shapes are no surface.
+fn svg_text_over_shapes(
+    values: &[Option<SnapshotValues>],
+    bounds: &[Option<Rect>],
+    parents: &[i64],
+    names: &[&str],
+) -> Vec<bool> {
+    let n = parents.len();
+    let mut result = vec![false; n];
+    // The outermost `svg` of each node, and the painted shapes seen so far per
+    // such root, in document order.
+    let mut root: Vec<Option<usize>> = vec![None; n];
+    let mut shapes: HashMap<usize, Vec<Rect>> = HashMap::new();
+    for i in 0..n {
+        let inherited = usize::try_from(parents[i])
+            .ok()
+            .filter(|p| *p < i)
+            .and_then(|p| root[p]);
+        root[i] = inherited.or((names[i] == "svg").then_some(i));
+        let (Some(svg), Some(v), Some(b)) = (root[i], &values[i], bounds[i]) else {
+            continue;
+        };
+        if b.is_empty() {
+            continue;
+        }
+        if is_svg_text(names[i]) {
+            result[i] = shapes
+                .get(&svg)
+                .is_some_and(|list| list.iter().any(|s| overlaps(*s, b)));
+        } else if is_svg_shape(names[i])
+            && v.get("visibility") != Some("hidden")
+            && v.get("opacity")
+                .and_then(|o| o.trim().parse::<f32>().ok())
+                .is_none_or(|o| o > 0.0)
+            && (names[i] == "image"
+                || match v.get("fill") {
+                    None | Some("none") => false,
+                    Some(fill) => parse_color(fill).is_none_or(|c| c.a > 0),
+                })
+        {
+            shapes.entry(svg).or_default().push(b);
+        }
+    }
+    result
+}
+
 const WHITE: Color = Color {
     r: 255,
     g: 255,
@@ -903,6 +965,7 @@ impl LayoutStyles {
                 })
                 .collect();
             let overlap = Overlap::new(&element_values, &bounds, parents, &names);
+            let over_shapes = svg_text_over_shapes(&element_values, &bounds, parents, &names);
             // Leisten über dem Fokus nur im Hauptdokument: Ein Frame hat
             // eigene Koordinaten und einen eigenen Scrollbereich.
             let hiding_bars = (document_index == 0)
@@ -922,8 +985,8 @@ impl LayoutStyles {
                 if types.get(i) != Some(&ELEMENT_NODE) {
                     continue;
                 }
-                let background =
-                    backdrop(i, &element_values, parents, &mut memo).filter(|_| !overlap.covers(i));
+                let background = backdrop(i, &element_values, parents, &mut memo)
+                    .filter(|_| !overlap.covers(i) && !over_shapes[i]);
                 let style = match &element_values[i] {
                     Some(v) => computed_style(
                         v.get("display").unwrap_or_default().to_string(),
@@ -940,7 +1003,11 @@ impl LayoutStyles {
                     ),
                     None => computed_style("none".to_string(), None, None),
                 };
-                let pairs = if overlap.covers(i) {
+                let pairs = if over_shapes[i] {
+                    // Needed, but not determinable: the shape behind the text
+                    // is unknown (empty pairs, as in barrierlab's cascade).
+                    Some(ColorPairs::default())
+                } else if overlap.covers(i) {
                     None
                 } else {
                     let text = element_values[i]
