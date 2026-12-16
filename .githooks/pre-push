@@ -43,7 +43,7 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   if printf '%s' "$base" | grep -Eq '^0+$'; then
     base=$(git merge-base origin/main "$local_sha" 2>/dev/null || true)
   fi
-  scope=$(BASE_SHA="$base" HEAD_SHA="$local_sha" EVENT_NAME=push "$REPO_ROOT/scripts/quick-ci-scope.sh" 2>/dev/null || echo "rust=true")
+  scope=$(BASE_SHA="$base" HEAD_SHA="$local_sha" EVENT_NAME=push bash "$REPO_ROOT/scripts/quick-ci-scope.sh" 2>/dev/null || echo "rust=true")
   if [ "$scope" != "rust=false" ]; then
     docs_only=0
   fi
