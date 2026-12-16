@@ -118,6 +118,7 @@ pub(super) const SNAPSHOT_STYLES: &[&str] = &[
     "scroll-padding-top",
     "pointer-events",
     "text-shadow",
+    "fill",
 ];
 
 /// Die Werte eines Layout-Objekts in der Reihenfolge von [`SNAPSHOT_STYLES`].
@@ -128,6 +129,33 @@ impl SnapshotValues {
         let i = SNAPSHOT_STYLES.iter().position(|p| *p == property)?;
         self.0.get(i)?.as_deref()
     }
+
+    /// Makes `fill` the text paint of an SVG text element: the colour the
+    /// glyphs are drawn with, replacing `color`, which SVG text ignores. A
+    /// `fill` that is no plain colour (`none`, a `url(#gradient)` paint
+    /// server) leaves the paint undetermined, not guessed.
+    fn paint_with_fill(&mut self) {
+        let (Some(at), Some(fill)) = (
+            SNAPSHOT_STYLES
+                .iter()
+                .position(|p| *p == "-webkit-text-fill-color"),
+            self.get("fill").map(str::to_string),
+        ) else {
+            return;
+        };
+        let plain = parse_color(&fill).is_some();
+        self.0[at] = Some(if plain {
+            fill
+        } else {
+            "rgba(0, 0, 0, 0)".to_string()
+        });
+    }
+}
+
+/// The text content elements of SVG, which the snapshot names in lower case
+/// (HTML elements come upper case).
+fn is_svg_text(name: &str) -> bool {
+    matches!(name, "text" | "tspan" | "textPath")
 }
 
 const WHITE: Color = Color {
@@ -265,7 +293,9 @@ fn overlaps(a: Rect, b: Rect) -> bool {
 /// den des Textelements überschneidet, das etwas malt — eine deckende
 /// Hintergrundfarbe, ein Hintergrundbild oder ein `<img>`, `<picture>`,
 /// `<video>`, `<canvas>` irgendwo darunter — und bei dem einer von beiden
-/// absolut oder fest positioniert ist, sie also übereinanderliegen können:
+/// absolut, fest oder klebend (`sticky`) positioniert ist, sie also
+/// übereinanderliegen können (#1304: der klebende Kopfbereich über der dunklen,
+/// ebenfalls klebenden Bühne):
 /// das positionierte Aufmacherbild hinter einer Überschrift (wetter.com
 /// `h4.newsCarousel__headline`) wie der absolut positionierte Bildnachweis
 /// über dem Bild im Fluss (spiegel.de `figcaption > p`). Welches von beiden
@@ -286,7 +316,7 @@ struct Overlap<'s> {
     bounds: &'s [Option<Rect>],
     parents: &'s [i64],
     children: Vec<Vec<usize>>,
-    /// Je Knoten, ob er absolut oder fest positioniert ist.
+    /// Je Knoten, ob er absolut, fest oder klebend positioniert ist.
     lifted: Vec<bool>,
     /// Je Knoten, ob er sichtbar ist und etwas malt, er selbst oder darunter.
     paints: Vec<bool>,
@@ -309,9 +339,9 @@ impl<'s> Overlap<'s> {
         }
         let lifted = (0..n)
             .map(|i| {
-                values[i]
-                    .as_ref()
-                    .is_some_and(|v| matches!(v.get("position"), Some("absolute" | "fixed")))
+                values[i].as_ref().is_some_and(|v| {
+                    matches!(v.get("position"), Some("absolute" | "fixed" | "sticky"))
+                })
             })
             .collect();
         // Ganz durchsichtig (`opacity: 0` am Knoten oder einem Vorfahren): Er
@@ -776,13 +806,32 @@ impl LayoutStyles {
                 };
                 if slot.is_none() {
                     if let Some(values) = document.layout.styles.get(layout_index) {
-                        let values = SnapshotValues(
+                        let mut values = SnapshotValues(
                             values
                                 .inner()
                                 .iter()
                                 .map(|v| string(*v.inner()).cloned())
                                 .collect(),
                         );
+                        // SVG text is painted with `fill`, not `color` (#1305). A
+                        // text node carries the values of its parent element.
+                        let owner = if types.get(node_index) == Some(&ELEMENT_NODE) {
+                            Some(node_index)
+                        } else {
+                            parents
+                                .get(node_index)
+                                .and_then(|p| usize::try_from(*p).ok())
+                        };
+                        let owner_name = owner.and_then(|o| {
+                            nodes
+                                .node_name
+                                .as_ref()
+                                .and_then(|n| n.get(o))
+                                .and_then(|v| string(*v.inner()))
+                        });
+                        if owner_name.is_some_and(|n| is_svg_text(n)) {
+                            values.paint_with_fill();
+                        }
                         bounds[node_index] =
                             document.layout.bounds.get(layout_index).and_then(rect);
                         client[node_index] = rect_at(&document.layout.client_rects, layout_index);

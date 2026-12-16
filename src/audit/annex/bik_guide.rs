@@ -406,11 +406,7 @@ mod tests {
     }
 
     fn seo_issue(issue_type: &str) -> SeoIssue {
-        SeoIssue {
-            issue_type: issue_type.into(),
-            message: "test message".into(),
-            severity: Severity::Low,
-        }
+        SeoIssue::new(issue_type.into(), "test message".into(), Severity::Low)
     }
 
     #[test]

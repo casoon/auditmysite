@@ -101,6 +101,7 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     &crate::performance::vitals::FCP,
     &crate::performance::vitals::CLS,
     &crate::performance::vitals::TBT,
+    &crate::performance::vitals::SCROLL_PASS,
     &crate::audit::catalog::performance::CONTENT_WEIGHT,
     &crate::audit::catalog::performance::RENDER_BLOCKING,
     &crate::audit::catalog::performance::THIRD_PARTY,
@@ -304,6 +305,10 @@ mod tests {
             ("performance.fcp", crate::performance::vitals::counter_cases),
             ("performance.cls", crate::performance::vitals::counter_cases),
             ("performance.tbt", crate::performance::vitals::counter_cases),
+            (
+                "performance.scroll_pass",
+                crate::performance::vitals::counter_cases,
+            ),
             (
                 "performance.content_weight",
                 crate::performance::content_weight::counter_cases,

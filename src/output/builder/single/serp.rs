@@ -3,7 +3,7 @@ use crate::output::localized::is_english;
 use crate::output::report_model::{PageHealthPresentation, SerpPresentation};
 use crate::seo::page_health::{
     html_validation_check_text, html_validation_detail_text, html_validator_delegated_text,
-    html_validator_executed_text,
+    html_validator_executed_text, HtmlValidationKind,
 };
 
 use super::super::helpers::yes_no;
@@ -88,12 +88,13 @@ pub(super) fn build_page_health_presentation(
     let html_issues: Vec<(String, u32, String, String)> = ph
         .html_issues
         .iter()
-        .map(|i| {
+        .filter_map(|i| Some((i, HtmlValidationKind::of(i)?, i.count?)))
+        .map(|(i, kind, count)| {
             (
-                html_validation_check_text(i.kind, en),
-                i.count,
-                i.severity.clone(),
-                html_validation_detail_text(i.kind, i.count, &i.samples, en),
+                html_validation_check_text(kind, en),
+                count,
+                i.severity.as_str().to_string(),
+                html_validation_detail_text(kind, count, &i.samples, en),
             )
         })
         .collect();

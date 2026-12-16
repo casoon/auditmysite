@@ -213,11 +213,11 @@ fn interactive(kind: InteractiveFindingKind, count: u32) -> InteractiveFinding {
 }
 
 fn seo_issue(issue_type: &str) -> SeoIssue {
-    SeoIssue {
-        issue_type: issue_type.into(),
-        message: "Fixture message.".into(),
-        severity: TaxonomySeverity::Low,
-    }
+    SeoIssue::new(
+        issue_type.into(),
+        "Fixture message.".into(),
+        TaxonomySeverity::Low,
+    )
 }
 
 fn assessment(kind: &str, criterion: &str) -> AccessibilityAssessment {

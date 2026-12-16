@@ -47,14 +47,23 @@ pub fn build_sr_audit_report(
 ) -> SrAuditReport {
     let i18n = I18n::new("en").expect("english locale parses");
     let reading_items = linearize(tree);
-    let navigation_views = navigation_views(&reading_items);
+    let all_views = navigation_views(&reading_items);
+    // The parts of a native control belong to the browser, not the page
+    // (#1315): they stay in the reading sequence, but no check judges them.
+    let internals = native_control_internals(tree);
+    let page_items: Vec<ReadingItem> = reading_items
+        .iter()
+        .filter(|item| !internals.contains(&item.node_id))
+        .cloned()
+        .collect();
+    let page_views = navigation_views(&page_items);
     let has_disclosure_menu_pattern =
         pattern_analysis.is_some_and(|patterns| patterns.has_recognized("DisclosureMenu"));
     // Detection uses the page/run language so generic link-text stopwords match;
     // messages are baked in canonical English for the language-neutral struct.
     let issues = analyze_reading_sequence(
-        &reading_items,
-        &navigation_views,
+        &page_items,
+        &page_views,
         detect_locale,
         true,
         has_disclosure_menu_pattern,
@@ -62,8 +71,8 @@ pub fn build_sr_audit_report(
     // The same analysis in German: detection does not depend on the message
     // language, so the issues line up one to one with the English ones.
     let issues_de = analyze_reading_sequence(
-        &reading_items,
-        &navigation_views,
+        &page_items,
+        &page_views,
         detect_locale,
         false,
         has_disclosure_menu_pattern,
@@ -73,7 +82,7 @@ pub fn build_sr_audit_report(
         .zip(&issues_de)
         .map(|(en, de)| (en.message.clone(), de.message.clone()))
         .collect();
-    let audit_quality = detect_audit_quality(reading_items.len(), &navigation_views);
+    let audit_quality = detect_audit_quality(reading_items.len(), &all_views);
     let bfsg_compliance = bfsg_compliance(&issues, reading_items.len(), audit_quality);
     let reading_sequence = reading_items
         .iter()
@@ -94,19 +103,60 @@ pub fn build_sr_audit_report(
             total_announced_nodes: reading_items.len(),
             tab_stops: reading_items.iter().filter(|item| item.tab_stop).count(),
             bfsg_violations: bfsg_compliance.violations.len(),
-            name_quality_score: name_quality_score(&reading_items, detect_locale),
-            landmark_quality_score: landmark_quality_score(&navigation_views),
-            heading_quality_score: heading_quality_score(&navigation_views),
+            name_quality_score: name_quality_score(&page_items, detect_locale),
+            landmark_quality_score: landmark_quality_score(&all_views),
+            heading_quality_score: heading_quality_score(&all_views),
             quality_score_context: QualityScoreContext::default(),
             audit_quality,
         },
         reading_sequence,
-        navigation_views,
+        navigation_views: all_views,
         issues,
         bfsg_compliance,
         excluded_node_ids: Default::default(),
         localized_texts,
     }
+}
+
+/// Roles Chrome gives a native control whose parts it builds in a
+/// user-agent shadow root: the picker button and the day/month/year fields of
+/// a date or time input, the colour well, the media controls of `<video>` and
+/// `<audio>`. Chrome names these parts itself, sometimes twice ("Tag Tag",
+/// "Datumsauswahl anzeigen Datumsauswahl anzeigen"), and no author can
+/// change them (#1315). The DOM rules leave user-agent shadow roots out for
+/// the same reason (`dom_document::tree`, #690).
+const NATIVE_CONTROL_ROLES: &[&str] = &[
+    "Date",
+    "DateTime",
+    "InputTime",
+    "ColorWell",
+    "Video",
+    "Audio",
+];
+
+/// Node ids below a native control (see [`NATIVE_CONTROL_ROLES`]); the
+/// control itself is the page's and is not among them.
+fn native_control_internals(tree: &AXTree) -> std::collections::HashSet<String> {
+    tree.iter_all()
+        .filter(|node| {
+            let mut parent = node.parent_id.as_deref();
+            while let Some(id) = parent {
+                let Some(ancestor) = tree.get_node(id) else {
+                    break;
+                };
+                if ancestor
+                    .role
+                    .as_deref()
+                    .is_some_and(|role| NATIVE_CONTROL_ROLES.contains(&role))
+                {
+                    return true;
+                }
+                parent = ancestor.parent_id.as_deref();
+            }
+            false
+        })
+        .map(|node| node.node_id.clone())
+        .collect()
 }
 
 impl SrAuditReport {
@@ -336,6 +386,7 @@ fn bfsg_compliance(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessibility::AXNode;
     use crate::screen_reader::navigator::navigation_views;
     use crate::screen_reader::ReadingItem;
     use crate::wcag::coverage::Determination;
@@ -515,6 +566,53 @@ mod tests {
         // A confirmed violation stays one, even on an incomplete tree.
         let walled = bfsg_compliance(&[issue("4.1.2")], 12, SrAuditQuality::ConsentWallSuspected);
         assert_eq!(walled.verdict, BfsgVerdict::ViolationsFound);
+    }
+
+    fn ax(id: &str, role: &str, name: Option<&str>, parent: Option<&str>, kids: &[&str]) -> AXNode {
+        AXNode {
+            node_id: id.to_string(),
+            role: Some(role.to_string()),
+            name: name.map(str::to_string),
+            parent_id: parent.map(str::to_string),
+            child_ids: kids.iter().map(|k| k.to_string()).collect(),
+            ..AXNode::default()
+        }
+    }
+
+    /// #1315: Chrome names the picker button of a date input itself, twice
+    /// ("Datumsauswahl anzeigen Datumsauswahl anzeigen"). The button stays in
+    /// the reading sequence, but no check reports it; a doubled name the page
+    /// wrote is still reported.
+    #[test]
+    fn parts_of_a_native_control_are_not_judged() {
+        let tree = AXTree::from_nodes(vec![
+            ax("1", "RootWebArea", Some("Zeit"), None, &["2"]),
+            ax("2", "main", None, Some("1"), &["3", "6"]),
+            ax("3", "Date", Some("Datum"), Some("2"), &["4"]),
+            ax("4", "none", None, Some("3"), &["5"]),
+            ax(
+                "5",
+                "button",
+                Some("Datumsauswahl anzeigen Datumsauswahl anzeigen"),
+                Some("4"),
+                &[],
+            ),
+            ax("6", "link", Some("Kontakt Kontakt"), Some("2"), &[]),
+        ]);
+        let report =
+            build_sr_audit_report("https://x.test/", chrono::Utc::now(), &tree, "de", None);
+
+        let flagged: Vec<_> = report
+            .issues
+            .iter()
+            .flat_map(|issue| &issue.affected_node_ids)
+            .collect();
+        assert!(!flagged.contains(&&"5".to_string()), "{:?}", report.issues);
+        assert!(flagged.contains(&&"6".to_string()), "{:?}", report.issues);
+        assert!(report
+            .reading_sequence
+            .iter()
+            .any(|announced| announced.item.node_id == "5"));
     }
 
     /// The full builder on an empty accessibility tree: not evaluated.

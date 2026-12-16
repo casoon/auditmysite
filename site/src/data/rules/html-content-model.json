@@ -17,7 +17,7 @@
       "outcome": "automatic",
       "source": "WCAG 2.2 SC 1.3.1 Info and Relationships; HTML content models: §4.4.5 ul, §4.4.6 ol, §4.4.9 dl, §4.9 tabular data, §4.10.7 select, §4.10.15 fieldset",
       "applicability": "The served HTML of the page, where it contains structural containers whose content model AT relies on (dl, table and its sections, ul/ol, select/optgroup, fieldset).",
-      "expectation": "Fails for every content-model violation that occurs inside such a container in\nthe served markup, e.g. a div as a child of ul. The browser repairs or absorbs\nsuch markup, so the accessibility tree can look valid while the structure is\nbroken. Allowed wrappers pass (div grouping dt/dd in dl), and so does a\nwell-formed table. Selector is the container's tag.",
+      "expectation": "Fails for every content-model violation among the children of such a container\nin the served markup (the container itself, a table row or colgroup, or the div\ngrouping dt/dd in a dl), e.g. a div as a child of ul. The browser repairs or\nabsorbs such markup, so the accessibility tree can look valid while the\nstructure is broken. Allowed wrappers pass (div grouping dt/dd in dl), and so\ndoes a well-formed table. A defect further down, inside an li or a td (e.g. a\nsource without srcset in a picture), concerns another element's content model\nand is no violation of the container. Selector is the container's tag.",
       "method": "pipeline",
       "capabilities": [
         "network"

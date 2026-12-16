@@ -5,6 +5,7 @@
 //! redirect detection, www/non-www consolidation, and basic HTML validation.
 
 use super::issue::SeoIssue;
+use crate::taxonomy::Severity;
 use chromiumoxide::Page;
 use fluent_bundle::FluentValue;
 use serde::{Deserialize, Serialize};
@@ -81,7 +82,7 @@ pub struct PageHealthAnalysis {
     /// Nested interactive elements (button inside button, a inside a)
     pub nested_interactive_count: u32,
     /// Structured list of HTML validation findings
-    pub html_issues: Vec<HtmlValidationIssue>,
+    pub html_issues: Vec<SeoIssue>,
     /// Status of HTML5 validation in the SEO view. `"delegated"`: it runs in
     /// the HTML conformance module (`html_conform`, #724). `"executed"`,
     /// `"skipped"` and `"failed"` come from reports written before that.
@@ -291,9 +292,9 @@ pub struct UrlCanonicalizationCheck {
     pub http_to_https_missing: Option<bool>,
 }
 
-/// Canonical kind of an HTML validation finding (#406).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+/// Kind of an HTML validation issue: its `issue_type` and the key of its
+/// texts (#406).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HtmlValidationKind {
     DuplicateIds,
     ImagesWithoutAlt,
@@ -301,36 +302,55 @@ pub enum HtmlValidationKind {
     EmptyHeadings,
     NestedInteractive,
     /// No longer produced: html5ever parse errors of the serialized live DOM
-    /// were a subset of `html_conform` (#724). Kept so stored reports load.
+    /// were a subset of `html_conform` (#724). Kept so stored reports render.
     ParseErrors,
 }
 
-/// A single HTML validation finding. `check` and `detail` are canonical
-/// English; the PDF re-derives them from `kind`, `count` and `samples` via
-/// [`html_validation_check_text`] / [`html_validation_detail_text`] (#406).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(try_from = "HtmlValidationIssueWire")]
-pub struct HtmlValidationIssue {
-    pub kind: HtmlValidationKind,
-    pub check: String,
-    pub count: u32,
-    pub severity: String,
-    pub detail: String,
-    /// Raw values behind `detail`: duplicate-ID samples or the first parse errors.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub samples: Vec<String>,
+impl HtmlValidationKind {
+    const ALL: [Self; 6] = [
+        Self::DuplicateIds,
+        Self::ImagesWithoutAlt,
+        Self::TablesWithoutHeaders,
+        Self::EmptyHeadings,
+        Self::NestedInteractive,
+        Self::ParseErrors,
+    ];
+
+    /// The `issue_type` of an issue of this kind.
+    pub fn issue_type(self) -> &'static str {
+        match self {
+            Self::DuplicateIds => "duplicate_ids",
+            Self::ImagesWithoutAlt => "images_without_alt",
+            Self::TablesWithoutHeaders => "tables_without_headers",
+            Self::EmptyHeadings => "empty_headings",
+            Self::NestedInteractive => "nested_interactive",
+            Self::ParseErrors => "parse_errors",
+        }
+    }
+
+    /// The kind of an HTML validation issue, `None` for any other issue.
+    pub fn of(issue: &SeoIssue) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.issue_type() == issue.issue_type)
+    }
 }
 
-impl HtmlValidationIssue {
-    pub fn new(kind: HtmlValidationKind, count: u32, severity: &str, samples: Vec<String>) -> Self {
-        Self {
-            kind,
-            check: html_validation_check_text(kind, true),
-            count,
-            severity: severity.to_string(),
-            detail: html_validation_detail_text(kind, count, &samples, true),
-            samples,
-        }
+/// An HTML validation issue: an [`SeoIssue`] with the number of affected
+/// elements and, for duplicate ids, examples. The stored message is the
+/// canonical English detail; the PDF re-derives check and detail via
+/// [`html_validation_check_text`] / [`html_validation_detail_text`] (#406).
+pub fn html_validation_issue(
+    kind: HtmlValidationKind,
+    count: u32,
+    severity: Severity,
+    samples: Vec<String>,
+) -> SeoIssue {
+    let message = html_validation_detail_text(kind, count, &samples, true);
+    SeoIssue {
+        count: Some(count),
+        samples,
+        ..SeoIssue::new(kind.issue_type().to_string(), message, severity)
     }
 }
 
@@ -420,65 +440,6 @@ pub fn html_validator_delegated_text(en: bool) -> String {
 /// `page-health-html-validator-executed` message).
 pub fn html_validator_executed_text(en: bool) -> String {
     crate::i18n::text("page-health-html-validator-executed", en)
-}
-
-/// Serialized shape of [`HtmlValidationIssue`]. Cache entries written before
-/// the #406 fix (same `v1.6.0` cache directory) carry German `check`/`detail`
-/// and no `kind`; they are mapped back to kind + samples here.
-#[derive(Deserialize)]
-struct HtmlValidationIssueWire {
-    #[serde(default)]
-    kind: Option<HtmlValidationKind>,
-    check: String,
-    count: u32,
-    severity: String,
-    detail: String,
-    #[serde(default)]
-    samples: Vec<String>,
-}
-
-impl TryFrom<HtmlValidationIssueWire> for HtmlValidationIssue {
-    type Error = String;
-
-    fn try_from(w: HtmlValidationIssueWire) -> std::result::Result<Self, Self::Error> {
-        if let Some(kind) = w.kind {
-            return Ok(Self {
-                kind,
-                check: w.check,
-                count: w.count,
-                severity: w.severity,
-                detail: w.detail,
-                samples: w.samples,
-            });
-        }
-        let kind = [
-            HtmlValidationKind::DuplicateIds,
-            HtmlValidationKind::ImagesWithoutAlt,
-            HtmlValidationKind::TablesWithoutHeaders,
-            HtmlValidationKind::EmptyHeadings,
-            HtmlValidationKind::NestedInteractive,
-            HtmlValidationKind::ParseErrors,
-        ]
-        .into_iter()
-        .find(|k| html_validation_check_text(*k, false) == w.check)
-        .ok_or_else(|| format!("unknown legacy HTML validation check: {}", w.check))?;
-        let samples = match kind {
-            HtmlValidationKind::DuplicateIds => w
-                .detail
-                .split_once(" (z.B. ")
-                .and_then(|(_, rest)| rest.strip_suffix(')'))
-                .map(|list| list.split(", ").map(str::to_string).collect())
-                .unwrap_or_default(),
-            HtmlValidationKind::ParseErrors => w
-                .detail
-                .split(" | ")
-                .filter(|part| !(part.starts_with('+') && part.ends_with(" weitere")))
-                .map(str::to_string)
-                .collect(),
-            _ => Vec::new(),
-        };
-        Ok(Self::new(kind, w.count, &w.severity, samples))
-    }
 }
 
 /// Maps the pre-#406 German "executed" detail of cached reports to English.
@@ -966,23 +927,23 @@ mod tests {
         let issues = build_html_issues(&analysis, &parsed);
 
         assert!(issues.iter().any(|i| {
-            i.kind == HtmlValidationKind::DuplicateIds
-                && i.count == 2
+            i.issue_type == HtmlValidationKind::DuplicateIds.issue_type()
+                && i.count == Some(2)
                 && i.samples == ["hero", "cta-button"]
-                && i.detail == "2 (e.g. hero, cta-button)"
+                && i.message == "2 (e.g. hero, cta-button)"
         }));
-        assert!(issues
-            .iter()
-            .any(|i| i.kind == HtmlValidationKind::ImagesWithoutAlt && i.count == 3));
-        assert!(issues
-            .iter()
-            .any(|i| i.kind == HtmlValidationKind::TablesWithoutHeaders && i.count == 1));
-        assert!(issues
-            .iter()
-            .any(|i| i.kind == HtmlValidationKind::EmptyHeadings && i.count == 2));
-        assert!(issues
-            .iter()
-            .any(|i| i.kind == HtmlValidationKind::NestedInteractive && i.count == 1));
+        assert!(issues.iter().any(|i| i.issue_type
+            == HtmlValidationKind::ImagesWithoutAlt.issue_type()
+            && i.count == Some(3)));
+        assert!(issues.iter().any(|i| i.issue_type
+            == HtmlValidationKind::TablesWithoutHeaders.issue_type()
+            && i.count == Some(1)));
+        assert!(issues.iter().any(|i| i.issue_type
+            == HtmlValidationKind::EmptyHeadings.issue_type()
+            && i.count == Some(2)));
+        assert!(issues.iter().any(|i| i.issue_type
+            == HtmlValidationKind::NestedInteractive.issue_type()
+            && i.count == Some(1)));
     }
 
     const ALL_HTML_VALIDATION_KINDS: [HtmlValidationKind; 6] = [
@@ -1019,41 +980,6 @@ mod tests {
                 assert!(!text.contains(word), "German word in EN text: {text}");
             }
         }
-    }
-
-    #[test]
-    fn legacy_german_html_issues_deserialize_to_canonical_english() {
-        let legacy = json!([
-            {"check": "Doppelte IDs", "count": 2, "severity": "medium",
-             "detail": "2 (z.B. hero-swiper, webshop-widget)"},
-            {"check": "Doppelte IDs", "count": 1, "severity": "medium", "detail": "1 gefunden"},
-            {"check": "HTML5-Parsing-Fehler", "count": 40, "severity": "high",
-             "detail": "No <p> tag to close | Unexpected token | No <p> tag to close | +37 weitere"},
-            {"check": "Leere Überschriften", "count": 10, "severity": "medium",
-             "detail": "10 leere h1–h6 Elemente"}
-        ]);
-        let issues: Vec<HtmlValidationIssue> = serde_json::from_value(legacy.clone()).unwrap();
-
-        assert_eq!(issues[0].kind, HtmlValidationKind::DuplicateIds);
-        assert_eq!(issues[0].check, "Duplicate IDs");
-        assert_eq!(issues[0].detail, "2 (e.g. hero-swiper, webshop-widget)");
-        assert_eq!(issues[1].detail, "1 found");
-        assert_eq!(issues[2].kind, HtmlValidationKind::ParseErrors);
-        assert_eq!(issues[2].samples.len(), 3);
-        assert_eq!(issues[3].check, "Empty headings");
-        // The German presentation reproduces the legacy text exactly.
-        for (issue, old) in issues.iter().zip(legacy.as_array().unwrap()) {
-            assert_eq!(html_validation_check_text(issue.kind, false), old["check"]);
-            assert_eq!(
-                html_validation_detail_text(issue.kind, issue.count, &issue.samples, false),
-                old["detail"]
-            );
-        }
-        // Round trip through the new shape is lossless.
-        let again: Vec<HtmlValidationIssue> =
-            serde_json::from_value(serde_json::to_value(&issues).unwrap()).unwrap();
-        assert_eq!(again[2].samples, issues[2].samples);
-        assert_eq!(again[0].detail, issues[0].detail);
     }
 
     #[test]

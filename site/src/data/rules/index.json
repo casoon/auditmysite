@@ -5,9 +5,9 @@
       "domain": "wcag",
       "label": "WCAG rules",
       "automatic": 80,
-      "hint_only": 80,
+      "hint_only": 81,
       "manual": 13,
-      "total": 173
+      "total": 174
     },
     {
       "domain": "security",
@@ -20,10 +20,10 @@
     {
       "domain": "schema",
       "label": "Structured data",
-      "automatic": 12,
+      "automatic": 23,
       "hint_only": 5,
       "manual": 0,
-      "total": 17
+      "total": 28
     },
     {
       "domain": "libraries",
@@ -34,7 +34,7 @@
       "total": 8
     }
   ],
-  "total": 212,
+  "total": 224,
   "rules": [
     {
       "id": "display/text-hidden",
@@ -615,6 +615,14 @@
     {
       "id": "motion/infinite-animation",
       "title": "Check that endless motion can be paused, stopped or hidden",
+      "domain": "wcag",
+      "outcome": "hint-only",
+      "criterion": "2.2.2",
+      "level": "A"
+    },
+    {
+      "id": "motion/reduced-motion-running",
+      "title": "Endless animation keeps running under reduced motion",
       "domain": "wcag",
       "outcome": "hint-only",
       "criterion": "2.2.2",
@@ -1499,6 +1507,36 @@
       "outcome": "automatic"
     },
     {
+      "id": "seo.schema.schema_rule_missing_collection_page",
+      "title": "Collection Page: missing recommended properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_course_list",
+      "title": "Course List: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_creative_work",
+      "title": "Creative Work: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_discussion_forum",
+      "title": "Discussion Forum: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_employer_aggregate_rating",
+      "title": "Employer Aggregate Rating: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
       "id": "seo.schema.schema_rule_missing_event",
       "title": "Event: missing required properties",
       "domain": "schema",
@@ -1507,6 +1545,12 @@
     {
       "id": "seo.schema.schema_rule_missing_faq",
       "title": "FAQ: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_image_metadata",
+      "title": "Image Metadata: missing required properties",
       "domain": "schema",
       "outcome": "automatic"
     },
@@ -1541,6 +1585,12 @@
       "outcome": "hint-only"
     },
     {
+      "id": "seo.schema.schema_rule_missing_paywalled_content",
+      "title": "Paywalled Content: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
       "id": "seo.schema.schema_rule_missing_person",
       "title": "Person: missing recommended properties",
       "domain": "schema",
@@ -1559,14 +1609,38 @@
       "outcome": "automatic"
     },
     {
+      "id": "seo.schema.schema_rule_missing_qa_page",
+      "title": "Q&A Page: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
       "id": "seo.schema.schema_rule_missing_recipe",
       "title": "Recipe: missing required properties",
       "domain": "schema",
       "outcome": "automatic"
     },
     {
+      "id": "seo.schema.schema_rule_missing_review_snippet",
+      "title": "Review Snippet: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_service",
+      "title": "Service: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
       "id": "seo.schema.schema_rule_missing_software_application",
       "title": "Software Application: missing required properties",
+      "domain": "schema",
+      "outcome": "automatic"
+    },
+    {
+      "id": "seo.schema.schema_rule_missing_software_source_code",
+      "title": "Software Source Code: missing required properties",
       "domain": "schema",
       "outcome": "automatic"
     },

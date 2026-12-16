@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tab order: identical deep cards</title></head>
+<body>
+<!-- Teaser cards of the same build whose links sit more than six levels below
+     the element that tells the cards apart. The tab sequence follows the DOM;
+     a selector cut after six levels gives every card link the same path. -->
+<a href="#main">Skip to content</a>
+<main id="main">
+  <h1>Cards</h1>
+  <div class="grid">
+    <div class="card"><div><div><div><div><div><div><a href="/one">One</a></div></div></div></div></div></div></div>
+    <div class="card"><div><div><div><div><div><div><a href="/two">Two</a></div></div></div></div></div></div></div>
+    <div class="card"><div><div><div><div><div><div><a href="/three">Three</a></div></div></div></div></div></div></div>
+  </div>
+  <button id="done" type="button">Done</button>
+</main>
+</body>
+</html>

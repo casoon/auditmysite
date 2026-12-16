@@ -107,6 +107,7 @@ src/
 │       ├── headings.rs           # 2.4.6
 │       ├── target_size_minimum.rs # 2.5.8
 │       ├── display_modes.rs      # display/* checks of the data-display convention that need the running page (#653, best-practice); the static ones are shared (viz/*, #699)
+│       ├── reduced_motion_running.rs # motion/reduced-motion-running: endless animations still running with prefers-reduced-motion emulated (best-practice, 2.2.2); embedded script js/reduced_motion_running.js
 │       └── ... (registered in rules/mod.rs)
 │
 ├── display/             # Display modes (#653): --display pre-navigation setup (localStorage.display,
@@ -361,7 +362,7 @@ src/
 │   └── advisories.json  # Versioned advisory data read by vulnerable_libs (validated on load)
 │
 ├── performance/         # Core Web Vitals, render-blocking, content weight
-│   ├── mod.rs, vitals.rs
+│   ├── mod.rs, vitals.rs # Web vitals and the post-load scroll pass (CLS, long frames; js/scroll_pass.js)
 │   ├── animations.rs    # Non-composited animation detection
 │   ├── coverage.rs      # Unused JS/CSS detection via CDP Coverage API
 │   ├── critical_chain.rs # Critical request chain analysis
@@ -370,8 +371,8 @@ src/
 │   └── third_party.rs   # Third-party resource attribution per origin
 │
 ├── seo/                 # Meta, headings, schema, social, technical SEO
-│   ├── mod.rs
-│   ├── issue.rs         # `SeoIssue` (+ `SeoIssue::localized`, Fluent `num`/`txt` helpers), the one issue type of the technical and page-health collectors (#939)
+│   ├── mod.rs, module.rs
+│   ├── issue.rs         # `SeoIssue` (+ `SeoIssue::localized`, Fluent `num`/`txt` helpers), the one SEO issue type: technical, page-health, heading, structured-data (`schema_type`) and HTML validation (`count`, `samples`) issues (#939)
 │   ├── issues/          # The SEO issue collector (#939): `collect_seo_issues` is the one entry point and returns `seo.technical.issues` and `seo.page_health.issues`; technical.rs and page_health.rs are its sections (thresholds, severities and arguments; the texts are `seo-technical-*` in `locales/<lang>/seo-issues.ftl` and `page-health-*` in `locales/<lang>/page-health.ftl`, #936)
 │   ├── canonical.rs     # Everything that judges the canonical link: www match, `no_canonical`/`canonical_domain_mismatch` issues, meta validation, SERP self-reference check (#939)
 │   ├── hreflang.rs      # Everything that judges the hreflang set (web-checks): `hreflang_invalid`, `hreflang_no_x_default`, `hreflang_no_self_reference` (#939)

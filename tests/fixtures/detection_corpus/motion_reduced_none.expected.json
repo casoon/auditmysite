@@ -1,0 +1,9 @@
+{
+  "case": "motion_reduced_none",
+  "expectations": [
+    {
+      "rule_id": "motion/reduced-motion-running",
+      "verdict": "not_applicable"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 # touch-target context labels (`mobile::mobile_context_label`). Which findings
 # exist, their severity and the number format stay in Rust.
 
-mobile-missing-viewport = Missing viewport meta tag
+mobile-missing-viewport = No mobile layout: the viewport meta tag is missing, so phones show the desktop layout zoomed out
 mobile-improper-viewport = Viewport is not properly configured
 mobile-not-scalable = Page disables zooming (user-scalable=no)
 mobile-small-targets = { $count } touch targets are below the recommended 44x44 px (ergonomic recommendation; WCAG 2.5.8 AA requires 24 px){ $contexts }{ $samples }

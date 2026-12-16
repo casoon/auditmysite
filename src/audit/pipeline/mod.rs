@@ -443,7 +443,7 @@ pub async fn audit_page(
     // accessibility run once it exists (#777).
     let page_collection = crate::audit::collection::CollectionLog::new();
     let desktop_config = config.for_viewport(Viewport::Desktop);
-    let desktop_snap = extract_snapshot(page, url, Viewport::Desktop, &desktop_config).await?;
+    let mut desktop_snap = extract_snapshot(page, url, Viewport::Desktop, &desktop_config).await?;
     page_collection.record(
         &crate::audit::capture_collectors::AX_TREE,
         crate::audit::capture_collectors::ax_tree_collection(desktop_snap.ax_tree.len()),
@@ -460,7 +460,7 @@ pub async fn audit_page(
     exclusion_tally.record_scope(&desktop_exclusion);
     let (mut desktop_wcag, desktop_excluded, desktop_frames, desktop_visual) = run_rules(
         page,
-        &desktop_snap,
+        &mut desktop_snap,
         config,
         "desktop",
         &mut evidence_budget,
@@ -493,7 +493,7 @@ pub async fn audit_page(
     let mobile_screenshot = capture_pass_screenshot(page, "Mobile").await;
 
     let mobile_config = config.for_viewport(Viewport::Mobile);
-    let mobile_snap = extract_snapshot(page, url, Viewport::Mobile, &mobile_config).await?;
+    let mut mobile_snap = extract_snapshot(page, url, Viewport::Mobile, &mobile_config).await?;
     page_collection.record(
         &crate::audit::capture_collectors::AX_TREE,
         crate::audit::capture_collectors::ax_tree_collection(mobile_snap.ax_tree.len()),
@@ -506,7 +506,7 @@ pub async fn audit_page(
     exclusion_tally.record_scope(&mobile_exclusion);
     let (mut mobile_wcag, mobile_excluded, mobile_frames, mobile_visual) = run_rules(
         page,
-        &mobile_snap,
+        &mut mobile_snap,
         config,
         "mobile",
         &mut evidence_budget,

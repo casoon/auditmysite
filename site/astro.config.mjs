@@ -15,6 +15,7 @@ export default defineConfig({
   integrations: [
     casoonPages({
       name: 'auditmysite',
+      casoon: { path: '/barrierefreiheit/', label: 'Barrierefreiheit' },
       description:
         'WCAG 2.2 AA accessibility and website audits of rendered pages via the Chrome DevTools Protocol. JSON and PDF reports, PDF in German and English.',
       tagline: 'WCAG audits in a real browser',
@@ -27,7 +28,12 @@ export default defineConfig({
         { label: 'GitHub Releases', href: 'https://github.com/casoon/auditmysite/releases' },
       ],
       // Public accessibility rankings built with auditmysite.
-      nav: [{ label: 'Rankings', href: 'https://rankinglab.casoon.dev/' }],
+      // The theme's `nav` takes one absolute URL per entry, not one per language: Motivation
+      // points to the English page, whose language switch leads to /de/motivation/.
+      nav: [
+        { label: 'Motivation', href: 'https://casoon.github.io/auditmysite/motivation/' },
+        { label: 'Rankings', href: 'https://rankinglab.casoon.dev/' },
+      ],
       docsGroups: {
         'getting-started': 'Getting started',
         guides: 'Guides',

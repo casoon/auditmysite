@@ -11,7 +11,7 @@
         result.lang = document.documentElement.getAttribute('lang');
 
         // Robots meta
-        const robots = document.querySelector('meta[name="robots"]');
+        const robots = document.querySelector('meta[name="robots" i]');
         result.robots = robots ? robots.getAttribute('content') : null;
 
         // Hreflang
@@ -204,8 +204,8 @@
         const ogImageAltEl = document.querySelector('meta[property="og:image:alt"]');
         result.hasOgImage = !!ogImageEl;
         result.hasOgImageAlt = !!(ogImageAltEl && (ogImageAltEl.getAttribute('content') || '').trim());
-        const twitterImageEl = document.querySelector('meta[name="twitter:image"]');
-        const twitterImageAltEl = document.querySelector('meta[name="twitter:image:alt"]');
+        const twitterImageEl = document.querySelector('meta[name="twitter:image" i]');
+        const twitterImageAltEl = document.querySelector('meta[name="twitter:image:alt" i]');
         result.hasTwitterImage = !!twitterImageEl;
         result.hasTwitterImageAlt = !!(twitterImageAltEl && (twitterImageAltEl.getAttribute('content') || '').trim());
 
@@ -217,7 +217,7 @@
 
         const manifestEl = document.querySelector('link[rel~="manifest"][href]');
         result.webManifestUrl = manifestEl ? manifestEl.href : null;
-        const themeColorEl = document.querySelector('meta[name="theme-color"]');
+        const themeColorEl = document.querySelector('meta[name="theme-color" i]');
         result.themeColor = themeColorEl ? themeColorEl.getAttribute('content') : null;
         result.serviceWorkerSupported = 'serviceWorker' in navigator;
         result.serviceWorkerControlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);

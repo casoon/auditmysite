@@ -1223,11 +1223,14 @@ source = "WCAG 2.2 SC 1.3.1 Info and Relationships; HTML content models: §4.4.5
 capabilities = ["network"]
 applicability = "The served HTML of the page, where it contains structural containers whose content model AT relies on (dl, table and its sections, ul/ol, select/optgroup, fieldset)."
 expectation = """
-Fails for every content-model violation that occurs inside such a container in
-the served markup, e.g. a div as a child of ul. The browser repairs or absorbs
-such markup, so the accessibility tree can look valid while the structure is
-broken. Allowed wrappers pass (div grouping dt/dd in dl), and so does a
-well-formed table. Selector is the container's tag."""
+Fails for every content-model violation among the children of such a container
+in the served markup (the container itself, a table row or colgroup, or the div
+grouping dt/dd in a dl), e.g. a div as a child of ul. The browser repairs or
+absorbs such markup, so the accessibility tree can look valid while the
+structure is broken. Allowed wrappers pass (div grouping dt/dd in dl), and so
+does a well-formed table. A defect further down, inside an li or a td (e.g. a
+source without srcset in a picture), concerns another element's content model
+and is no violation of the container. Selector is the container's tag."""
 page_level = false
 ambient = false
 positive = ["structure_content_model"]

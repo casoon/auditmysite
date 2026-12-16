@@ -758,6 +758,7 @@ pdf-seo-schema-parity-property-col = Schema / property
 pdf-seo-schema-parity-status-col = Status
 pdf-seo-schema-parity-evidence-col = Short evidence
 pdf-seo-schema-rule-context-dependent = only for matching page context
+pdf-seo-schema-rule-retired = retired by Google, informational only
 pdf-seo-schema-rule-missing-required = Missing required properties: { $fields }
 pdf-seo-schema-rule-missing-recommended = Recommended properties not present: { $fields }
 pdf-seo-schema-rule-not-evaluated = The stricter check is applied only when the page context is clearly established.

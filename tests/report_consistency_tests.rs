@@ -742,16 +742,16 @@ fn make_report_with_seo_finding() -> AuditReport {
     let mut seo = make_seo();
     seo.headings = HeadingStructure {
         issues: vec![
-            SeoIssue {
-                issue_type: "long_heading".to_string(),
-                message: "Heading too long".to_string(),
-                severity: Severity::Medium,
-            },
-            SeoIssue {
-                issue_type: "long_heading".to_string(),
-                message: "Another long heading".to_string(),
-                severity: Severity::Medium,
-            },
+            SeoIssue::new(
+                "long_heading".to_string(),
+                "Heading too long".to_string(),
+                Severity::Medium,
+            ),
+            SeoIssue::new(
+                "long_heading".to_string(),
+                "Another long heading".to_string(),
+                Severity::Medium,
+            ),
         ],
         ..Default::default()
     };

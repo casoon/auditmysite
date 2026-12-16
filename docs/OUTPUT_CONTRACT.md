@@ -243,10 +243,20 @@ LCP, CLS and TBT are read from `PerformanceObserver`s that are installed before 
 - **Start**: navigation start (observers are registered before the document is created, buffered entries included).
 - **End**: the read happens after the page has been waited on, not at the `load` event. First the audit waits up to about 3 s for the first LCP candidate, then until no new long task has appeared for 1 s (Lighthouse's CPU-quiet threshold) or for at most 8 s. The values are whatever the observers have seen at that read; there is no fixed observation time.
 - **LCP**: the last candidate before the read. There is no `load` cut-off: a hero rendered after load is the LCP. A lab run never produces user input, so candidates are never closed by one.
-- **CLS**: the largest session window (shifts at most 1 s apart, at most 5 s long), shifts with recent input excluded. Shifts after the read are not seen.
+- **CLS**: the largest session window (shifts at most 1 s apart, at most 5 s long), shifts with recent input excluded. The scored `vitals.cls` is the **larger of the load value and the scroll-pass value** (see "Scroll pass").
 - **TBT**: the blocking part (beyond 50 ms) of every long task, clipped to the window FCP to TTI. Long tasks before FCP or after TTI do not count. TTI is an estimate (last long task before the first 5 s quiet window after FCP, at least `domInteractive`) and does not wait for network quiet. Without FCP or the long-task observer TBT is not measured, never 0.
 
-Not measured: user interaction (INP stays an estimate and is only set when interaction events fire), scrolling, work that starts after the read (late lazy-loading, delayed third-party scripts, client-side navigation), cache-warm repeat visits, and real-device or field behaviour. A page that keeps shifting or blocking after the window reads better here than it is. `--perf-runs N` repeats each throttled profile (see "Repeated runs" below); it does not widen the window of a single load.
+Not measured: user interaction (INP stays an estimate and is only set when interaction events fire), work that starts after the read (late lazy-loading, delayed third-party scripts, client-side navigation), cache-warm repeat visits, and real-device or field behaviour. A page that keeps shifting or blocking after the window reads better here than it is. `--perf-runs N` repeats each throttled profile (see "Repeated runs" below); it does not widen the window of a single load.
+
+### Scroll pass
+
+After the load measurement and after every other analysis of the loaded page, the performance module scrolls the page top to bottom in steps (half a viewport per step, 100 ms settle, at most 40 steps, at most 5 s of stepping plus a 0.8 s final settle) and restores the scroll position. The same pass runs in every unthrottled viewport pass and in the `lh-mobile` throttled pass (the canonical headline); the other throttled profiles are diagnostic and keep the load CLS. Field CLS covers the whole visit, so a lab value taken at load alone is too optimistic for pages that shift on lazy content, sticky bars or late inserts.
+
+- `vitals.cls.value` = max(`scroll_pass.cls_load`, `scroll_pass.cls_scroll`); both are session-window values (shifts after the load read count towards the scroll value). The shifts of the pass are appended to `cls_attribution`. The score uses `vitals.cls`.
+- `vitals.scroll_pass` (absent when the pass did not run or the page is not scrollable, i.e. shorter than 1.2 viewports): `cls_load`, `cls_scroll`, `shift_count`, `steps`, `scrolled_px`, `page_height_px`, `duration_ms`, `budget_exhausted` (the budget or step cap ended the pass before the bottom; long pages are measured only down to that depth) and `long_frames` (`count`, `max_ms`, `total_blocking_ms` of the Long Animation Frames during the pass; absent in browsers that do not report them).
+- Long animation frames are **detail only**: no score uses them (TBT already carries main-thread blocking and has no natural place for frame data).
+- Collection: `performance.scroll_pass` (not scoring). `measured` = something was observed, `empty` = scrolled and nothing shifted, `not_applicable` (`page_not_scrollable`), `unsupported` (`entry_type_not_supported`), `failed`. Without a measured pass CLS stays the load value. `performance.cls` is `method_version` 3.
+- Infinite-scroll pages are measured down to the step cap only.
 
 ### Repeated runs (#1231, #791)
 
@@ -425,7 +435,7 @@ report. It is a band label for the automated scope, not a conformance statement.
 Module-specific 0-100 score. Scores from different modules use different
 measured or heuristic inputs and are not interchangeable raw measurements.
 
-The Mobile score does not charge touch targets or a locked zoom: WCAG 2.5.8 (24 px, with spacing exceptions) and 1.4.4 are charged once, on the Accessibility side. Targets of 24-43 px are reported as an ergonomic recommendation (44 px, severity `low` at any count) and are not scored anywhere (#976, #1257). While any Mobile issue is listed, the Mobile wording and the band label are capped at "Good", whatever the number says; the number and grade are untouched.
+The Mobile score does not charge touch targets or a locked zoom: WCAG 2.5.8 (24 px, with spacing exceptions) and 1.4.4 are charged once, on the Accessibility side. Targets of 24-43 px are reported as an ergonomic recommendation (44 px, severity `low` at any count) and are not scored anywhere (#976, #1257). While any Mobile issue is listed, the Mobile wording and the band label are capped at "Good", whatever the number says; the number and grade are untouched. A page without a viewport meta tag has no mobile layout (phones render the 980 px desktop fallback zoomed out): its Mobile score is the score of its other Mobile issues mapped into the Critical band, 5 to 39, and `content_sizing.fits_viewport` is `false`. On such a page the detail values are taken as they reach the screen: font sizes and target sizes are multiplied by `device width / layout width` (390 / ≈1000 ≈ 0.39, so 16 px text counts as ≈6 px), and `content_sizing.has_horizontal_scroll` is `true` because the layout is wider than the device. The overflow is not a second issue; the viewport issue already names it.
 
 <a id="module-dimension-score"></a>
 ### module_dimension_score — `pages[].detail.modules.*.score` and nested dimension scores
