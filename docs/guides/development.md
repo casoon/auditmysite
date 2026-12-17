@@ -33,6 +33,11 @@ This repository uses Git hooks with a fast local `pre-commit` gate and a full `p
 - `cargo clippy --all-targets --all-features -- -D warnings`
 - `cargo test`
 
+A push that only touches documentation (the path list of Quick CI in
+`scripts/quick-ci-scope.sh`: `README.md`, `CHANGELOG.md`, `docs/`, `site/`) skips the last
+two; the version check and the guards above still run. A new branch is compared with
+`origin/main`.
+
 Enable the repo hook path:
 
 ```bash
@@ -317,11 +322,24 @@ It validates:
 - installer/release artifact consistency
 - stale docs references
 
+### Release freeze
+
+Once the release branch exists, only blockers go into it: a bug that makes the release
+wrong or a failing gate. Everything else waits for the tag. Every merge after the first
+dispatch means merging `main` in, a push through the pre-push hook and a new full dispatch
+(about 40 minutes), and a release PR that is prepared too early goes stale (2.4.0 was
+prepared on 4 December and replaced by 2.5.0 on 16 December, #1360). The barrierlab
+versions are fixed before the branch is cut: a fix that needs a barrierlab release lands
+and is released there first, then the bump goes in as the last change before the branch.
+
 ### Order before a release tag
 
 1. `./scripts/release-check.sh` (above).
 2. The reference runs: `cargo test --test reference_sites_test -- --ignored` and
    `python3 scripts/privacy-reference.py live` (details in `CLAUDE.md`, release step 0).
+   `scripts/release-smoke.sh --dispatch` starts the dispatch of step 4 first, then runs
+   these two and the commands of the human smoke (step 3) into `reports/release-smoke/`
+   while GitHub works; it reads nothing, the reports are still read by a person.
    A page outside its band is audited a second time: back in the band it is listed as
    unstable with the rule ids that differ between the runs (add `-- --nocapture` to see that
    list when nothing failed), outside in both runs it is a deviation (#1110).

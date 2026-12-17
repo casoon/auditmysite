@@ -772,10 +772,21 @@ pub(crate) mod counter_cases {
             .await
             .expect("bind");
         let port = listener.local_addr().expect("addr").port();
+        // Bounded: a client that never connects must fail the test within
+        // seconds, not leave `accept()` waiting for hours (seen in a pre-push
+        // run under load).
+        let wait = std::time::Duration::from_secs(10);
         let server = tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.expect("accept");
+            let Ok(Ok((mut socket, _))) = tokio::time::timeout(wait, listener.accept()).await
+            else {
+                return Vec::new();
+            };
             let mut hello = vec![0u8; 4096];
-            let n = socket.read(&mut hello).await.expect("read");
+            let n = tokio::time::timeout(wait, socket.read(&mut hello))
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or(0);
             hello.truncate(n);
             hello
         });
@@ -784,7 +795,7 @@ pub(crate) mod counter_cases {
         // ALPN protocol entries are length-prefixed: 0x02 "h2".
         assert!(
             hello.windows(3).any(|w| w == b"\x02h2"),
-            "ClientHello offers no h2 in ALPN"
+            "ClientHello offers no h2 in ALPN (empty: the client did not connect within {wait:?})"
         );
     }
 
