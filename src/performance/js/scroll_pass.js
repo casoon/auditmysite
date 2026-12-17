@@ -1,12 +1,16 @@
 new Promise(function (resolve) {
   // Scroll pass: after the load measurement, scrolls the page top to
-  // bottom in half-viewport steps and reports the layout shifts and long animation
+  // bottom in fifth-viewport steps and reports the layout shifts and long animation
   // frames that happened meanwhile. The observers of vitals_observers_install.js
   // are already running; this script only slices their lists at its own start
   // time. Bounded by __BUDGET_MS__ and MAX_STEPS; restores the scroll position.
   var BUDGET_MS = __BUDGET_MS__;
-  var MAX_STEPS = 40;
-  var SETTLE_MS = 100;
+  // Human pace (about 600 to 800 px/s on a phone): a faster scroll outruns lazy
+  // loading, so blocks arrive empty inside the viewport and shift (land.nrw: 1.0
+  // at 4200 px/s, 0.29 at 600 px/s).
+  var STEP_FRACTION = 5; // viewport height / 5 per step
+  var MAX_STEPS = 240; // a safety net for endless feeds; the budget normally ends the pass first
+  var SETTLE_MS = 250;
   var FINAL_SETTLE_MS = 800;
   var MIN_SCROLLABLE = 1.2; // page height / viewport height
 
@@ -61,7 +65,7 @@ new Promise(function (resolve) {
       finish();
       return;
     }
-    y = Math.min(y + Math.floor(viewport / 2), bottom);
+    y = Math.min(y + Math.floor(viewport / STEP_FRACTION), bottom);
     window.scrollTo({ left: 0, top: y, behavior: 'instant' });
     maxY = Math.max(maxY, y);
     steps++;

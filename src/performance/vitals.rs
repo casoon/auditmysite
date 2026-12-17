@@ -475,7 +475,7 @@ pub struct LongFrames {
 }
 
 /// Wall-clock budget of the scroll pass (ms); the script stops scrolling then.
-const SCROLL_BUDGET_MS: u64 = 5_000;
+const SCROLL_BUDGET_MS: u64 = 45_000;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
