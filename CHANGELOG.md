@@ -7,6 +7,8 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-16
+
 ### Added
 
 - **Performance:** a scroll pass after load scrolls the page through once and measures layout shift and long animation frames meanwhile. The scored CLS is now the larger of the load value and the scroll value, so pages that shift only on scroll (lazy content, late inserts) lose points they did not before; the performance score of such pages drops. `vitals.scroll_pass` carries both values, the step/depth data and the long frames (detail only, not scored); `performance.cls` is collector method version 3, `performance.scroll_pass` records whether the pass ran. Adds about 2–6 s per measured load for scrollable pages (the `lh-mobile` throttled pass and the unthrottled viewport passes; the other throttled profiles keep the load CLS).

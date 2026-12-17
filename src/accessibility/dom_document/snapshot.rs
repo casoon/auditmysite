@@ -373,7 +373,7 @@ fn overlaps(a: Rect, b: Rect) -> bool {
 /// des Absatzes reicht dort unter das Bild, sein Text nicht.
 /// Ein ganz durchsichtiges Geschwister (`opacity: 0`) malt nichts und zählt
 /// nicht.
-struct Overlap<'s> {
+pub(super) struct Overlap<'s> {
     values: &'s [Option<SnapshotValues>],
     bounds: &'s [Option<Rect>],
     parents: &'s [i64],
@@ -385,7 +385,7 @@ struct Overlap<'s> {
 }
 
 impl<'s> Overlap<'s> {
-    fn new(
+    pub(super) fn new(
         values: &'s [Option<SnapshotValues>],
         bounds: &'s [Option<Rect>],
         parents: &'s [i64],
@@ -468,7 +468,7 @@ impl<'s> Overlap<'s> {
 
     /// Ob ein malendes Geschwister von `i` oder eines seiner Vorfahren den
     /// Kasten von `i` überschneidet.
-    fn covers(&self, i: usize) -> bool {
+    pub(super) fn covers(&self, i: usize) -> bool {
         let Some(rect) = self.bounds[i].filter(|b| !b.is_empty()) else {
             return false;
         };
