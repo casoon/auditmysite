@@ -100,7 +100,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
         (
             "src/performance/vitals.rs",
             (
-                5,
+                6,
                 Collectors(&[
                     "performance.observers",
                     "performance.cdp_metrics",
