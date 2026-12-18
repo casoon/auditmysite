@@ -6,7 +6,7 @@
         if (window.__ams_lcp_obs) {
             var recs = window.__ams_lcp_obs.takeRecords();
             for (var i = 0; i < recs.length; i++) {
-                window.__ams_lcp = recs[i].startTime;
+                window.__ams_lcp_take(recs[i]);
             }
             window.__ams_lcp_obs.disconnect();
         }
@@ -18,6 +18,7 @@
 
     return JSON.stringify({
         lcp: window.__ams_lcp || 0,
+        lcpElement: window.__ams_lcp_element || null,
         longTasks: window.__ams_long_tasks || [],
         tbtAvailable: window.__ams_tbt_available === true,
         cls: window.__ams_cls || 0,

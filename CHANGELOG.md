@@ -7,6 +7,10 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Added
+
+- **Performance:** `vitals.lcp_element` names the element the Largest Contentful Paint was measured on (`node` with id or first class, image `url` if any, painted `size`, `time_ms`), so a late cookie banner or hero shows up as the cause of a poor LCP. With `--perf-runs` it comes from the run the other metrics are based on.
+
 ### Fixed
 
 - **Performance:** the scroll pass scrolls at a human pace (a fifth of the viewport every 250 ms, about 600 to 800 px/s) instead of about 4200 px/s, so lazy content is loaded before it reaches the viewport and no longer inflates the scored CLS (land.nrw: 1.0 at the old pace, 0.29 at 600 px/s). The budget grows from 5 to 45 s so that a long page is scrolled to the bottom; a run of a long page takes correspondingly longer. An endless feed stops at the budget, and `vitals.scroll_pass.scrolled_px` and `budget_exhausted` say how far (#1362).

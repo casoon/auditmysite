@@ -111,11 +111,31 @@ pub struct ClsShift {
     pub sources: Vec<ClsSource>,
 }
 
+/// The element behind the Largest Contentful Paint: what the page was waiting
+/// for. A cookie banner or a hero that arrives late is the usual surprise.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct LcpElement {
+    /// Node name with its id or first class, e.g. `IMG` or `SPAN.cookie-banner__text`
+    pub node: String,
+    /// Image URL when the element is an image; empty for text
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
+    /// Painted area in CSS pixels squared
+    pub size: f64,
+    /// When it was painted (ms from navigation start)
+    pub time_ms: f64,
+}
+
 /// Core Web Vitals and performance metrics
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WebVitals {
     /// Largest Contentful Paint (ms) - target ≤2500
     pub lcp: Option<VitalMetric>,
+    /// The element the LCP was measured on, from one real run (with
+    /// `--perf-runs` the run the other metrics are based on); absent when the
+    /// observer reported none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lcp_element: Option<LcpElement>,
     /// First Contentful Paint (ms) - target ≤1800
     pub fcp: Option<VitalMetric>,
     /// Cumulative Layout Shift - target ≤0.1
@@ -295,6 +315,8 @@ async fn collect_preinjected_vitals(page: &Page) -> Collected<PreinjectedVitals>
 #[serde(rename_all = "camelCase")]
 struct RawObservers {
     lcp: f64,
+    #[serde(default)]
+    lcp_element: Option<RawLcpElement>,
     long_tasks: Vec<LongTask>,
     tbt_available: bool,
     cls: f64,
@@ -303,10 +325,28 @@ struct RawObservers {
     inp_duration: f64,
 }
 
+/// The LCP element as the observer script reports it (`time` is `startTime`).
+#[derive(Deserialize)]
+struct RawLcpElement {
+    node: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    size: f64,
+    #[serde(default)]
+    time: f64,
+}
+
 impl From<RawObservers> for PreinjectedVitals {
     fn from(raw: RawObservers) -> Self {
         Self {
             lcp: raw.lcp,
+            lcp_element: raw.lcp_element.map(|e| LcpElement {
+                node: e.node,
+                url: e.url,
+                size: e.size,
+                time_ms: e.time,
+            }),
             long_tasks: raw.long_tasks,
             tbt_available: raw.tbt_available,
             cls_available: raw.cls_available,
@@ -625,6 +665,7 @@ fn parse_shift_rect(val: &serde_json::Value) -> Option<ShiftRect> {
 /// Values collected by the pre-injected PerformanceObserver script.
 struct PreinjectedVitals {
     lcp: f64,
+    lcp_element: Option<LcpElement>,
     /// Every long task observed since navigation.
     long_tasks: Vec<LongTask>,
     tbt_available: bool,
@@ -722,6 +763,7 @@ pub async fn extract_web_vitals(page: &Page, log: &CollectionLog) -> Result<WebV
     let observed = observers.is_some();
     let preinjected = observers.unwrap_or(PreinjectedVitals {
         lcp: 0.0,
+        lcp_element: None,
         long_tasks: vec![],
         tbt_available: false,
         cls_available: false,
@@ -738,6 +780,7 @@ pub async fn extract_web_vitals(page: &Page, log: &CollectionLog) -> Result<WebV
             LCP_LIMITS.1,
         ));
         debug!("LCP (preinjected): {:.0}ms", preinjected.lcp);
+        vitals.lcp_element = preinjected.lcp_element.clone();
     }
     // CLS: 0.0 is a valid perfect score when the observer ran. Use the
     // session-window maximum (the current CWV definition) computed from the
@@ -1028,6 +1071,7 @@ pub(crate) fn counter_cases() {
         let log = CollectionLog::new();
         let preinjected = PreinjectedVitals {
             lcp: 0.0,
+            lcp_element: None,
             long_tasks: vec![],
             tbt_available: supported,
             cls_available: supported,

@@ -10,11 +10,34 @@
     // There is deliberately no load-event cut-off: a hero rendered after
     // load *is* the largest contentful paint (#770).
     window.__ams_lcp = window.__ams_lcp || 0;
+    // The element behind the LCP: which node, which image URL (if any), how
+    // large. A late banner or hero is otherwise invisible in the score.
+    window.__ams_lcp_element = window.__ams_lcp_element || null;
+    window.__ams_lcp_take = function(entry) {
+        window.__ams_lcp = entry.startTime;
+        var node = 'unknown';
+        try {
+            if (entry.element) {
+                node = entry.element.nodeName;
+                if (entry.element.id) node += '#' + entry.element.id;
+                else if (entry.element.className && typeof entry.element.className === 'string') {
+                    var cls = entry.element.className.trim().split(/\s+/)[0];
+                    if (cls) node += '.' + cls;
+                }
+            }
+        } catch(_) {}
+        window.__ams_lcp_element = {
+            node: node,
+            url: entry.url || '',
+            size: entry.size || 0,
+            time: entry.startTime
+        };
+    };
     try {
         var _lcpObs = new PerformanceObserver(function(list) {
             var entries = list.getEntries();
             for (var i = 0; i < entries.length; i++) {
-                window.__ams_lcp = entries[i].startTime;
+                window.__ams_lcp_take(entries[i]);
             }
         });
         _lcpObs.observe({ type: 'largest-contentful-paint', buffered: true });
