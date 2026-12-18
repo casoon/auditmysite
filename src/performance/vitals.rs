@@ -1071,6 +1071,7 @@ pub(crate) fn counter_cases() {
         let log = CollectionLog::new();
         let preinjected = PreinjectedVitals {
             lcp: 0.0,
+            lcp_element: None,
             long_tasks: vec![],
             tbt_available: supported,
             cls_available: supported,
