@@ -46,6 +46,8 @@ pub struct Route {
     /// Sent in this order, names as given (repeats and casing preserved).
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// Waited before the answer is sent (a slow resource); zero by default.
+    pub delay: Duration,
 }
 
 impl Route {
@@ -56,7 +58,13 @@ impl Route {
             status,
             headers: Vec::new(),
             body: body.into(),
+            delay: Duration::ZERO,
         }
+    }
+
+    pub fn delay(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
     }
 
     pub fn method(mut self, method: &str) -> Self {
@@ -342,6 +350,9 @@ impl Conn {
         let fallback = Route::new(&path, 404, "not found").header("Content-Type", "text/plain");
         let route = route.unwrap_or(&fallback);
 
+        if !route.delay.is_zero() {
+            thread::sleep(route.delay);
+        }
         let mut out = format!("HTTP/1.1 {} {}\r\n", route.status, reason(route.status));
         if !route
             .headers

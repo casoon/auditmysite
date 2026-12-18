@@ -690,7 +690,20 @@ pub async fn finalize_lcp(page: &Page) -> Result<Option<f64>> {
     Ok(if val > 0.0 { Some(val) } else { None })
 }
 
+/// How long the measurement waits for the `load` event once navigation has
+/// returned (Lighthouse: `maxWaitForLoad`, 45 s). It is the window the page
+/// gets to finish loading, independent of the page-load timeout: a short
+/// `-t` ends the navigation early, but must not end the observation before
+/// the page's own late content (a cookie banner, a hero) has been painted.
+const LOAD_WAIT_MS: u64 = 45_000;
+
 /// Wait for LCP and TBT to stabilize before reading vitals.
+///
+/// **Phase 0 – load**: waits for `document.readyState == "complete"`, at most
+/// [`LOAD_WAIT_MS`]. Navigation returns at `interactive`; under a CPU and
+/// network throttle the `load` event comes seconds later, and what is painted
+/// until then is part of the LCP. Without this the LCP depended on `-t`
+/// (land.nrw: 2.4 s with `-t 20`, 11.2 s with the default).
 ///
 /// **Phase 1 – LCP**: polls `window.__ams_lcp` every 250 ms (up to ~3 s)
 /// until an LCP entry is captured.
@@ -701,6 +714,26 @@ pub async fn finalize_lcp(page: &Page) -> Result<Option<f64>> {
 /// `cpuQuietThresholdMs` — or after 8 s. Late tasks inside that window are
 /// observed; whether they count is decided by the FCP→TTI window (#770).
 async fn wait_for_vitals_stable(page: &Page) {
+    // Phase 0: wait for the load event
+    let load_deadline = std::time::Instant::now() + std::time::Duration::from_millis(LOAD_WAIT_MS);
+    loop {
+        let state = page
+            .evaluate("document.readyState")
+            .await
+            .ok()
+            .and_then(|r| r.value().and_then(|v| v.as_str().map(str::to_owned)));
+        if state.as_deref() == Some("complete") {
+            break;
+        }
+        if std::time::Instant::now() >= load_deadline {
+            debug!(
+                "load event not reached within {LOAD_WAIT_MS} ms; reading the vitals as they are"
+            );
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+
     // Phase 1: wait for first LCP entry
     for _ in 0..11u8 {
         let lcp = page
