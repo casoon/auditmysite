@@ -11,6 +11,10 @@ and verification for each change is in the
 
 - **Performance:** `vitals.lcp_element` names the element the Largest Contentful Paint was measured on (`node` with id or first class, image `url` if any, painted `size`, `time_ms`), so a late cookie banner or hero shows up as the cause of a poor LCP. With `--perf-runs` it comes from the run the other metrics are based on.
 
+### Changed
+
+- **Pages:** the project site uses the current shared theme (0.30.2).
+
 ### Fixed
 
 - **Performance:** the vitals are read only after the page's `load` event (at most 45 s), no longer when the navigation returns. A short `-t` ended the navigation at `interactive`, so content painted until `load` (a late cookie banner) was missed and the LCP and score depended on the timeout (land.nrw: LCP 2.4 s and score 76 with `-t 20`, 11.2 s and 52 with the default).
