@@ -213,7 +213,7 @@ jobs:
     steps:
       - name: Audit
         id: audit
-        uses: casoon/auditmysite@v2.5.0 # pin to a commit SHA for a fixed action version
+        uses: casoon/auditmysite@v2.5.1 # pin to a commit SHA for a fixed action version
         with:
           url: https://staging.example.com
           args: --full
