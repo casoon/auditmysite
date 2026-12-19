@@ -28,6 +28,14 @@ use crate::error::{AuditError, Result};
 /// Upper bound for a browser to start and accept a DevTools connection.
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// The shortest navigation budget of a throttled measurement, in seconds,
+/// whatever the page timeout is ([`BrowserManager::navigate_throttled`]).
+const THROTTLED_NAVIGATION_SECS: u64 = 60;
+
+/// Property set on the open document right before a navigation; only the
+/// document that replaces it lacks it.
+const NAVIGATION_MARK: &str = "__ams_previous_document";
+
 static BROWSER_PROFILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Prefix of every Chrome profile directory this tool creates in the temp
@@ -824,22 +832,47 @@ impl BrowserManager {
     /// Returns what was done about a short meta refresh, `None` when the
     /// loaded document had none.
     pub async fn navigate(&self, page: &Page, url: &str) -> Result<Option<MetaRefresh>> {
-        self.load(page, url).await?;
+        self.navigate_within(page, url, self.options.timeout_secs)
+            .await
+    }
+
+    /// Navigate for a throttled measurement. The mobile throttle slows the
+    /// page down by a factor, so a page timeout that is generous for the
+    /// unthrottled load can end the throttled one before the page painted,
+    /// and the measurement then falls back to the unthrottled run (#1367).
+    /// The throttled load therefore gets at least
+    /// [`THROTTLED_NAVIGATION_SECS`], whatever the page timeout is.
+    pub async fn navigate_throttled(&self, page: &Page, url: &str) -> Result<Option<MetaRefresh>> {
+        self.navigate_within(
+            page,
+            url,
+            self.options.timeout_secs.max(THROTTLED_NAVIGATION_SECS),
+        )
+        .await
+    }
+
+    async fn navigate_within(
+        &self,
+        page: &Page,
+        url: &str,
+        timeout_secs: u64,
+    ) -> Result<Option<MetaRefresh>> {
+        self.load(page, url, timeout_secs).await?;
         let refresh = follow_refresh_interstitial(page, url).await;
         if refresh.is_some_and(|r| r.outcome == MetaRefreshOutcome::RedirectNotFollowed) {
             info!(
                 "Meta refresh on {} leads to another page; auditing the requested page as served",
                 url
             );
-            self.load(page, url).await?;
+            self.load(page, url, timeout_secs).await?;
             cancel_pending_refresh(page).await;
         }
         Ok(refresh)
     }
 
     /// Navigate once (with retry) and wait until the document is interactive.
-    async fn load(&self, page: &Page, url: &str) -> Result<()> {
-        let timeout = Duration::from_secs(self.options.timeout_secs);
+    async fn load(&self, page: &Page, url: &str, timeout_secs: u64) -> Result<()> {
+        let timeout = Duration::from_secs(timeout_secs);
         let max_retries = 1;
         let mut last_error = None;
 
@@ -858,8 +891,17 @@ impl BrowserManager {
             // chromiumoxide's goto() waits for the CDP Page.navigate response, which some
             // sites (e.g. Astro View Transitions, aggressive keep-alive) never send back
             // cleanly. We treat a goto timeout as a soft failure and check readyState next.
-            let goto_timeout = Duration::from_secs((self.options.timeout_secs / 2).max(10));
+            let goto_timeout = Duration::from_secs((timeout_secs / 2).max(10));
+            // Mark the document that is open now. After a goto timeout the
+            // navigation may still be in flight and the document that is
+            // still open says `complete`: without the mark the poll below
+            // cannot tell the old page from the new one, and a throttled
+            // pass reads the page of the pass before it (#1367).
+            let _ = page
+                .evaluate(format!("window.{NAVIGATION_MARK} = true"))
+                .await;
             let goto_result = tokio::time::timeout(goto_timeout, page.goto(url)).await;
+            let goto_timed_out = goto_result.is_err();
 
             let hard_navigation_error = match goto_result {
                 Ok(Ok(_)) => None,
@@ -891,7 +933,12 @@ impl BrowserManager {
             let remaining = timeout.saturating_sub(goto_timeout);
             let dom_ready = tokio::time::timeout(remaining, async {
                 loop {
-                    if let Ok(result) = page.evaluate("document.readyState").await {
+                    let probe = if goto_timed_out {
+                        format!("window.{NAVIGATION_MARK} ? 'previous' : document.readyState")
+                    } else {
+                        "document.readyState".to_string()
+                    };
+                    if let Ok(result) = page.evaluate(probe).await {
                         let state = result.value().and_then(|v| v.as_str()).unwrap_or("");
                         if state == "complete" || state == "interactive" {
                             return true;
@@ -910,7 +957,7 @@ impl BrowserManager {
 
             last_error = Some(AuditError::PageLoadTimeout {
                 url: url.to_string(),
-                timeout_secs: self.options.timeout_secs,
+                timeout_secs,
             });
         }
 

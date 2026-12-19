@@ -137,10 +137,21 @@ pub(super) async fn collect_throttled_performance(
                 continue;
             }
 
+            // A tab that is not in front is hidden (`visibilityState`), and a
+            // hidden document paints nothing: no FCP, no LCP, so the pass has
+            // no score and the headline falls back to the unthrottled run
+            // (#1367). Other tabs opened during the audit take the front.
+            if let Err(e) = page.bring_to_front().await {
+                warn!(
+                    "Could not bring the tab to the front for {:?}: {}",
+                    profile, e
+                );
+            }
+
             let failure = match prepare_vitals_collection(page).await {
                 Err(e) => Some(format!("Vitals injection failed for {profile:?}: {e}")),
                 Ok(()) => browser
-                    .navigate(page, url)
+                    .navigate_throttled(page, url)
                     .await
                     .err()
                     .map(|e| format!("Navigation failed for {profile:?}: {e}")),
