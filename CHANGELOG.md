@@ -7,6 +7,8 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-19
+
 ### Added
 
 - **Performance:** `vitals.lcp_element` names the element the Largest Contentful Paint was measured on (`node` with id or first class, image `url` if any, painted `size`, `time_ms`), so a late cookie banner or hero shows up as the cause of a poor LCP. With `--perf-runs` it comes from the run the other metrics are based on.
