@@ -29,7 +29,7 @@ use crate::error::{AuditError, Result};
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// The shortest navigation budget of a throttled measurement, in seconds,
-/// whatever the page timeout is ([`BrowserManager::navigate_throttled`]).
+/// whatever the page timeout is (`BrowserManager::navigate_throttled`).
 const THROTTLED_NAVIGATION_SECS: u64 = 60;
 
 /// Property set on the open document right before a navigation; only the
@@ -840,8 +840,8 @@ impl BrowserManager {
     /// page down by a factor, so a page timeout that is generous for the
     /// unthrottled load can end the throttled one before the page painted,
     /// and the measurement then falls back to the unthrottled run (#1367).
-    /// The throttled load therefore gets at least
-    /// [`THROTTLED_NAVIGATION_SECS`], whatever the page timeout is.
+    /// The throttled load therefore gets at least 60 s, whatever the page
+    /// timeout is.
     pub async fn navigate_throttled(&self, page: &Page, url: &str) -> Result<Option<MetaRefresh>> {
         self.navigate_within(
             page,
