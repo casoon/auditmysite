@@ -7,6 +7,8 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-20
+
 ### Changed
 
 - **Pages:** the project site uses the current shared theme (0.30.4).
