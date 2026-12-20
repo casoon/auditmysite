@@ -9,7 +9,7 @@ and verification for each change is in the
 
 ### Fixed
 
-- **Performance:** the throttled mobile passes no longer lose their metrics. A tab behind another one is hidden and paints nothing, so the pass had no FCP or LCP and the headline silently fell back to the unthrottled `lab_headless` run (landtag-mv.de: 85 instead of 38 under the mobile throttle). The tab is brought to the front first, the throttled navigation gets at least 60 s, and a goto timeout no longer reads the document of the pass before it (#1367, [details](docs/OUTPUT_CONTRACT.md)).
+- **Performance:** the throttled mobile passes no longer lose their metrics. A tab behind another one is hidden and paints nothing, so the pass had no FCP or LCP and the headline silently fell back to the unthrottled `lab_headless` run (landtag-mv.de: 85 instead of 38 under the mobile throttle). The tab is brought to the front first, the throttled navigation gets at least 60 s, and a goto timeout no longer reads the document of the pass before it (#1367, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
 
 ## [2.5.1] - 2026-12-19
 
