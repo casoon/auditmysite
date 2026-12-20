@@ -897,9 +897,14 @@ impl BrowserManager {
             // still open says `complete`: without the mark the poll below
             // cannot tell the old page from the new one, and a throttled
             // pass reads the page of the pass before it (#1367).
-            let _ = page
-                .evaluate(format!("window.{NAVIGATION_MARK} = true"))
-                .await;
+            // Bounded: while the navigation of the attempt before is still in
+            // flight (a server that never answers) the evaluate can wait for
+            // it without end, and nothing else would cut the retry short.
+            let _ = tokio::time::timeout(
+                Duration::from_secs(5),
+                page.evaluate(format!("window.{NAVIGATION_MARK} = true")),
+            )
+            .await;
             let goto_result = tokio::time::timeout(goto_timeout, page.goto(url)).await;
             let goto_timed_out = goto_result.is_err();
 
