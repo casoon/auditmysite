@@ -7,6 +7,11 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Fixed
+
+- **SEO:** "robots.txt restricts search-engine crawlers" appears only when a search engine may not fetch the homepage or the audited page. Before, any `Disallow` in a Googlebot/Bingbot group counted, so a CMS that disallows only system paths (`/.cm4all/`, `*meta_robots-noindex`) got a false high-severity error. Rules are matched per RFC 9309 (`*`, `$`, path with query, the longest match wins, `Allow` wins a tie), and the message names only the blocked crawlers (`blocked_search_engines`).
+- **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
+
 ## [2.5.2] - 2026-12-20
 
 ### Changed
