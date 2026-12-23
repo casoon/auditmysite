@@ -566,7 +566,7 @@ fn a_baseline_without_counts_is_read_and_counts_nothing() {
 
 #[test]
 fn the_batch_sums_the_growth_and_the_line_shows_it() {
-    use auditmysite::audit::baseline::{summary_text_with_occurrences, Growth};
+    use auditmysite::audit::baseline::summary_text_with_occurrences;
     let a = "https://example.com/a";
     let b = "https://example.com/b";
     let baseline = baseline_of(&[
@@ -588,12 +588,7 @@ fn the_batch_sums_the_growth_and_the_line_shows_it() {
     assert_eq!(summary.grown_rules, vec![IMAGES.to_string()]);
     assert!(validate_batch(&batch).is_ok());
 
-    let rules = [IMAGES.to_string()];
-    let growth = Some(Growth {
-        more_occurrences: 1,
-        grown_rules: &rules,
-        new_patterns: 0,
-    });
+    let growth = summary.growth();
     let en = summary_text_with_occurrences(2, 0, 0, None, growth, true);
     let de = summary_text_with_occurrences(2, 0, 0, None, growth, false);
     assert!(

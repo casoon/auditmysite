@@ -201,6 +201,7 @@ pub fn summary_text(
 
 /// How far the known findings of a page or batch grew.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct Growth<'a> {
     pub more_occurrences: usize,
     pub grown_rules: &'a [String],
