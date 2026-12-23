@@ -478,10 +478,13 @@ pub struct Args {
     #[arg(long, default_value = "en", value_parser = ["de", "en"], global = true)]
     pub lang: String,
 
-    /// Also write a JSON report alongside the primary output format.
+    /// Also write a JSON report next to the output file, from the same audit.
     ///
-    /// When combined with `--format pdf`, writes a `.json` file next to the PDF
-    /// without running a second audit. Useful for both single and batch modes.
+    /// With `-o` and any format but `json`, the file is the `-o` path with the
+    /// extension `.json` (`report.sarif` -> `report.json`), with the content
+    /// `-f json` writes; `-o` itself must not end in `.json`. Without `-o`
+    /// only `-f pdf` writes it; other formats print a warning. Single and
+    /// batch modes.
     #[arg(long, global = true)]
     pub also_json: bool,
 
@@ -1092,6 +1095,21 @@ impl Args {
             );
         }
 
+        // `--also-json` writes `<-o without extension>.json`; per-page runs
+        // name their own files.
+        if self.also_json
+            && !self.per_page_reports
+            && self.effective_format() != OutputFormat::Json
+            && self.output.as_ref().is_some_and(|path| {
+                path.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            })
+        {
+            return Err("--also-json would overwrite the --output file; \
+                 give --output another extension than .json"
+                .to_string());
+        }
+
         // Per-page reports write into a directory; each
         // mode needs its own, or the modes overwrite each other's page files
         // and index.json/findings.jsonl. `-o DIR` becomes `DIR-calm`, ...
@@ -1423,6 +1441,24 @@ mod tests {
         assert!(args.validate().unwrap_err().contains("--display all"));
         args.output = Some(PathBuf::from("reports/geo-tech"));
         assert!(args.validate().is_ok());
+    }
+
+    #[test]
+    fn also_json_refuses_to_overwrite_the_output_file() {
+        let parse = |extra: &[&str]| {
+            let base = ["auditmysite", "https://example.com", "--also-json"];
+            Args::parse_from(base.iter().chain(extra))
+        };
+        for format in ["sarif", "summary", "ai", "table", "pdf"] {
+            let error = parse(&["-f", format, "-o", "out/report.json"])
+                .validate()
+                .unwrap_err();
+            assert!(error.contains("--also-json"), "{format}: {error}");
+        }
+        assert!(parse(&["-o", "report.json"]).validate().is_ok());
+        assert!(parse(&["-f", "sarif", "-o", "report.sarif"])
+            .validate()
+            .is_ok());
     }
 
     /// `spread` is the default; `--sample` is the short spelling of
