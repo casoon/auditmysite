@@ -57,7 +57,10 @@ docker run --rm ghcr.io/casoon/auditmysite https://example.com
 # local binary: check which browser auditmysite will use
 auditmysite browser detect
 
-# single-page audit: compact table in the terminal, nothing written
+# accessibility only: the fastest run, WCAG 2.2 AA findings in a compact table
+auditmysite https://example.com --modules a11y
+
+# full analysis (the default): all modules, compact table, nothing written
 auditmysite https://example.com
 
 # 3-page quick PDF report (English or German)
@@ -98,8 +101,13 @@ const alternates = [
         a 50-column scene for phones. The full recording is in the showcase. */}
     <Fragment
       slot="output"
-      set:html={castDemo('hero', 'cw-hero', 'auditmysite 1.7.0 on casoon.de', 'hero-narrow')}
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 on barrierlab.eu', 'hero-narrow')}
     />
+    <Fragment slot="caption">
+      Recorded on <a href="https://barrierlab.eu/">barrierlab.eu</a>, the accessibility lab that goes with
+      auditmysite: its start page deliberately shows a barrier (contrast too low) next to its fix, and
+      auditmysite finds it.
+    </Fragment>
   </Hero>
 
   <StatBand
@@ -122,7 +130,7 @@ const alternates = [
     lead="Pages are rendered in Chrome and audited through the DevTools Protocol, so JavaScript-rendered content, computed styles and the browser’s own accessible names are what gets checked."
     note="Common WCAG rules, accessible name computation and HTML conformance come from the [barrierlab](https://github.com/casoon/barrierlab) crates, so the same rule IDs apply in auditmysite, astro-post-audit and liveaudit."
   >
-    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite on casoon.de')} />
+    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite on barrierlab.eu')} />
   </Split>
 
   <Split
@@ -256,7 +264,7 @@ const alternates = [
     steps={[
       'Fastest start: run <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium is included). Or install locally with the installer or <code>cargo install auditmysite</code>.',
       'For a local binary, run <code>auditmysite browser detect</code>. Without a system Chrome, <code>auditmysite browser install</code> fetches Chrome for Testing.',
-      'Run <code>auditmysite &lt;url&gt;</code> for a terminal summary, <code>-f pdf --report-level quick</code> for a 3-page PDF, or <code>-f json</code> for CI.',
+      'Run <code>auditmysite &lt;url&gt; --modules a11y</code> for the accessibility check only. <code>auditmysite &lt;url&gt;</code> without options runs the full analysis (all modules) and prints a terminal summary; <code>-f pdf --report-level quick</code> for a 3-page PDF, or <code>-f json</code> for CI.',
     ]}
   >
     <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />
