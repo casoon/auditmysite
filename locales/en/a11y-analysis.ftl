@@ -30,9 +30,9 @@ a11y-analysis-sr-heading-h1-late = H1 first appears at sequence position { $seq 
 ## Screen reader issues: landmarks
 a11y-analysis-sr-landmarks-unlabeled-duplicate = Several landmarks of the same type without a name are indistinguishable in the screen reader's landmark list.
 a11y-analysis-sr-landmark-main-missing = No main landmark detectable in the screen reader's landmark list.
-a11y-analysis-sr-landmark-missing-banner = No header area (banner landmark) present. Screen reader users cannot reach the page header through landmark navigation; its content stays reachable in reading mode.
-a11y-analysis-sr-landmark-missing-navigation = No navigation landmark present. Screen reader users cannot jump to the navigation through landmark navigation; the links stay reachable in reading and tab order.
-a11y-analysis-sr-landmark-missing-contentinfo = No footer landmark (contentinfo) present. Screen reader users cannot reach the footer through landmark navigation; its content stays reachable in reading mode.
+a11y-analysis-sr-landmark-missing-banner = The captured accessibility tree has content before the first landmark but no header landmark (banner). Screen reader users cannot reach this content through landmark navigation; it stays reachable in reading mode.
+a11y-analysis-sr-landmark-missing-navigation = The captured accessibility tree has links outside the main content but no navigation landmark. Screen reader users cannot jump to these links through landmark navigation; they stay reachable in reading and tab order.
+a11y-analysis-sr-landmark-missing-contentinfo = The captured accessibility tree has text after the last landmark but no footer landmark (contentinfo). Screen reader users cannot reach this content through landmark navigation; it stays reachable in reading mode.
 a11y-analysis-sr-navigation-behind-disclosure = No navigation landmark present in the captured accessibility tree, but a disclosure/menu trigger was recognized — the navigation is likely collapsed rather than missing. Confirm it becomes reachable once expanded.
 
 ## Pattern messages: counted nouns

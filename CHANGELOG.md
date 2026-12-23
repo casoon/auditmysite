@@ -7,6 +7,10 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Added
+
+- **Baseline:** under `--baseline`, the report shows how far known findings grew (a second image without alt text on a page where the rule is known): `more_occurrences` with `grown_rules` and `new_patterns` in `pages[].baseline` and the batch `baseline`, and one more sentence in the baseline line of table and PDF. The baseline file now records `occurrences` and `patterns` per finding (same contract, finding ids and digest unchanged); older files are still read and show no counts. Report only, no gate (#1373, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
+
 ### Changed
 
 - **Site:** the start page shows a recording of the current release against barrierlab.eu, including the contrast finding on its deliberate barrier and the verdict as printed today, instead of v1.7.0, and the quickstart leads with the accessibility-only run `--modules a11y`, keeping the default run described as the full analysis (#1377).
@@ -14,6 +18,10 @@ and verification for each change is in the
 ### Removed
 
 - **CLI:** `auditmysite compare <OLD.json> <NEW.json>` is removed, with its table and PDF view and the `auditmysite.compare/1` schema (`docs/json-compare.schema.json`). It reported findings of modules that did not run in the newer report as resolved and computed an overall delta across different module sets. Each audit records the state of its own run; two reports are compared by the reader (#1372).
+
+### Fixed
+
+- **Screen reader:** the missing banner, navigation and contentinfo hints are bound to content observed in the captured accessibility tree (content before the first landmark, links before the main content, text after the last non-main landmark) and worded as an analysis of that tree. A one-section page with `<main>` and no links no longer gets three landmark hints; the collapsed-menu hint (#504) is unchanged (#1376).
 
 ## [2.5.2] - 2026-12-20
 
