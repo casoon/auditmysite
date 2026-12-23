@@ -222,7 +222,7 @@ pub fn render_single_report_for(
                 baseline.new,
                 baseline.fixed,
                 None,
-                baseline.new_occurrences,
+                baseline.growth(),
                 options.lang != "de",
             )],
         ));
@@ -443,7 +443,7 @@ pub fn render_batch_report(
                 baseline.new,
                 baseline.fixed,
                 Some(baseline.unmatched_pages),
-                baseline.new_occurrences,
+                baseline.growth(),
                 options.lang != "de",
             )],
         ));

@@ -304,7 +304,7 @@ pub(super) fn render_batch_glance(
                 baseline.new,
                 baseline.fixed,
                 Some(baseline.unmatched_pages),
-                baseline.new_occurrences,
+                baseline.growth(),
                 is_english(i18n),
             ))
             .with_size("8.5pt")

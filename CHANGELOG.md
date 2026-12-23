@@ -9,7 +9,7 @@ and verification for each change is in the
 
 ### Added
 
-- **Baseline:** under `--baseline`, the report counts the pattern ids of known findings that the baseline did not record (a second image without alt text on a page where the rule is known): `pages[].baseline.new_occurrences` with `new_occurrence_ids`, `baseline.new_occurrences` in a batch, and one more sentence in the baseline line of table and PDF. The baseline file now records `patterns` per finding (same contract, finding ids unchanged); older files are still read and show no count. Report only, no gate (#1373, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
+- **Baseline:** under `--baseline`, the report shows how far known findings grew (a second image without alt text on a page where the rule is known): `more_occurrences` with `grown_rules` and `new_patterns` in `pages[].baseline` and the batch `baseline`, and one more sentence in the baseline line of table and PDF. The baseline file now records `occurrences` and `patterns` per finding (same contract, finding ids and digest unchanged); older files are still read and show no counts. Report only, no gate (#1373, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
 
 ### Removed
 

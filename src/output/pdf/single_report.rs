@@ -289,7 +289,7 @@ fn render_rating(
             baseline.new,
             baseline.fixed,
             None,
-            baseline.new_occurrences,
+            baseline.growth(),
             en,
         ));
     }
@@ -2718,8 +2718,9 @@ pub(super) mod risk_and_strength_tests {
                 id,
                 rule: "contrast/text-insufficient".into(),
                 patterns: None,
+                occurrences: None,
             }],
-            patterns_recorded: false,
+            counts_recorded: false,
         };
         let known = report(crate::wcag::Severity::High, Some(baseline));
         let ctx = crate::audit::normalized::normalize(&known);

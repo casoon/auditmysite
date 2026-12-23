@@ -54,6 +54,10 @@ pub struct BaselineFinding {
     /// `MAX_PATTERNS` per finding are recorded, as the report stores no more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub patterns: Option<Vec<String>>,
+    /// Elements the finding was reported at (`findings[].occurrence_count`,
+    /// not capped). Absent in files written before the field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurrences: Option<usize>,
 }
 
 /// The findings recorded for one page.
@@ -89,10 +93,11 @@ pub struct PageBaseline {
     /// has no known findings.
     pub listed: bool,
     pub findings: Vec<BaselineFinding>,
-    /// Whether the baseline file recorded pattern ids (every entry has them).
-    /// Without them new occurrences are not counted, not counted as zero.
+    /// Whether the baseline file recorded occurrence counts and pattern ids
+    /// (every entry has both). Without them growth is not counted, which is
+    /// not the same as zero.
     #[serde(default)]
-    pub patterns_recorded: bool,
+    pub counts_recorded: bool,
 }
 
 /// The inputs of a page's verdict that are left after the known findings are
@@ -129,13 +134,21 @@ pub struct BaselineStatus {
     pub fixed: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fixed_ids: Vec<String>,
-    /// Pattern ids of known findings that the baseline did not record: the
-    /// same rule at elements it had not reported before. Absent when the
-    /// baseline file recorded no pattern ids. Report only: no gate.
+    /// Elements the known findings gained over the recorded counts, summed
+    /// (a finding that lost elements does not offset another). Absent for a
+    /// page the baseline does not list and for a baseline file without
+    /// counts. Report only: no gate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub new_occurrences: Option<usize>,
+    pub more_occurrences: Option<usize>,
+    /// The rules behind `more_occurrences`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub new_occurrence_ids: Vec<String>,
+    pub grown_rules: Vec<String>,
+    /// Pattern ids of known findings that the baseline did not record; same
+    /// absence rule as `more_occurrences`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_patterns: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub new_pattern_ids: Vec<String>,
     pub gate: BaselineGate,
 }
 
@@ -162,9 +175,15 @@ pub struct BatchBaselineSummary {
     pub fixed: usize,
     /// Pages the baseline lists that are not part of this run.
     pub unmatched_pages: usize,
-    /// Sum of the pages' `new_occurrences`; absent when no page has one.
+    /// Sum of the pages' `more_occurrences`; absent when no page has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub new_occurrences: Option<usize>,
+    pub more_occurrences: Option<usize>,
+    /// Union of the pages' `grown_rules`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grown_rules: Vec<String>,
+    /// Sum of the pages' `new_patterns`; absent when no page has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_patterns: Option<usize>,
     pub gate: BatchBaselineGate,
 }
 
@@ -180,14 +199,44 @@ pub fn summary_text(
     summary_text_with_occurrences(known, new, fixed, unmatched_pages, None, en)
 }
 
-/// [`summary_text`] plus the count of new occurrences of known findings;
-/// `None` (a baseline without pattern ids) adds nothing.
+/// How far the known findings of a page or batch grew.
+#[derive(Debug, Clone, Copy)]
+pub struct Growth<'a> {
+    pub more_occurrences: usize,
+    pub grown_rules: &'a [String],
+    pub new_patterns: usize,
+}
+
+impl BaselineStatus {
+    /// `None` when the baseline cannot say (no counts, unlisted page).
+    pub fn growth(&self) -> Option<Growth<'_>> {
+        Some(Growth {
+            more_occurrences: self.more_occurrences?,
+            grown_rules: &self.grown_rules,
+            new_patterns: self.new_patterns?,
+        })
+    }
+}
+
+impl BatchBaselineSummary {
+    /// `None` when no page of the batch has counts.
+    pub fn growth(&self) -> Option<Growth<'_>> {
+        Some(Growth {
+            more_occurrences: self.more_occurrences?,
+            grown_rules: &self.grown_rules,
+            new_patterns: self.new_patterns?,
+        })
+    }
+}
+
+/// [`summary_text`] plus the growth of the known findings; `None` adds
+/// nothing.
 pub fn summary_text_with_occurrences(
     known: usize,
     new: usize,
     fixed: usize,
     unmatched_pages: Option<usize>,
-    new_occurrences: Option<usize>,
+    growth: Option<Growth<'_>>,
     en: bool,
 ) -> String {
     let unmatched = unmatched_pages.filter(|n| *n > 0);
@@ -201,11 +250,20 @@ pub fn summary_text_with_occurrences(
         ],
         en,
     );
-    if let Some(n) = new_occurrences {
+    if let Some(growth) = growth {
+        let rules = if growth.grown_rules.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", growth.grown_rules.join(", "))
+        };
         text.push(' ');
         text.push_str(&text_args(
-            "audit-interpretation-baseline-occurrences",
-            &[("count", number(n))],
+            "audit-interpretation-baseline-growth",
+            &[
+                ("occurrences", number(growth.more_occurrences)),
+                ("rules", FluentValue::from(rules)),
+                ("patterns", number(growth.new_patterns)),
+            ],
             en,
         ));
     }
@@ -238,7 +296,10 @@ impl Baseline {
                     id: f.id.clone(),
                     rule: f.rule_id.clone(),
                     patterns: Some(Vec::new()),
+                    occurrences: Some(0),
                 });
+                // A URL audited twice in a batch: the larger count.
+                entry.occurrences = entry.occurrences.max(Some(f.occurrence_count));
                 let patterns = entry.patterns.get_or_insert_with(Vec::new);
                 patterns.extend(f.patterns.iter().map(|p| p.id.clone()));
                 patterns.sort();
@@ -358,21 +419,21 @@ impl Baseline {
 
     /// What the baseline says about `url`.
     pub fn page(&self, url: &str) -> PageBaseline {
-        let patterns_recorded = self.finding_count() > 0
+        let counts_recorded = self.finding_count() > 0
             && self
                 .file
                 .pages
                 .iter()
                 .flat_map(|p| p.findings.iter())
-                .all(|f| f.patterns.is_some());
+                .all(|f| f.patterns.is_some() && f.occurrences.is_some());
         match self.file.pages.iter().find(|p| p.url == url) {
             Some(page) => PageBaseline {
                 listed: true,
                 findings: page.findings.clone(),
-                patterns_recorded,
+                counts_recorded,
             },
             None => PageBaseline {
-                patterns_recorded,
+                counts_recorded,
                 ..PageBaseline::default()
             },
         }
@@ -409,35 +470,39 @@ pub(crate) fn classify(
         .filter(|f| !present.contains(f.id.as_str()))
         .map(|f| f.id.clone())
         .collect();
-    // Known findings with patterns the baseline did not record: the rule is
-    // known, the element pattern is not. Only when the file recorded patterns.
-    let new_occurrence_ids: Vec<String> = if page.patterns_recorded {
-        let mut ids: Vec<String> = findings
-            .iter()
-            .filter(|f| f.known)
-            .flat_map(|f| {
-                let recorded: BTreeSet<&str> = page
-                    .findings
+    // How the known findings grew. Only for a listed page of a file with
+    // counts: anything else has nothing to compare with.
+    let comparable = page.listed && page.counts_recorded;
+    let mut more_occurrences = 0;
+    let mut grown_rules = BTreeSet::new();
+    let mut new_pattern_ids = BTreeSet::new();
+    if comparable {
+        for finding in findings.iter().filter(|f| f.known) {
+            let Some(recorded) = page.findings.iter().find(|r| r.id == finding.id) else {
+                continue;
+            };
+            let more = finding
+                .occurrence_count
+                .saturating_sub(recorded.occurrences.unwrap_or_default());
+            if more > 0 {
+                more_occurrences += more;
+                grown_rules.insert(finding.rule_id.clone());
+            }
+            let patterns: BTreeSet<&str> = recorded
+                .patterns
+                .iter()
+                .flatten()
+                .map(String::as_str)
+                .collect();
+            new_pattern_ids.extend(
+                finding
+                    .patterns
                     .iter()
-                    .find(|r| r.id == f.id)
-                    .and_then(|r| r.patterns.as_ref())
-                    .into_iter()
-                    .flatten()
-                    .map(String::as_str)
-                    .collect();
-                f.patterns
-                    .iter()
-                    .filter(move |p| !recorded.contains(p.id.as_str()))
-                    .map(|p| p.id.clone())
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        ids.sort();
-        ids.dedup();
-        ids
-    } else {
-        Vec::new()
-    };
+                    .filter(|p| !patterns.contains(p.id.as_str()))
+                    .map(|p| p.id.clone()),
+            );
+        }
+    }
     let known = findings.iter().filter(|f| f.known).count();
     let open: Vec<NormalizedFinding> = findings.iter().filter(|f| !f.known).cloned().collect();
     let (legal_flags, severe_legal_flags, blocking_issues, keyboard_blocking_issues) = gate(&open);
@@ -448,8 +513,10 @@ pub(crate) fn classify(
         new: findings.len() - known,
         fixed: fixed_ids.len(),
         fixed_ids,
-        new_occurrences: page.patterns_recorded.then_some(new_occurrence_ids.len()),
-        new_occurrence_ids,
+        more_occurrences: comparable.then_some(more_occurrences),
+        grown_rules: grown_rules.into_iter().collect(),
+        new_patterns: comparable.then_some(new_pattern_ids.len()),
+        new_pattern_ids: new_pattern_ids.into_iter().collect(),
         gate: BaselineGate {
             legal_flags,
             severe_legal_flags,
@@ -513,9 +580,19 @@ pub(crate) fn summarize_batch(reports: &[NormalizedReport]) -> Option<BatchBasel
         new: statuses.iter().map(|(_, b)| b.new).sum(),
         fixed: statuses.iter().map(|(_, b)| b.fixed).sum(),
         unmatched_pages: 0,
-        new_occurrences: statuses
+        more_occurrences: statuses
             .iter()
-            .filter_map(|(_, b)| b.new_occurrences)
+            .filter_map(|(_, b)| b.more_occurrences)
+            .reduce(|a, b| a + b),
+        grown_rules: statuses
+            .iter()
+            .flat_map(|(_, b)| b.grown_rules.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+        new_patterns: statuses
+            .iter()
+            .filter_map(|(_, b)| b.new_patterns)
             .reduce(|a, b| a + b),
         gate: BatchBaselineGate {
             legal_flags: distinct(false),
@@ -572,7 +649,9 @@ impl BatchReport {
                 new: 0,
                 fixed: 0,
                 unmatched_pages,
-                new_occurrences: None,
+                more_occurrences: None,
+                grown_rules: Vec::new(),
+                new_patterns: None,
                 gate: BatchBaselineGate::default(),
             });
         }
