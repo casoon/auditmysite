@@ -7,6 +7,10 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Fixed
+
+- **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
+
 ## [2.5.2] - 2026-12-20
 
 ### Changed
