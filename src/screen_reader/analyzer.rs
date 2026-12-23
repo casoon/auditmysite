@@ -41,7 +41,7 @@ pub fn analyze_reading_sequence(
     detect_announcement_deserts(items, en, &mut issues);
     detect_skipped_heading_levels(views, en, &mut issues);
     detect_heading_order_issues(views, en, &mut issues);
-    detect_missing_required_landmarks(views, has_disclosure_menu_pattern, en, &mut issues);
+    detect_missing_required_landmarks(items, views, has_disclosure_menu_pattern, en, &mut issues);
     detect_unlabeled_duplicate_landmarks(views, en, &mut issues);
     detect_tab_stop_count(items, en, &mut issues);
     detect_empty_interactive_elements(items, en, &mut issues);
@@ -387,7 +387,15 @@ fn detect_unlabeled_duplicate_landmarks(
     }
 }
 
+/// Reports a missing banner/navigation/contentinfo landmark only when the
+/// captured accessibility tree shows content such a landmark would hold. The
+/// reading sequence is flat (no nesting depth), so "outside the landmarks" is
+/// judged by position: content before the first landmark can hold a banner,
+/// links before the first main can hold a navigation, text after the last
+/// landmark (unless that is main, whose own content cannot be told apart) can
+/// hold a contentinfo.
 fn detect_missing_required_landmarks(
+    items: &[ReadingItem],
     views: &NavigationViews,
     has_disclosure_menu_pattern: bool,
     en: bool,
@@ -402,25 +410,60 @@ fn detect_missing_required_landmarks(
         ),
     ];
 
+    let landmarks: Vec<_> = views
+        .landmarks
+        .iter()
+        .filter(|l| l.quality != LandmarkQuality::MissingMain)
+        .collect();
+    let first_landmark = landmarks.iter().map(|l| l.seq).min();
+    let last_landmark = landmarks.iter().max_by_key(|l| l.seq);
+    let first_main = landmarks
+        .iter()
+        .filter(|l| l.role == "main")
+        .map(|l| l.seq)
+        .min();
+    let has_name = |item: &ReadingItem| item.name.as_deref().is_some_and(|n| !n.trim().is_empty());
+
     for (role, key) in REQUIRED {
-        let present = views
-            .landmarks
-            .iter()
-            .any(|l| l.role == *role && l.quality != LandmarkQuality::MissingMain);
-        if !present {
-            // A recognized disclosure/hamburger-menu trigger means the nav is
-            // most likely just collapsed at capture time, not truly absent —
-            // the static AXTree doesn't reflect the post-toggle DOM (#504).
-            if *role == "navigation" && has_disclosure_menu_pattern {
-                issues.push(SrAuditIssue {
-                    review: false,
-                    wcag_criterion: Some("1.3.6".into()),
-                    severity: "low".into(),
-                    affected_node_ids: vec![],
-                    message: navigation_behind_disclosure_message(en),
-                });
-                continue;
-            }
+        if landmarks.iter().any(|l| l.role == *role) {
+            continue;
+        }
+        // A recognized disclosure/hamburger-menu trigger means the nav is
+        // most likely just collapsed at capture time, not truly absent —
+        // the static AXTree doesn't reflect the post-toggle DOM (#504).
+        if *role == "navigation" && has_disclosure_menu_pattern {
+            issues.push(SrAuditIssue {
+                review: false,
+                wcag_criterion: Some("1.3.6".into()),
+                severity: "low".into(),
+                affected_node_ids: vec![],
+                message: navigation_behind_disclosure_message(en),
+            });
+            continue;
+        }
+        let observed = match *role {
+            "banner" => items.iter().any(|item| {
+                first_landmark.is_none_or(|first| item.seq < first)
+                    && has_name(item)
+                    && matches!(
+                        item.role.as_deref(),
+                        Some("link" | "button" | "heading" | "img" | "image" | "StaticText")
+                    )
+            }),
+            "navigation" => items.iter().any(|item| {
+                item.role.as_deref() == Some("link")
+                    && first_main.is_none_or(|main| item.seq < main)
+            }),
+            _ => last_landmark.is_some_and(|last| {
+                last.role != "main"
+                    && items.iter().any(|item| {
+                        item.seq > last.seq
+                            && has_name(item)
+                            && matches!(item.role.as_deref(), Some("StaticText" | "heading"))
+                    })
+            }),
+        };
+        if observed {
             issues.push(SrAuditIssue {
                 review: false,
                 wcag_criterion: Some("1.3.6".into()),
@@ -874,21 +917,59 @@ mod tests {
         );
     }
 
-    #[test]
-    fn detects_missing_required_landmarks() {
-        let items = vec![item(0, "main", Some("Inhalt"), false, vec![])];
-        let views = navigation_views(&items);
-        let issues = analyze_reading_sequence(&items, &views, "de", false, false);
-
-        let landmark_issues: Vec<_> = issues
-            .iter()
+    fn landmark_hints(
+        items: &[ReadingItem],
+        disclosure: bool,
+    ) -> Vec<crate::screen_reader::SrAuditIssue> {
+        let views = navigation_views(items);
+        analyze_reading_sequence(items, &views, "en", true, disclosure)
+            .into_iter()
             .filter(|i| i.wcag_criterion.as_deref() == Some("1.3.6"))
-            .collect();
-        assert_eq!(
-            landmark_issues.len(),
-            3,
-            "expected issues for banner, navigation, contentinfo"
-        );
+            .collect()
+    }
+
+    #[test]
+    fn one_section_page_without_links_gets_no_landmark_hints() {
+        let items = vec![
+            item(0, "main", Some("Inhalt"), false, vec![]),
+            item(1, "heading", Some("Title"), false, vec!["level=1"]),
+            item(2, "StaticText", Some("Some text"), false, vec![]),
+        ];
+        assert!(landmark_hints(&items, false).is_empty());
+    }
+
+    #[test]
+    fn detects_missing_required_landmarks_when_content_was_observed() {
+        let items = vec![
+            item(0, "heading", Some("Site"), false, vec!["level=1"]),
+            item(1, "link", Some("Home"), true, vec![]),
+            item(2, "main", Some("Inhalt"), false, vec![]),
+            item(3, "navigation", Some("Side"), false, vec![]),
+            item(4, "StaticText", Some("Copyright"), false, vec![]),
+        ];
+        // banner (content before any landmark) and contentinfo (text after the
+        // last non-main landmark); the navigation landmark exists.
+        assert_eq!(landmark_hints(&items, false).len(), 2);
+    }
+
+    #[test]
+    fn reports_missing_navigation_for_links_before_main() {
+        let items = vec![
+            item(0, "link", Some("Home"), true, vec![]),
+            item(1, "main", Some("Inhalt"), false, vec![]),
+        ];
+        let hints = landmark_hints(&items, false);
+        assert!(hints.iter().any(|i| i.message.contains("links")));
+    }
+
+    #[test]
+    fn links_inside_a_trailing_main_do_not_claim_missing_footer_or_navigation() {
+        let items = vec![
+            item(0, "main", Some("Inhalt"), false, vec![]),
+            item(1, "link", Some("Read more"), true, vec![]),
+            item(2, "StaticText", Some("Text"), false, vec![]),
+        ];
+        assert!(landmark_hints(&items, false).is_empty());
     }
 
     #[test]
@@ -902,9 +983,8 @@ mod tests {
             .find(|i| i.wcag_criterion.as_deref() == Some("1.3.6") && i.message.contains("Menü"))
             .expect("expected a downgraded navigation issue");
         assert_eq!(nav_issue.severity, "low");
-
-        // Banner/contentinfo are still reported at their normal severity.
-        assert!(issues
+        // No banner/contentinfo content was observed, so no medium hint.
+        assert!(!issues
             .iter()
             .any(|i| i.wcag_criterion.as_deref() == Some("1.3.6") && i.severity == "medium"));
     }

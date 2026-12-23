@@ -31,9 +31,9 @@ a11y-analysis-sr-heading-h1-late = H1 erscheint erst an Sequenzposition { $seq }
 ## Screenreader-Meldungen: Landmarks
 a11y-analysis-sr-landmarks-unlabeled-duplicate = Mehrere gleichartige Landmarken ohne Namen sind in der Screenreader-Landmarkliste nicht unterscheidbar.
 a11y-analysis-sr-landmark-main-missing = Kein Main-Landmark in der Screenreader-Landmarkliste erkennbar.
-a11y-analysis-sr-landmark-missing-banner = Kein Header-Bereich (banner-Landmark) vorhanden. Screenreader-Nutzer erreichen den Seitenkopf nicht über die Landmark-Navigation; im Lesemodus bleibt sein Inhalt erreichbar.
-a11y-analysis-sr-landmark-missing-navigation = Keine Navigations-Landmark vorhanden. Screenreader-Nutzer können nicht über die Landmark-Navigation zur Navigation springen; im Lesemodus und per Tab bleiben die Links erreichbar.
-a11y-analysis-sr-landmark-missing-contentinfo = Keine Fußzeilen-Landmark (contentinfo) vorhanden. Screenreader-Nutzer erreichen die Fußzeile nicht über die Landmark-Navigation; im Lesemodus bleibt ihr Inhalt erreichbar.
+a11y-analysis-sr-landmark-missing-banner = Im erfassten Accessibility-Tree steht Inhalt vor der ersten Landmark, aber es gibt keine Header-Landmark (banner). Screenreader-Nutzer erreichen diesen Inhalt nicht über die Landmark-Navigation; im Lesemodus bleibt er erreichbar.
+a11y-analysis-sr-landmark-missing-navigation = Im erfassten Accessibility-Tree stehen Links außerhalb des Hauptinhalts, aber es gibt keine Navigations-Landmark. Screenreader-Nutzer können diese Links nicht über die Landmark-Navigation ansteuern; im Lesemodus und per Tab bleiben sie erreichbar.
+a11y-analysis-sr-landmark-missing-contentinfo = Im erfassten Accessibility-Tree steht Text nach der letzten Landmark, aber es gibt keine Fußzeilen-Landmark (contentinfo). Screenreader-Nutzer erreichen diesen Inhalt nicht über die Landmark-Navigation; im Lesemodus bleibt er erreichbar.
 a11y-analysis-sr-navigation-behind-disclosure = Keine Navigations-Landmark im erfassten Accessibility-Tree vorhanden, aber ein Ausklapp-/Menü-Element wurde erkannt — die Navigation ist vermutlich eingeklappt statt fehlend. Prüfen, ob sie nach dem Ausklappen erreichbar ist.
 
 ## Mustermeldungen: gezählte Nomen
