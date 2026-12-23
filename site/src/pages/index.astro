@@ -101,8 +101,13 @@ const alternates = [
         a 50-column scene for phones. The full recording is in the showcase. */}
     <Fragment
       slot="output"
-      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 on casoon.de', 'hero-narrow')}
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 on barrierlab.eu', 'hero-narrow')}
     />
+    <Fragment slot="caption">
+      Recorded on <a href="https://barrierlab.eu/">barrierlab.eu</a>, the accessibility lab that goes with
+      auditmysite: its start page deliberately shows a barrier (contrast too low) next to its fix, and
+      auditmysite finds it.
+    </Fragment>
   </Hero>
 
   <StatBand
@@ -125,7 +130,7 @@ const alternates = [
     lead="Pages are rendered in Chrome and audited through the DevTools Protocol, so JavaScript-rendered content, computed styles and the browser’s own accessible names are what gets checked."
     note="Common WCAG rules, accessible name computation and HTML conformance come from the [barrierlab](https://github.com/casoon/barrierlab) crates, so the same rule IDs apply in auditmysite, astro-post-audit and liveaudit."
   >
-    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite on casoon.de')} />
+    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite on barrierlab.eu')} />
   </Split>
 
   <Split

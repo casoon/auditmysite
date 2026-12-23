@@ -104,8 +104,13 @@ const stop = 'Animation anhalten, als Text zeigen';
     </Badges>
     <Fragment
       slot="output"
-      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 auf casoon.de', 'hero-narrow', stop)}
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 auf barrierlab.eu', 'hero-narrow', stop)}
     />
+    <Fragment slot="caption">
+      Aufgenommen auf <a href="https://barrierlab.eu/de/">barrierlab.eu</a>, dem Barrierelabor zu
+      auditmysite: Dessen Startseite zeigt absichtlich eine Barriere (zu geringer Kontrast) neben ihrer
+      Korrektur – auditmysite findet sie.
+    </Fragment>
   </Hero>
 
   <StatBand
@@ -129,7 +134,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     lead="Die Seiten werden in Chrome gerendert und über das DevTools Protocol geprüft. So zählt, was ein Screenreader tatsächlich bekommt: nachgeladene Inhalte, berechnete Styles, zugängliche Namen."
     note="Gemeinsame WCAG-Regeln, die Berechnung zugänglicher Namen und die HTML-Konformität kommen aus den [barrierlab](https://github.com/casoon/barrierlab)-Crates. Dieselbe Regel-ID bedeutet deshalb in auditmysite, astro-post-audit und LiveAudit dasselbe."
   >
-    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite auf casoon.de', undefined, stop)} />
+    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite auf barrierlab.eu', undefined, stop)} />
   </Split>
 
   <Split

@@ -33,13 +33,13 @@ cat >single-table.terminal.yaml <<'YAML'
 version: 1
 
 terminal:
-  title: auditmysite single-page audit of casoon.de
+  title: auditmysite single-page audit of barrierlab.eu
   cols: 90
   rows: 32
   theme: github-dark
 
 steps:
-  - exec: auditmysite https://www.casoon.de/ --format table --lang en --request-mode browser
+  - exec: auditmysite https://barrierlab.eu/de/ --format table --lang en --request-mode browser
     timeout: 600000
     idle: 1500
   - wait: 3000

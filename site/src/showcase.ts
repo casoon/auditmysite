@@ -92,10 +92,10 @@ const examples_ = [
     slug: 'single-url',
     title: 'Single URL, terminal summary',
     demo: 'single-table',
-    command: 'auditmysite https://www.casoon.de/ --format table',
+    command: 'auditmysite https://barrierlab.eu/de/ --format table',
     tags: ['single', 'table'],
     description:
-      'A full single-page audit of casoon.de with the compact terminal summary. Nothing is written.',
+      'A full single-page audit of barrierlab.eu with the compact terminal summary. Nothing is written.',
   },
   {
     slug: 'technician-mode',

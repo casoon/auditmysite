@@ -1,13 +1,13 @@
 version: 1
 
 terminal:
-  title: auditmysite single-page audit of casoon.de
+  title: auditmysite single-page audit of barrierlab.eu
   cols: 90
   rows: 32
   theme: github-dark
 
 steps:
-  - run: auditmysite https://www.casoon.de/ --format table --lang en --request-mode browser
+  - run: auditmysite https://barrierlab.eu/de/ --format table --lang en --request-mode browser
   - output:
       raw: "\e[36m
 
@@ -28,16 +28,6 @@ steps:
         \  \e[1mAuditMySite\e[0m v2.5.2 - WCAG 2.2 AA Accessibility Checker
 
 
-        \e[2mChecking for sitemap...\e[0m\ 
-
-
-        \e[1;36mSitemap found\e[0m
-
-        \  \e[2mSource:\e[0m https://www.casoon.de/sitemap.xml (187 URLs)
-
-        \  \e[2mOnly the specified single URL is audited. Use --prefer-sitemap or --sitemap for a full scan.\e[0m
-
-
         \e[1;36mAudit plan\e[0m
 
         \  \e[2mMode:\e[0m Single URL
@@ -51,22 +41,18 @@ steps:
         \  \e[2mOutput:\e[0m stdout
 
 
-        \e[2mChecking:\e[0m https://www.casoon.de/
+        \e[2mChecking:\e[0m https://barrierlab.eu/de/
 
         \e[2mStarting browser...\e[0m
 
         \e[1;32mFound:\e[0m Chrome 159.0.8154.113 (/Applications/Google Chrome.app/Contents/MacOS/Google Chrome)
 
-        \e[1;36mAuditing:\e[0m https://www.casoon.de/
-
-        \e[2m2026-12-23T16:12:31.599224Z\e[0m \e[33m WARN\e[0m desktop: 8 animation(s) still running after switching to the dark scheme
-
-        \e[2m2026-12-23T16:13:13.001471Z\e[0m \e[33m WARN\e[0m mobile: 2 animation(s) still running after switching to the dark scheme
+        \e[1;36mAuditing:\e[0m https://barrierlab.eu/de/
 
         \e[1;91m✖\e[0m Website Health Report
 
 
-        \  \e[2mAccessibility: \e[0m\e[36m98\e[0m
+        \  \e[2mAccessibility: \e[0m\e[36m92\e[0m
 
         \  \e[2mSite quality (optional modules): \e[0m\e[36m92\e[0m
 
@@ -74,29 +60,31 @@ steps:
 
         \  \e[2mViolations: \e[0m\e[36m2\e[0m
 
-        \  \e[2mDuration: \e[0m\e[36m80661ms\e[0m
+        \  \e[2mDuration: \e[0m\e[36m38326ms\e[0m
 
 
-        ● \e[1;96mHigh\e[0m \e[2m(3)\e[0m
+        ● \e[1;96mHigh\e[0m \e[2m(7)\e[0m
 
         \  - \e[1;91mText\e[0m \e[1;91mon\e[0m \e[1;91mthe\e[0m \e[1;91mwebsite\e[0m \e[1;91mhas\e[0m \e[1;91minsufficient\e[0m \e[1;91mcontrast\e[0m \e[1;91magainst\e[0m \e[1;91mits\e[0m \e[1;91mbackground.\e[0m \e[1;91mUnder\e[0m \e[1;91mpoor\e[0m
 
         \    \e[1;91mlighting\e[0m \e[1;91mconditions\e[0m \e[1;91mor\e[0m \e[1;91mfor\e[0m \e[1;91mpeople\e[0m \e[1;91mwith\e[0m \e[1;91mlow\e[0m \e[1;91mvision,\e[0m \e[1;91mthe\e[0m \e[1;91mtext\e[0m \e[1;91mis\e[0m \e[1;91mhard\e[0m \e[1;91mto\e[0m \e[1;91mread.\e[0m
 
-        \    \e[2m[contrast/text-insufficient]\e[0m at \e[36m`span`\e[0m
+        \    \e[2m[contrast/text-insufficient]\e[0m at \e[36m`span.text-[1.3125rem]`\e[0m
 
-        \  - \e[1;91mDOM\e[0m \e[1;91msize\e[0m \e[1;91mcritical:\e[0m \e[1;91m1684\e[0m \e[1;91mHTML\e[0m \e[1;91melements\e[0m \e[1;91m(recommended:\e[0m \e[1;91m<1500,\e[0m \e[1;91mmax\e[0m \e[1;91mdepth:\e[0m \e[1;91m15)\e[0m
+        \  - \e[1;91mMissing\e[0m \e[1;91mContent-Security-Policy\e[0m \e[1;91mheader\e[0m \e[2m[security.headers.missing_header]\e[0m
 
-        \    \e[2m[seo.page_health.excessive_dom]\e[0m at \e[36m`AX-Node excessive_dom`\e[0m
+        \    at \e[36m`AX-Node missing_header`\e[0m
 
-        \  \e[2m... 1 more finding(s) (use --format json or --format pdf for all)\e[0m
+        \  - \e[1;91mElement\e[0m \e[1;91m<style>\e[0m \e[1;91mis\e[0m \e[1;91mnot\e[0m \e[1;91mallowed\e[0m \e[1;91mhere.\e[0m \e[2m[html_conform.schema.html5]\e[0m at \e[36m`70:7740`\e[0m
+
+        \  \e[2m... 4 more finding(s) (use --format json or --format pdf for all)\e[0m
 
 
         \e[1;96mNext steps:\e[0m
 
         \  • Improve color contrast for text and UI elements
 
-        \  • DOM too large
+        \  • Remove disallowed elements and attributes
 
 
 
