@@ -54,7 +54,10 @@ docker run --rm ghcr.io/casoon/auditmysite https://example.com
 # lokales Binary: prüfen, welcher Browser genutzt wird
 auditmysite browser detect
 
-# einzelne Seite: kompakte Tabelle im Terminal, keine Datei
+# nur Barrierefreiheit: der schnellste Lauf, WCAG-2.2-AA-Befunde als kompakte Tabelle
+auditmysite https://example.com --modules a11y
+
+# volle Analyse (Standard): alle Module, kompakte Tabelle im Terminal, keine Datei
 auditmysite https://example.com
 
 # 3-seitiger Kurzbericht als deutsches PDF
@@ -101,7 +104,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     </Badges>
     <Fragment
       slot="output"
-      set:html={castDemo('hero', 'cw-hero', 'auditmysite 1.7.0 auf casoon.de', 'hero-narrow', stop)}
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 auf casoon.de', 'hero-narrow', stop)}
     />
   </Hero>
 
@@ -261,7 +264,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     steps={[
       'Schnellster Einstieg: <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium ist enthalten). Oder lokal per Installer bzw. <code>cargo install auditmysite</code> installieren.',
       'Beim lokalen Binary <code>auditmysite browser detect</code> ausführen. Ohne System-Chrome lädt <code>auditmysite browser install</code> Chrome for Testing.',
-      '<code>auditmysite &lt;url&gt;</code> für die Terminal-Übersicht, <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
+      '<code>auditmysite &lt;url&gt; --modules a11y</code> für die reine Barrierefreiheitsprüfung. <code>auditmysite &lt;url&gt;</code> ohne Optionen führt die volle Analyse (alle Module) aus und zeigt die Terminal-Übersicht; <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
     ]}
   >
     <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />

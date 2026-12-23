@@ -40,7 +40,7 @@ terminal:
 
 steps:
   - exec: auditmysite https://www.casoon.de/ --format table --lang en --request-mode browser
-    timeout: 180000
+    timeout: 600000
     idle: 1500
   - wait: 3000
 YAML

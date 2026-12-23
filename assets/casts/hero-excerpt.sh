@@ -46,7 +46,7 @@ const at = (re) => {
 const version = /AuditMySite (v[\d.]+)/.exec(plain(lines[at(/AuditMySite v/)]))[1];
 const banner = lines.slice(0, at(/AuditMySite v/));
 const report = lines.slice(at(/Website Health Report/), at(/Duration:/) + 1);
-const tail = ['', lines[at(/^PASS$/)], ''];
+const tail = ['', lines[at(/^(PASS|FAIL)\b/)], ''];
 const audit = [lines[at(/^Checking:/)], lines[at(/^Auditing:/)], ...report, ...tail];
 const wide = [...banner, lines[at(/AuditMySite v/)], '', ...audit];
 const narrow = ['', ...audit];
