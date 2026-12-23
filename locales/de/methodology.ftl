@@ -15,7 +15,7 @@ methodology-method = Die Prüfung erfolgte über das Chrome DevTools Protocol (C
         [one] wurde { $rules } automatisierte Regelausführung
        *[other] wurden { $rules } automatisierte Regelausführungen
     } erfasst.
-methodology-limitations = In diesem Lauf wurden { $executed } der { $automated } automatisch unterstützten WCAG-2.2-A/AA-Kriterien ausgewertet (von insgesamt ca. { $total } prüfbaren Kriterien); der Rest ist automatisiert nicht abdeckbar. Komplexe Aspekte wie korrekte Tab-Reihenfolge, sinnvolle Alt-Texte oder verständliche Sprache erfordern zusätzlich manuelle Prüfung.
+methodology-limitations = In diesem Lauf wurden { $executed } der { $automated } WCAG-2.2-A/AA-Kriterien ausgewertet, die dieses Werkzeug automatisch prüft; WCAG 2.2 umfasst insgesamt { $total } A/AA-Kriterien. Die übrigen sowie komplexe Aspekte wie korrekte Tab-Reihenfolge, sinnvolle Alt-Texte oder verständliche Sprache erfordern eine manuelle Prüfung.
 # Appended to the limitations after a space.
 methodology-limitations-incomplete = Dieser Lauf ist unvollständig: Die Scores beschreiben nur den erfolgreich gemessenen Umfang.
 methodology-disclaimer = Dieser Report stellt eine automatisierte technische Analyse dar. Er ersetzt keine vollständige Konformitätsbewertung nach WCAG 2.2. Für eine rechtsverbindliche Aussage zur Barrierefreiheit ist eine umfassende manuelle Prüfung durch Experten erforderlich. Barrierefreiheit ist kein einmalig erreichbarer Zustand, sondern ein fortlaufender Prozess: Jede neue Komponente und jeder neue Inhalt muss bei Einführung erneut geprüft werden.

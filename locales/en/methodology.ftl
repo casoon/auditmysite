@@ -15,7 +15,7 @@ methodology-method = The audit was performed via the Chrome DevTools Protocol (C
         [one] rule execution was
        *[other] rule executions were
     } recorded across the configured viewports.
-methodology-limitations = In this run, { $executed } of the { $automated } automatically supported WCAG 2.2 A/AA criteria were evaluated (of ~{ $total } testable criteria in total); automated tests cannot cover the rest. Complex aspects such as correct tab order, meaningful alt texts, or understandable language additionally require manual review.
+methodology-limitations = In this run, { $executed } of the { $automated } WCAG 2.2 A/AA criteria this tool checks automatically were evaluated; WCAG 2.2 has { $total } A/AA criteria in total. The others, and complex aspects such as correct tab order, meaningful alt texts or understandable language, require manual review.
 # Appended to the limitations after a space.
 methodology-limitations-incomplete = This run is incomplete: scores describe only the successfully measured scope.
 methodology-disclaimer = This report represents an automated technical analysis. It does not replace a complete WCAG 2.2 conformance assessment. A legally defensible accessibility statement requires a comprehensive manual audit by experts. Accessibility is not a one-time achievable state: it is an ongoing process, and every new component or piece of content needs to be re-audited when it is added.
