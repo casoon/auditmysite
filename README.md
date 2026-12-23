@@ -224,7 +224,7 @@ jobs:
           category: auditmysite
 ```
 
-Note: the SARIF file has page-URL locations without `region` or `partialFingerprints`, so Code Scanning shows these results only in a limited way (tracked in [#977](https://github.com/casoon/auditmysite/issues/977)); the JSON report is complete.
+Note: SARIF results carry a stable `partialFingerprints` entry, but their location is a pseudo-path derived from the page URL without a `region` (no source file, no line number), so Code Scanning shows them only in a limited way; the JSON report is complete.
 
 | Input | Meaning |
 |---|---|
