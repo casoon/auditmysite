@@ -67,10 +67,7 @@ auditmysite https://example.com -f pdf --report-level quick -o report.pdf
 auditmysite https://example.com -f json -o report.json --quiet
 
 # whole site from a sitemap, aggregated
-auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20
-
-# compare two JSON reports offline
-auditmysite compare before.json after.json`;
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20`;
 const alternates = [
   { lang: 'en' as const, href: url() },
   { lang: 'de' as const, href: url('de/') },
@@ -162,7 +159,7 @@ const alternates = [
       items={[
         { term: '-f table', body: 'Compact terminal summary; the default, nothing is written.' },
         { term: '-f pdf', body: 'Tagged PDF/UA-1 for people, from a 3-page quick brief to a full technical report.' },
-        { term: '-f json', body: 'Canonical English, schema-backed, for automation, baselines and offline `compare`.' },
+        { term: '-f json', body: 'Canonical English, schema-backed, for automation, and baselines.' },
         { term: '-f sarif', body: 'SARIF 2.1.0 with stable fingerprints for GitHub Code Scanning.' },
       ]}
     />
@@ -210,7 +207,7 @@ const alternates = [
       },
       {
         title: 'The CLI',
-        body: 'One Rust binary for macOS, Linux and Windows: audit a single URL, a sitemap, a URL list or a same-domain crawl, compare reports offline with auditmysite compare, or expose audits to coding agents over MCP (feature mcp).',
+        body: 'One Rust binary for macOS, Linux and Windows: audit a single URL, a sitemap, a URL list or a same-domain crawl, or expose audits to coding agents over MCP (feature mcp).',
       },
       {
         title: 'AuditMySite Studio',
@@ -240,7 +237,6 @@ const alternates = [
         items: [
           { label: 'Accessibility only (all modules run by default)', keys: ['--modules', 'a11y'] },
           { label: 'WCAG level (AAA is incomplete)', keys: ['-l', 'A|AA|AAA'] },
-          { label: 'Compare two JSON reports offline', keys: ['compare', '<old>', '<new>'] },
         ],
       },
       {
