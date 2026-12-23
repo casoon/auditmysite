@@ -501,3 +501,100 @@ fn the_baseline_text_is_localized_and_english_has_no_umlauts() {
     assert!(de.contains("2 bekannte, 1 neue, 0 behobene") && de.contains("3 Baseline-Seiten"));
     assert!(!summary_text(1, 0, 0, Some(0), true).contains("baseline pages"));
 }
+
+// ── Growth of known findings (#1373) ────────────────────────────────────────
+
+fn growth(page: &NormalizedReport) -> (Option<usize>, Option<usize>) {
+    let status = page.baseline.as_ref().unwrap();
+    (status.more_occurrences, status.new_patterns)
+}
+
+#[test]
+fn another_element_of_a_known_rule_is_counted_and_reordering_is_not() {
+    let url = "https://example.com/";
+    let first = [(IMAGES, "ul > li:nth-child(1) img"), (BUTTONS, "nav > a")];
+    let baseline = baseline_of(&[&report(url, &first)]);
+
+    let same = gated(report(url, &[first[1], first[0]]), &baseline);
+    assert_eq!(growth(&same), (Some(0), Some(0)));
+
+    // Same normalized selector: no new pattern, one more element.
+    let twin = gated(
+        report(
+            url,
+            &[first[0], first[1], (IMAGES, "ul > li:nth-child(2) img")],
+        ),
+        &baseline,
+    );
+    assert_eq!(growth(&twin), (Some(1), Some(0)));
+    let status = twin.baseline.as_ref().unwrap();
+    assert_eq!(status.grown_rules, vec![IMAGES.to_string()]);
+    assert_eq!((status.known, status.new), (2, 0));
+    // Report only: the verdict is the one of the unchanged run.
+    assert_eq!(twin.decision.verdict, same.decision.verdict);
+
+    let elsewhere = gated(
+        report(url, &[first[0], first[1], (IMAGES, "footer img")]),
+        &baseline,
+    );
+    assert_eq!(growth(&elsewhere), (Some(1), Some(1)));
+    assert_eq!(elsewhere.baseline.unwrap().new_pattern_ids.len(), 1);
+
+    let unlisted = gated(report("https://example.com/other", &first), &baseline);
+    assert_eq!(growth(&unlisted), (None, None));
+}
+
+#[test]
+fn a_baseline_without_counts_is_read_and_counts_nothing() {
+    let url = "https://example.com/";
+    let current = baseline_of(&[&report(url, &[(IMAGES, "img.a")])]);
+    let mut value: serde_json::Value = serde_json::from_str(&current.to_json()).unwrap();
+    for page in value["pages"].as_array_mut().unwrap() {
+        for finding in page["findings"].as_array_mut().unwrap() {
+            let finding = finding.as_object_mut().unwrap();
+            finding.remove("patterns");
+            finding.remove("occurrences");
+        }
+    }
+    let old = Baseline::parse(value.to_string().as_bytes()).expect("older file is read");
+    assert_eq!(old.digest(), current.digest());
+    let page = gated(report(url, &[(IMAGES, "img.a"), (IMAGES, "img.b")]), &old);
+    assert_eq!(growth(&page), (None, None));
+    let json = serde_json::to_value(page.baseline.unwrap()).unwrap();
+    assert!(json.get("more_occurrences").is_none() && json.get("new_patterns").is_none());
+}
+
+#[test]
+fn the_batch_sums_the_growth_and_the_line_shows_it() {
+    use auditmysite::audit::baseline::summary_text_with_occurrences;
+    let a = "https://example.com/a";
+    let b = "https://example.com/b";
+    let baseline = baseline_of(&[
+        &report(a, &[(IMAGES, "img.a")]),
+        &report(b, &[(IMAGES, "img.a")]),
+    ]);
+    let batch = BatchReport::from_reports(
+        vec![
+            report(a, &[(IMAGES, "img.a"), (IMAGES, "img.a")]),
+            report(b, &[(IMAGES, "img.a")]),
+        ],
+        vec![],
+        1,
+    )
+    .with_baseline(&baseline);
+    let summary = batch.summary.baseline.as_ref().unwrap();
+    assert_eq!(summary.more_occurrences, Some(1));
+    assert_eq!(summary.new_patterns, Some(0));
+    assert_eq!(summary.grown_rules, vec![IMAGES.to_string()]);
+    assert!(validate_batch(&batch).is_ok());
+
+    let growth = summary.growth();
+    let en = summary_text_with_occurrences(2, 0, 0, None, growth, true);
+    let de = summary_text_with_occurrences(2, 0, 0, None, growth, false);
+    assert!(
+        en.is_ascii() && en.contains("baselined findings: 1 (images/alt-missing). New element"),
+        "{en}"
+    );
+    assert!(de.contains("Zusätzliche Vorkommen"), "{de}");
+    assert!(!summary_text_with_occurrences(2, 0, 0, None, None, true).contains("patterns"));
+}

@@ -7,6 +7,10 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Added
+
+- **Baseline:** under `--baseline`, the report shows how far known findings grew (a second image without alt text on a page where the rule is known): `more_occurrences` with `grown_rules` and `new_patterns` in `pages[].baseline` and the batch `baseline`, and one more sentence in the baseline line of table and PDF. The baseline file now records `occurrences` and `patterns` per finding (same contract, finding ids and digest unchanged); older files are still read and show no counts. Report only, no gate (#1373, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
+
 ### Removed
 
 - **CLI:** `auditmysite compare <OLD.json> <NEW.json>` is removed, with its table and PDF view and the `auditmysite.compare/1` schema (`docs/json-compare.schema.json`). It reported findings of modules that did not run in the newer report as resolved and computed an overall delta across different module sets. Each audit records the state of its own run; two reports are compared by the reader (#1372).
