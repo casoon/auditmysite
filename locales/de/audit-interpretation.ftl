@@ -236,6 +236,7 @@ audit-interpretation-summary-cross-performance-mobile = Schlechte Ladezeiten ver
 ## Small texts: long heading, baseline line, score area labels
 audit-interpretation-long-heading = H{ $level } ist zu lang ({ $length } Zeichen): "{ $excerpt }..."
 audit-interpretation-baseline-summary = Baseline: { $known } bekannte, { $new } neue, { $fixed } behobene Befunde; bekannte Befunde beeinflussen das Urteil nicht.
+audit-interpretation-baseline-occurrences = Neue Elementmuster in Befunden der Baseline: { $count }.
 audit-interpretation-baseline-unmatched = { $count } Baseline-Seiten waren nicht Teil dieses Laufs.
 audit-interpretation-score-area-semantics = Semantik
 audit-interpretation-score-area-forms = Formulare

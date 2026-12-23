@@ -284,11 +284,12 @@ fn render_rating(
 
     if let Some(baseline) = &vm.summary.baseline {
         body.push(' ');
-        body.push_str(&crate::audit::baseline::summary_text(
+        body.push_str(&crate::audit::baseline::summary_text_with_occurrences(
             baseline.known,
             baseline.new,
             baseline.fixed,
             None,
+            baseline.new_occurrences,
             en,
         ));
     }
@@ -2716,7 +2717,9 @@ pub(super) mod risk_and_strength_tests {
             findings: vec![BaselineFinding {
                 id,
                 rule: "contrast/text-insufficient".into(),
+                patterns: None,
             }],
+            patterns_recorded: false,
         };
         let known = report(crate::wcag::Severity::High, Some(baseline));
         let ctx = crate::audit::normalized::normalize(&known);

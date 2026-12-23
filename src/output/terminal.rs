@@ -217,11 +217,12 @@ pub fn render_single_report_for(
     if let Some(baseline) = &normalized.normalized.baseline {
         rm_report = rm_report.add_scope_note(runemark::report::ScopeNote::new(
             i18n.t("report-builder-terminal-baseline-title"),
-            vec![crate::audit::baseline::summary_text(
+            vec![crate::audit::baseline::summary_text_with_occurrences(
                 baseline.known,
                 baseline.new,
                 baseline.fixed,
                 None,
+                baseline.new_occurrences,
                 options.lang != "de",
             )],
         ));
@@ -437,11 +438,12 @@ pub fn render_batch_report(
     if let Some(baseline) = &batch_report.summary.baseline {
         rm_report = rm_report.add_scope_note(runemark::report::ScopeNote::new(
             i18n.t("report-builder-terminal-baseline-title"),
-            vec![crate::audit::baseline::summary_text(
+            vec![crate::audit::baseline::summary_text_with_occurrences(
                 baseline.known,
                 baseline.new,
                 baseline.fixed,
                 Some(baseline.unmatched_pages),
+                baseline.new_occurrences,
                 options.lang != "de",
             )],
         ));

@@ -299,11 +299,12 @@ pub(super) fn render_batch_glance(
         );
     if let Some(baseline) = &pres.portfolio_summary.baseline {
         builder = builder.add_component(
-            Label::new(crate::audit::baseline::summary_text(
+            Label::new(crate::audit::baseline::summary_text_with_occurrences(
                 baseline.known,
                 baseline.new,
                 baseline.fixed,
                 Some(baseline.unmatched_pages),
+                baseline.new_occurrences,
                 is_english(i18n),
             ))
             .with_size("8.5pt")

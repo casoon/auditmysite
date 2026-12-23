@@ -303,6 +303,8 @@ fn export_management(records: &mut Vec<Value>, lang: &str, i18n: &I18n) {
                         new: 2,
                         fixed: 3,
                         fixed_ids: vec![],
+                        new_occurrences: Some(4),
+                        new_occurrence_ids: vec![],
                         gate: BaselineGate::default(),
                     });
                     records.push(json!([

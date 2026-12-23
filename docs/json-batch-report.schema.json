@@ -2038,6 +2038,17 @@
             "type": "string"
           }
         },
+        "new_occurrences": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pattern ids (findings[].patterns[].id) of known findings that the baseline did not record. Absent when the baseline file recorded no pattern ids (written before the field existed). Report only."
+        },
+        "new_occurrence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "gate": {
           "type": "object",
           "required": [
@@ -2111,6 +2122,11 @@
           "type": "integer",
           "minimum": 0,
           "description": "Pages the baseline lists that are not part of this run."
+        },
+        "new_occurrences": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Sum of the pages' new_occurrences; absent when no page has one."
         },
         "gate": {
           "type": "object",

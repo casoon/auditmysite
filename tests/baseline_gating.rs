@@ -501,3 +501,93 @@ fn the_baseline_text_is_localized_and_english_has_no_umlauts() {
     assert!(de.contains("2 bekannte, 1 neue, 0 behobene") && de.contains("3 Baseline-Seiten"));
     assert!(!summary_text(1, 0, 0, Some(0), true).contains("baseline pages"));
 }
+
+// ── New occurrences of known findings (#1373) ───────────────────────────────
+
+#[test]
+fn a_second_element_of_a_known_rule_is_one_new_occurrence_and_reordering_is_none() {
+    let url = "https://example.com/";
+    let baseline = baseline_of(&[&report(url, &[(IMAGES, "img.a"), (BUTTONS, "nav > a.t-1")])]);
+
+    let same = gated(
+        report(url, &[(BUTTONS, "nav > a.t-1"), (IMAGES, "img.a")]),
+        &baseline,
+    );
+    assert_eq!(same.baseline.as_ref().unwrap().new_occurrences, Some(0));
+
+    let spread = gated(
+        report(
+            url,
+            &[
+                (IMAGES, "img.a"),
+                (IMAGES, "img.second"),
+                (BUTTONS, "nav > a.t-1"),
+            ],
+        ),
+        &baseline,
+    );
+    let status = spread.baseline.as_ref().unwrap();
+    assert_eq!(status.known, 2);
+    assert_eq!(status.new, 0);
+    assert_eq!(status.new_occurrences, Some(1));
+    assert_eq!(status.new_occurrence_ids.len(), 1);
+    // Report only: the verdict is the one of the unspread run.
+    assert_eq!(spread.decision.verdict, same.decision.verdict);
+}
+
+#[test]
+fn a_baseline_without_pattern_ids_is_read_and_counts_no_occurrences() {
+    let url = "https://example.com/";
+    let current = baseline_of(&[&report(url, &[(IMAGES, "img.a")])]);
+    let mut value: serde_json::Value = serde_json::from_str(&current.to_json()).unwrap();
+    for page in value["pages"].as_array_mut().unwrap() {
+        for finding in page["findings"].as_array_mut().unwrap() {
+            finding.as_object_mut().unwrap().remove("patterns");
+        }
+    }
+    let old = Baseline::parse(value.to_string().as_bytes()).expect("older file is read");
+    assert_eq!(old.digest(), current.digest());
+    let page = gated(report(url, &[(IMAGES, "img.a"), (IMAGES, "img.b")]), &old);
+    let status = page.baseline.as_ref().unwrap();
+    assert_eq!(status.known, 1);
+    assert_eq!(status.new_occurrences, None);
+    let json = serde_json::to_value(status).unwrap();
+    assert!(json.get("new_occurrences").is_none());
+}
+
+#[test]
+fn the_batch_sums_new_occurrences_and_the_line_shows_them() {
+    use auditmysite::audit::baseline::summary_text_with_occurrences;
+    let a = "https://example.com/a";
+    let b = "https://example.com/b";
+    let baseline = baseline_of(&[
+        &report(a, &[(IMAGES, "img.a")]),
+        &report(b, &[(IMAGES, "img.a")]),
+    ]);
+    let batch = BatchReport::from_reports(
+        vec![
+            report(a, &[(IMAGES, "img.a"), (IMAGES, "img.x")]),
+            report(b, &[(IMAGES, "img.a")]),
+        ],
+        vec![],
+        1,
+    )
+    .with_baseline(&baseline);
+    assert_eq!(
+        batch.summary.baseline.as_ref().unwrap().new_occurrences,
+        Some(1)
+    );
+    assert!(validate_batch(&batch).is_ok());
+
+    let en = summary_text_with_occurrences(2, 0, 0, None, Some(1), true);
+    let de = summary_text_with_occurrences(2, 0, 0, None, Some(1), false);
+    assert!(
+        en.is_ascii() && en.contains("New element patterns in baselined findings: 1."),
+        "{en}"
+    );
+    assert!(
+        de.contains("Neue Elementmuster in Befunden der Baseline: 1."),
+        "{de}"
+    );
+    assert!(!summary_text_with_occurrences(2, 0, 0, None, None, true).contains("patterns"));
+}
