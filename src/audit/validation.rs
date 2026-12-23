@@ -935,6 +935,9 @@ pub fn validate_batch(batch: &BatchReport) -> Result<(), ReportContractError> {
                 && stored.known == expected.known
                 && stored.new == expected.new
                 && stored.fixed == expected.fixed
+                && stored.more_occurrences == expected.more_occurrences
+                && stored.grown_rules == expected.grown_rules
+                && stored.new_patterns == expected.new_patterns
                 && stored.gate == expected.gate
         }
         (Some(_), None) => count == 0,

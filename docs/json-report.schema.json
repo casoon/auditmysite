@@ -2527,6 +2527,29 @@
             "type": "string"
           }
         },
+        "more_occurrences": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Elements the known findings gained over the counts in the baseline, summed. Absent for a page the baseline does not list and for a baseline file without counts. Report only."
+        },
+        "grown_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Rules behind more_occurrences."
+        },
+        "new_patterns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pattern ids (findings[].patterns[].id) of known findings that the baseline did not record; compared within the stored patterns (at most 20 per finding). Absent like more_occurrences."
+        },
+        "new_pattern_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "gate": {
           "type": "object",
           "required": [

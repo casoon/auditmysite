@@ -52,9 +52,6 @@ auditmysite https://example.com -f pdf --report-level technical --lang de -o tec
 const batchCmd = `# Sitemap prüfen (bis zu 20 repräsentative Seiten über URL-Muster verteilt)
 auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20 -f pdf --lang de -o domain.pdf
 
-# Zwei JSON-Berichte offline vergleichen (z. B. vor und nach Korrekturen)
-auditmysite compare vorher.json nachher.json
-
 # Baseline anlegen, damit in der CI nur neue Befunde den Build stoppen
 auditmysite https://example.com --write-baseline baseline.json
 auditmysite https://example.com --baseline baseline.json`;
