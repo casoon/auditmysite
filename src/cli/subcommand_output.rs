@@ -1,5 +1,5 @@
-//! Format choice and writing of the offline-style subcommands (`compare`,
-//! `profile`): `table` (default), `json` or `pdf`, to `-o FILE` or stdout.
+//! Format choice and writing of the offline-style subcommand
+//! (`profile`): `table` (default), `json` or `pdf`, to `-o FILE` or stdout.
 
 use std::path::Path;
 
