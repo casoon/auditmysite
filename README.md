@@ -235,7 +235,7 @@ Note: SARIF results carry a stable `partialFingerprints` entry, but their locati
 | `browser` | `ensure` (default: installs a managed Chrome for Testing only if the runner has no browser), `install` (always), `none` |
 | `output-dir` | Where the reports go (default `auditmysite-report`) |
 
-Outputs: `report-json`, `report-sarif` (absolute paths) and `version`. The action runs with `--report-mode`, so a failing verdict does not fail the step; gate on the JSON report yourself if needed. It audits once and writes both reports from that run (`-f sarif --also-json`); a `version` older than this behaviour writes no `report.json`. Release binaries exist for Linux, macOS on Apple Silicon and Windows (Windows runs use Microsoft Edge; the Windows path is untested).
+Outputs: `report-json`, `report-sarif` (absolute paths) and `version`. The action runs with `--report-mode`, so a failing verdict does not fail the step; gate on the JSON report yourself if needed. It audits once and writes both reports from that run (`-f sarif --also-json`); if the installed release is too old for that, the action warns and runs a second audit for `report.json`. Release binaries exist for Linux, macOS on Apple Silicon and Windows (Windows runs use Microsoft Edge; the Windows path is untested).
 
 ## How the site-quality score (optional modules) is weighted
 
