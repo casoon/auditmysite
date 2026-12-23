@@ -4,7 +4,6 @@
 
 pub mod ai;
 pub mod builder;
-pub(crate) mod compare;
 pub mod explanations;
 mod json;
 mod localized;
@@ -28,7 +27,6 @@ pub use json::{
     UnifiedReport,
 };
 #[cfg(feature = "pdf")]
-pub(crate) use pdf::generate_compare_pdf;
 #[cfg(feature = "pdf")]
 pub(crate) use pdf::generate_profile_pdf;
 #[cfg(feature = "pdf")]
