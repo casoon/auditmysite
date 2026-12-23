@@ -21,6 +21,7 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
 - **Screen reader:** the missing banner, navigation and contentinfo hints are bound to content observed in the captured accessibility tree (content before the first landmark, links before the main content, text after the last non-main landmark) and worded as an analysis of that tree. A one-section page with `<main>` and no links no longer gets three landmark hints; the collapsed-menu hint (#504) is unchanged (#1376).
 
 ## [2.5.2] - 2026-12-20

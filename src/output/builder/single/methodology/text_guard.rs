@@ -77,6 +77,9 @@ fn every_key_resolves_in_both_languages_without_errors() {
             "all",
             "all_n",
             "count",
+            "executed",
+            "automated",
+            "total",
         ] {
             args.set(name, FluentValue::from(2_i64));
         }
