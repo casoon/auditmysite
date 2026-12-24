@@ -144,6 +144,25 @@ impl RobotsAudit {
     /// (RFC 9309: groups of one agent merged, `*` and `$`, longest match wins,
     /// `Allow` wins a tie).
     pub(crate) fn blocks_root(&self, group: &RobotsGroup) -> bool {
+        self.effective_rules(group)
+            .is_some_and(|rules| rules.disallows_path("/"))
+    }
+
+    /// Whether the rules in effect for this group's user agent keep a
+    /// `Disallow` that no `Allow` of the same pattern lifts (Allow wins a
+    /// tie). A trailing `*` adds nothing to a pattern.
+    pub(crate) fn restricts_any_path(&self, group: &RobotsGroup) -> bool {
+        self.effective_rules(group).is_some_and(|rules| {
+            rules.disallows.iter().any(|d| {
+                !rules
+                    .allows
+                    .iter()
+                    .any(|a| a.trim_end_matches('*') == d.trim_end_matches('*'))
+            })
+        })
+    }
+
+    fn effective_rules(&self, group: &RobotsGroup) -> Option<web_checks::robots::Group> {
         let robots = web_checks::robots::RobotsTxt {
             groups: self
                 .groups
@@ -158,9 +177,7 @@ impl RobotsAudit {
                 .collect(),
             ..Default::default()
         };
-        robots
-            .effective_group(&group.user_agent)
-            .is_some_and(|rules| rules.disallows_path("/"))
+        robots.effective_group(&group.user_agent)
     }
 }
 

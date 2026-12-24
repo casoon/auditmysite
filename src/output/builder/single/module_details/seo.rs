@@ -1,8 +1,8 @@
 use crate::audit::normalized::AuditContext;
 use crate::i18n::I18n;
 use crate::output::report_model::{
-    ImageEfficiencyPresentation, OversizedImageRow, RobotsPresentation, SeoPresentation,
-    SeoProfilePresentation, SignalDetails,
+    ImageEfficiencyPresentation, OversizedImageRow, RobotsPresentation, RobotsRowStatus,
+    SeoPresentation, SeoProfilePresentation, SignalDetails,
 };
 use crate::taxonomy::SeverityExt;
 use fluent_bundle::FluentValue;
@@ -795,17 +795,23 @@ fn tracking_summary_rows(
 
 pub(crate) fn build_robots_presentation(r: &RobotsAudit, en: bool) -> RobotsPresentation {
     use crate::seo::BotClass;
-    let bot_rows: Vec<(String, String, usize, usize, bool)> = r
+    let bot_rows: Vec<(String, String, usize, usize, RobotsRowStatus)> = r
         .groups
         .iter()
         .map(|g| {
-            let fully_blocked = r.blocks_root(g);
+            let status = if r.blocks_root(g) {
+                RobotsRowStatus::FullyBlocked
+            } else if r.restricts_any_path(g) {
+                RobotsRowStatus::PartiallyBlocked
+            } else {
+                RobotsRowStatus::Allowed
+            };
             (
                 g.user_agent.clone(),
                 g.bot_class.label(en),
                 g.allows.len(),
                 g.disallows.len(),
-                fully_blocked,
+                status,
             )
         })
         .collect();
@@ -970,17 +976,31 @@ mod robots_tests {
     use super::*;
 
     #[test]
-    fn crawler_rows_mark_fully_blocked_by_the_effective_rules() {
+    fn crawler_rows_take_their_status_from_the_effective_rules() {
+        use RobotsRowStatus::{Allowed, FullyBlocked, PartiallyBlocked};
         let audit = crate::seo::robots::parse_robots_txt_for_url(
             "User-agent: GPTBot\nDisallow: /*\n\n\
              User-agent: CCBot\nDisallow: /\nAllow: /\n\n\
-             User-agent: ClaudeBot\nDisallow: /admin/\n",
+             User-agent: ClaudeBot\nDisallow: /admin/\n\n\
+             User-agent: Bytespider\nDisallow:\n\n\
+             User-agent: Amazonbot\nDisallow: /*\nAllow: /\n\n\
+             User-agent: PerplexityBot\nDisallow: /\nAllow: /$\n",
             None,
             "en",
         );
         let presentation = build_robots_presentation(&audit, true);
-        let fully_blocked: Vec<bool> = presentation.bot_rows.iter().map(|row| row.4).collect();
-        assert_eq!(fully_blocked, [true, false, false]);
+        let status: Vec<_> = presentation.bot_rows.iter().map(|row| row.4).collect();
+        assert_eq!(
+            status,
+            [
+                FullyBlocked,
+                Allowed,
+                PartiallyBlocked,
+                Allowed,
+                Allowed,
+                PartiallyBlocked
+            ]
+        );
         assert_eq!(presentation.blocked_ai_bots, ["GPTBot"]);
     }
 }
