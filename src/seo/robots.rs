@@ -152,15 +152,16 @@ impl RobotsAudit {
     }
 
     /// Whether the rules in effect for this group's user agent keep a
-    /// `Disallow` that no `Allow` of the same pattern lifts (Allow wins a
-    /// tie). A trailing `*` adds nothing to a pattern.
+    /// `Disallow` that no `Allow` of the same pattern lifts. A trailing `*`
+    /// matches the same paths but makes a rule longer, and the longer rule
+    /// wins (RFC 9309): `Allow: /*` lifts `Disallow: /`, `Allow: /` does not
+    /// lift `Disallow: /*`. On equal length `Allow` wins.
     pub(crate) fn restricts_any_path(&self, group: &RobotsGroup) -> bool {
         self.effective_rules(group).is_some_and(|rules| {
             rules.disallows.iter().any(|d| {
-                !rules
-                    .allows
-                    .iter()
-                    .any(|a| a.trim_end_matches('*') == d.trim_end_matches('*'))
+                !rules.allows.iter().any(|a| {
+                    a.trim_end_matches('*') == d.trim_end_matches('*') && a.len() >= d.len()
+                })
             })
         })
     }
@@ -1286,7 +1287,7 @@ Sitemap: https://bestattungshaus-wolff.de/sitemap.xml
             infer_robots_policy(&audit, true),
             "AI training blocked (conservative)"
         );
-        audit.groups[0].allows.push("/".to_string());
+        audit.groups[0].allows.push("/*".to_string());
         assert_eq!(
             infer_robots_policy(&audit, true),
             "AI training blocked, AI search allowed"

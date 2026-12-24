@@ -983,7 +983,8 @@ mod robots_tests {
              User-agent: CCBot\nDisallow: /\nAllow: /\n\n\
              User-agent: ClaudeBot\nDisallow: /admin/\n\n\
              User-agent: Bytespider\nDisallow:\n\n\
-             User-agent: Amazonbot\nDisallow: /*\nAllow: /\n\n\
+             User-agent: Amazonbot\nDisallow: /\nAllow: /*\n\n\
+             User-agent: Applebot-Extended\nDisallow: /*\nAllow: /\n\n\
              User-agent: PerplexityBot\nDisallow: /\nAllow: /$\n",
             None,
             "en",
@@ -998,9 +999,13 @@ mod robots_tests {
                 PartiallyBlocked,
                 Allowed,
                 Allowed,
+                FullyBlocked,
                 PartiallyBlocked
             ]
         );
-        assert_eq!(presentation.blocked_ai_bots, ["GPTBot"]);
+        assert_eq!(
+            presentation.blocked_ai_bots,
+            ["GPTBot", "Applebot-Extended"]
+        );
     }
 }
