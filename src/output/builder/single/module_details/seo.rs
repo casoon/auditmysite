@@ -799,7 +799,7 @@ pub(crate) fn build_robots_presentation(r: &RobotsAudit, en: bool) -> RobotsPres
         .groups
         .iter()
         .map(|g| {
-            let fully_blocked = g.disallows.iter().any(|d| d == "/");
+            let fully_blocked = r.blocks_root(g);
             (
                 g.user_agent.clone(),
                 g.bot_class.label(en),
@@ -821,7 +821,7 @@ pub(crate) fn build_robots_presentation(r: &RobotsAudit, en: bool) -> RobotsPres
                     | BotClass::UserFetch
                     | BotClass::AiMixed
                     | BotClass::UnknownAi
-            ) && g.disallows.iter().any(|d| d == "/")
+            ) && r.blocks_root(g)
         })
         .map(|g| g.user_agent.clone())
         .collect();
@@ -962,5 +962,25 @@ mod optional_hint_tests {
                 "{text}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod robots_tests {
+    use super::*;
+
+    #[test]
+    fn crawler_rows_mark_fully_blocked_by_the_effective_rules() {
+        let audit = crate::seo::robots::parse_robots_txt_for_url(
+            "User-agent: GPTBot\nDisallow: /*\n\n\
+             User-agent: CCBot\nDisallow: /\nAllow: /\n\n\
+             User-agent: ClaudeBot\nDisallow: /admin/\n",
+            None,
+            "en",
+        );
+        let presentation = build_robots_presentation(&audit, true);
+        let fully_blocked: Vec<bool> = presentation.bot_rows.iter().map(|row| row.4).collect();
+        assert_eq!(fully_blocked, [true, false, false]);
+        assert_eq!(presentation.blocked_ai_bots, ["GPTBot"]);
     }
 }

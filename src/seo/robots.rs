@@ -44,7 +44,10 @@ pub struct RobotsAudit {
     pub noindex_in_sitemap: Option<bool>,
     /// True when `User-agent: *` has `Disallow: /` — blocks everything
     pub has_wildcard_disallow_all: bool,
-    /// True when any AI crawler (any sub-type) is blocked — legacy alias
+    /// True when any AI crawler (any sub-type) is blocked — legacy alias.
+    /// "Blocked" here and in the four flags below means: the rules in effect
+    /// for a named group disallow `/` (RFC 9309). A `Disallow` of other paths
+    /// alone does not count.
     pub blocks_ai_crawlers: bool,
     /// True when training-only bots (GPTBot, ClaudeBot, CCBot, …) are blocked
     pub blocks_ai_training: bool,
@@ -133,6 +136,31 @@ impl BotClass {
 impl std::fmt::Display for BotClass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.label(false))
+    }
+}
+
+impl RobotsAudit {
+    /// Whether the rules in effect for this group's user agent disallow `/`
+    /// (RFC 9309: groups of one agent merged, `*` and `$`, longest match wins,
+    /// `Allow` wins a tie).
+    pub(crate) fn blocks_root(&self, group: &RobotsGroup) -> bool {
+        let robots = web_checks::robots::RobotsTxt {
+            groups: self
+                .groups
+                .iter()
+                .map(|g| web_checks::robots::Group {
+                    user_agent: g.user_agent.clone(),
+                    bot_class: web_checks::robots::classify_bot(&g.user_agent),
+                    allows: g.allows.clone(),
+                    disallows: g.disallows.clone(),
+                    crawl_delay: None,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        robots
+            .effective_group(&group.user_agent)
+            .is_some_and(|rules| rules.disallows_path("/"))
     }
 }
 
@@ -385,39 +413,9 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
     let content_signals = parsed.content_signals.clone();
     let crawl_delays = parsed.crawl_delays();
 
-    let is_blocked_any = |g: &web_checks::robots::Group| {
-        matches!(g.block_scope(), BlockScope::Full | BlockScope::Partial(_))
-    };
-
     let has_wildcard_disallow_all = parsed.groups.iter().any(|g| {
         g.bot_class == web_checks::robots::BotClass::Wildcard && g.block_scope() == BlockScope::Full
     });
-
-    let blocks_ai_training = parsed
-        .groups
-        .iter()
-        .any(|g| g.bot_class == web_checks::robots::BotClass::AiTraining && is_blocked_any(g));
-
-    let blocks_ai_mixed = parsed
-        .groups
-        .iter()
-        .any(|g| g.bot_class == web_checks::robots::BotClass::AiMixed && is_blocked_any(g));
-
-    let blocks_ai_citation = blocks_ai_mixed
-        || parsed
-            .groups
-            .iter()
-            .any(|g| g.bot_class == web_checks::robots::BotClass::AiCitation && is_blocked_any(g));
-
-    let blocks_user_fetch = parsed
-        .groups
-        .iter()
-        .any(|g| g.bot_class == web_checks::robots::BotClass::UserFetch && is_blocked_any(g));
-
-    let blocks_archive = parsed
-        .groups
-        .iter()
-        .any(|g| g.bot_class == web_checks::robots::BotClass::Archive && is_blocked_any(g));
 
     // robots.txt rules match the path together with its query (RFC 9309 2.2.2).
     let audited_path = url
@@ -456,14 +454,6 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
         })
     });
 
-    let blocks_ai_crawlers = blocks_ai_training
-        || blocks_ai_citation
-        || blocks_user_fetch
-        || parsed
-            .groups
-            .iter()
-            .any(|g| g.bot_class == web_checks::robots::BotClass::UnknownAi && is_blocked_any(g));
-
     let groups: Vec<RobotsGroup> = parsed
         .groups
         .into_iter()
@@ -483,11 +473,11 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
         content_signals,
         crawl_delays,
         has_wildcard_disallow_all,
-        blocks_ai_crawlers,
-        blocks_ai_training,
-        blocks_ai_citation,
-        blocks_user_fetch,
-        blocks_archive,
+        blocks_ai_crawlers: false,
+        blocks_ai_training: false,
+        blocks_ai_citation: false,
+        blocks_user_fetch: false,
+        blocks_archive: false,
         blocks_search_engines,
         blocked_search_engines,
         audited_path_blocked_for_search,
@@ -495,6 +485,28 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
         inferred_policy: String::new(),
         noindex_in_sitemap: None,
     };
+
+    // The AI and archive policies are site-wide statements: a group restricts
+    // only when its effective rules reach `/`.
+    let blocks = |classes: &[BotClass]| {
+        audit
+            .groups
+            .iter()
+            .any(|g| classes.contains(&g.bot_class) && audit.blocks_root(g))
+    };
+    let blocks_ai_training = blocks(&[BotClass::AiTraining]);
+    let blocks_ai_citation = blocks(&[BotClass::AiCitation, BotClass::AiMixed]);
+    let blocks_user_fetch = blocks(&[BotClass::UserFetch]);
+    let blocks_archive = blocks(&[BotClass::Archive]);
+    let blocks_ai_crawlers = blocks_ai_training
+        || blocks_ai_citation
+        || blocks_user_fetch
+        || blocks(&[BotClass::UnknownAi]);
+    audit.blocks_ai_training = blocks_ai_training;
+    audit.blocks_ai_citation = blocks_ai_citation;
+    audit.blocks_user_fetch = blocks_user_fetch;
+    audit.blocks_archive = blocks_archive;
+    audit.blocks_ai_crawlers = blocks_ai_crawlers;
 
     // Bake the policy label in the requested language. The PDF re-derives a
     // localized label from the same pure function at presentation time (#406).
@@ -590,12 +602,16 @@ pub fn collect_robots_findings(robots: &RobotsAudit) -> Vec<RobotsFinding> {
     }
 
     let collect_bots = |classes: &[BotClass]| -> Vec<String> {
-        robots
-            .groups
-            .iter()
-            .filter(|g| classes.contains(&g.bot_class) && !g.disallows.is_empty())
-            .map(|g| g.user_agent.clone())
-            .collect()
+        let mut bots: Vec<String> = Vec::new();
+        for g in &robots.groups {
+            if classes.contains(&g.bot_class)
+                && robots.blocks_root(g)
+                && !bots.contains(&g.user_agent)
+            {
+                bots.push(g.user_agent.clone());
+            }
+        }
+        bots
     };
 
     if robots.blocks_search_engines {
@@ -668,12 +684,10 @@ pub fn collect_robots_findings(robots: &RobotsAudit) -> Vec<RobotsFinding> {
 /// (canonical English, for JSON) and by the PDF to localize without re-fetching
 /// robots.txt (#406).
 pub fn infer_robots_policy(audit: &RobotsAudit, en: bool) -> String {
-    let is_fully_blocked = |g: &RobotsGroup| g.disallows.iter().any(|d| d == "/");
-
     let blocks_ai_mixed = audit
         .groups
         .iter()
-        .any(|g| g.bot_class == BotClass::AiMixed && is_fully_blocked(g));
+        .any(|g| g.bot_class == BotClass::AiMixed && audit.blocks_root(g));
 
     let has_any_ai_rule = audit.groups.iter().any(|g| {
         matches!(
@@ -1059,6 +1073,90 @@ Sitemap: https://bestattungshaus-wolff.de/sitemap.xml
         assert!(findings
             .iter()
             .any(|f| f.check == "robots_search_engine_blocked"));
+    }
+
+    const POLICY_AGENTS: [&str; 5] = [
+        "GPTBot",
+        "OAI-SearchBot",
+        "ChatGPT-User",
+        "ia_archiver",
+        "dotbot",
+    ];
+
+    fn policy_audit(rules: &str) -> (RobotsAudit, Vec<RobotsFinding>) {
+        let txt: String = POLICY_AGENTS
+            .iter()
+            .map(|agent| format!("User-agent: {agent}\n{rules}\n"))
+            .collect();
+        findings_for(&txt, "https://example.com/admin/page")
+    }
+
+    fn policy_flags(audit: &RobotsAudit) -> [bool; 5] {
+        [
+            audit.blocks_ai_training,
+            audit.blocks_ai_citation,
+            audit.blocks_user_fetch,
+            audit.blocks_archive,
+            audit.blocks_ai_crawlers,
+        ]
+    }
+
+    #[test]
+    fn rules_that_leave_the_root_free_restrict_no_policy() {
+        for rules in [
+            "Disallow: /admin/\n",
+            "Disallow: /\nAllow: /\n",
+            "Disallow: /\nAllow: /$\n",
+            "Disallow:\n",
+        ] {
+            let (audit, findings) = policy_audit(rules);
+            assert_eq!(policy_flags(&audit), [false; 5], "{rules:?}");
+            assert!(findings.is_empty(), "{rules:?}: {findings:?}");
+        }
+    }
+
+    #[test]
+    fn rules_that_reach_the_root_restrict_every_policy() {
+        for rules in ["Disallow: /\n", "Disallow: /*\n"] {
+            let (audit, findings) = policy_audit(rules);
+            assert_eq!(policy_flags(&audit), [true; 5], "{rules:?}");
+            assert_eq!(findings.len(), 4, "{rules:?}: {findings:?}");
+        }
+    }
+
+    #[test]
+    fn policy_findings_name_only_groups_whose_merged_rules_block_the_root() {
+        let (audit, findings) = findings_for(
+            "User-agent: GPTBot\nDisallow: /\n\n\
+             User-agent: CCBot\nDisallow: /admin/\n\n\
+             User-agent: ClaudeBot\nDisallow: /\n\n\
+             User-agent: ClaudeBot\nAllow: /\n\n\
+             User-agent: GPTBot\nDisallow: /tmp/\n",
+            "https://example.com/",
+        );
+        assert!(audit.blocks_ai_training);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].bots, ["GPTBot"]);
+    }
+
+    #[test]
+    fn policy_label_follows_the_effective_rules_of_a_mixed_bot() {
+        let (mut audit, _) = findings_for(
+            "User-agent: Google-Extended\nDisallow: /*\n",
+            "https://example.com/",
+        );
+        // Citation off, training on: the label then depends on the mixed group alone.
+        audit.blocks_ai_citation = false;
+        audit.blocks_ai_training = true;
+        assert_eq!(
+            infer_robots_policy(&audit, true),
+            "AI training blocked (conservative)"
+        );
+        audit.groups[0].allows.push("/".to_string());
+        assert_eq!(
+            infer_robots_policy(&audit, true),
+            "AI training blocked, AI search allowed"
+        );
     }
 
     #[test]
