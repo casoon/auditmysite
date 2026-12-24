@@ -442,7 +442,11 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
             risk_summary: normalized.normalized.risk.summary_for(&config.locale),
         },
         executive,
-        methodology: build_methodology(&i18n, &normalized.normalized),
+        methodology: build_methodology(
+            &i18n,
+            &normalized.normalized,
+            crate::audit::AccessibilityScorer::executed_aa_criteria(normalized.raw_wcag),
+        ),
         modules,
         severity,
         findings: {

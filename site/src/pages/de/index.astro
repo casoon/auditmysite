@@ -54,7 +54,10 @@ docker run --rm ghcr.io/casoon/auditmysite https://example.com
 # lokales Binary: prüfen, welcher Browser genutzt wird
 auditmysite browser detect
 
-# einzelne Seite: kompakte Tabelle im Terminal, keine Datei
+# nur Barrierefreiheit: der schnellste Lauf, WCAG-2.2-AA-Befunde als kompakte Tabelle
+auditmysite https://example.com --modules a11y
+
+# volle Analyse (Standard): alle Module, kompakte Tabelle im Terminal, keine Datei
 auditmysite https://example.com
 
 # 3-seitiger Kurzbericht als deutsches PDF
@@ -64,10 +67,7 @@ auditmysite https://example.com -f pdf --report-level quick --lang de -o bericht
 auditmysite https://example.com -f json -o report.json --quiet
 
 # ganze Domain über Sitemap, zusammengefasst
-auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20
-
-# zwei JSON-Berichte offline vergleichen
-auditmysite compare vorher.json nachher.json`;
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20`;
 
 const alternates = [
   { lang: 'en' as const, href: url() },
@@ -104,8 +104,13 @@ const stop = 'Animation anhalten, als Text zeigen';
     </Badges>
     <Fragment
       slot="output"
-      set:html={castDemo('hero', 'cw-hero', 'auditmysite 1.7.0 auf casoon.de', 'hero-narrow', stop)}
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 auf barrierlab.eu', 'hero-narrow', stop)}
     />
+    <Fragment slot="caption">
+      Aufgenommen auf <a href="https://barrierlab.eu/de/">barrierlab.eu</a>, dem Barrierelabor zu
+      auditmysite: Dessen Startseite zeigt absichtlich eine Barriere (zu geringer Kontrast) neben ihrer
+      Korrektur – auditmysite findet sie.
+    </Fragment>
   </Hero>
 
   <StatBand
@@ -129,7 +134,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     lead="Die Seiten werden in Chrome gerendert und über das DevTools Protocol geprüft. So zählt, was ein Screenreader tatsächlich bekommt: nachgeladene Inhalte, berechnete Styles, zugängliche Namen."
     note="Gemeinsame WCAG-Regeln, die Berechnung zugänglicher Namen und die HTML-Konformität kommen aus den [barrierlab](https://github.com/casoon/barrierlab)-Crates. Dieselbe Regel-ID bedeutet deshalb in auditmysite, astro-post-audit und LiveAudit dasselbe."
   >
-    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite auf casoon.de', undefined, stop)} />
+    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite auf barrierlab.eu', undefined, stop)} />
   </Split>
 
   <Split
@@ -166,7 +171,7 @@ const stop = 'Animation anhalten, als Text zeigen';
       items={[
         { term: '-f table', body: 'Kompakte Zusammenfassung im Terminal; der Standard, es wird nichts geschrieben.' },
         { term: '-f pdf', body: 'Getaggtes PDF/UA-1 für Menschen, vom 3-seitigen Kurzbericht bis zum technischen Bericht.' },
-        { term: '-f json', body: 'Kanonisch englisch, per Schema beschrieben, für Automatisierung, Baselines und Offline-`compare`.' },
+        { term: '-f json', body: 'Kanonisch englisch, per Schema beschrieben, für Automatisierung, und Baselines.' },
         { term: '-f sarif', body: 'SARIF 2.1.0 mit stabilen Fingerprints für GitHub Code Scanning.' },
       ]}
     />
@@ -214,7 +219,7 @@ const stop = 'Animation anhalten, als Text zeigen';
       },
       {
         title: 'Die CLI',
-        body: 'Ein Rust-Binary für macOS, Linux und Windows: einzelne URL, Sitemap, URL-Liste oder Crawl derselben Domain, Offline-Vergleich mit auditmysite compare sowie optionaler MCP-Server für Coding-Agents (Feature mcp).',
+        body: 'Ein Rust-Binary für macOS, Linux und Windows: einzelne URL, Sitemap, URL-Liste oder Crawl derselben Domain, sowie optionaler MCP-Server für Coding-Agents (Feature mcp).',
       },
       {
         title: 'AuditMySite Studio',
@@ -244,7 +249,6 @@ const stop = 'Animation anhalten, als Text zeigen';
         items: [
           { label: 'Nur Barrierefreiheit (alle Module laufen standardmäßig)', keys: ['--modules', 'a11y'] },
           { label: 'WCAG-Stufe (AAA ist unvollständig)', keys: ['-l', 'A|AA|AAA'] },
-          { label: 'Zwei JSON-Berichte offline vergleichen', keys: ['compare', '<alt>', '<neu>'] },
         ],
       },
       {
@@ -265,7 +269,7 @@ const stop = 'Animation anhalten, als Text zeigen';
     steps={[
       'Schnellster Einstieg: <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium ist enthalten). Oder lokal per Installer bzw. <code>cargo install auditmysite</code> installieren.',
       'Beim lokalen Binary <code>auditmysite browser detect</code> ausführen. Ohne System-Chrome lädt <code>auditmysite browser install</code> Chrome for Testing.',
-      '<code>auditmysite &lt;url&gt;</code> für die Terminal-Übersicht, <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
+      '<code>auditmysite &lt;url&gt; --modules a11y</code> für die reine Barrierefreiheitsprüfung. <code>auditmysite &lt;url&gt;</code> ohne Optionen führt die volle Analyse (alle Module) aus und zeigt die Terminal-Übersicht; <code>-f pdf --report-level quick --lang de</code> für den 3-seitigen Kurzbericht oder <code>-f json</code> für CI.',
     ]}
   >
     <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />

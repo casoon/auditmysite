@@ -61,6 +61,7 @@ fn count_arg(value: usize, en: bool) -> FluentValue<'static> {
 pub(super) fn build_methodology(
     i18n: &crate::i18n::I18n,
     normalized: &NormalizedReport,
+    executed_criteria: usize,
 ) -> MethodologyBlock {
     let locale = i18n.locale();
     let en = locale == "en";
@@ -113,7 +114,15 @@ pub(super) fn build_methodology(
             ("count", FluentValue::from(executed_rules as i64)),
         ],
     );
-    let mut limitations = i18n.t("methodology-limitations");
+    let (automated, total) = crate::wcag::coverage::coverage_stats();
+    let mut limitations = i18n.t_args(
+        "methodology-limitations",
+        &[
+            ("executed", FluentValue::from(executed_criteria as i64)),
+            ("automated", FluentValue::from(automated as i64)),
+            ("total", FluentValue::from(total as i64)),
+        ],
+    );
     if normalized.execution.quality.qualified_results {
         limitations.push(' ');
         limitations.push_str(&i18n.t("methodology-limitations-incomplete"));
@@ -465,12 +474,26 @@ mod tests {
     }
 
     #[test]
+    fn limitations_name_run_coverage_not_a_fixed_percentage() {
+        let normalized = report_with_quality_status(AuditQualityStatus::Complete);
+        let (automated, total) = crate::wcag::coverage::coverage_stats();
+        for lang in ["en", "de"] {
+            let i18n = I18n::new(lang).expect("locale loads");
+            let text = build_methodology(&i18n, &normalized, 29).limitations;
+            assert!(!text.contains("30–40"), "{lang}: {text}");
+            assert!(text.contains("29"), "{lang}: {text}");
+            assert!(text.contains(&automated.to_string()), "{lang}: {text}");
+            assert!(text.contains(&total.to_string()), "{lang}: {text}");
+        }
+    }
+
+    #[test]
     fn audit_quality_status_is_localized_not_debug_formatted() {
         // Regression: `format!("{:?}", ...status)` leaked the raw English
         // enum variant name ("Partial") unlocalized into German reports.
         let normalized = report_with_quality_status(AuditQualityStatus::Partial);
         let i18n_de = I18n::new("de").expect("de locale loads");
-        let block_de = build_methodology(&i18n_de, &normalized);
+        let block_de = build_methodology(&i18n_de, &normalized, 0);
         let (_, value_de) = block_de
             .audit_facts
             .iter()
@@ -479,7 +502,7 @@ mod tests {
         assert_eq!(value_de, "Teilweise");
 
         let i18n_en = I18n::new("en").expect("en locale loads");
-        let block_en = build_methodology(&i18n_en, &normalized);
+        let block_en = build_methodology(&i18n_en, &normalized, 0);
         let (_, value_en) = block_en
             .audit_facts
             .iter()

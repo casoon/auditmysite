@@ -167,7 +167,7 @@ Batch URL counts (`summary`, #899): `passed_url_count` pages with verdict `pass`
 
 `--write-baseline <file>` records the finding ids of the run, `--baseline <file>` gates a later run against them: findings whose id is in the file are `known`, do not affect the verdict or the exit code, and are counted instead of listed. A baseline is a gating filter, not a suppression: scores, `findings[]`, `severity_counts` and every summary total stay as measured.
 
-**File** (`auditmysite.baseline/1`): `contract`, `id_scheme` (`FINDING_ID_SCHEME`, 1), `tool_version`, `created_at` and `pages[]` with `url` and `findings[]` (`id`, `rule`). The `rule` makes a committed file reviewable in a diff, and the reader checks every `id` against it. A batch writes one entry per audited URL, a single run one. Every finding of the run is recorded, known or not, so `--baseline old.json --write-baseline new.json` accepts the current state.
+**File** (`auditmysite.baseline/1`): `contract`, `id_scheme` (`FINDING_ID_SCHEME`, 1), `tool_version`, `created_at` and `pages[]` with `url` and `findings[]` (`id`, `rule`, `patterns`, `occurrences`). `patterns` is the sorted list of pattern ids (`findings[].patterns[].id`, `RC-…`, at most 20 per finding as the report stores) the finding had when the file was written; `occurrences` is the number of elements the finding was reported at (`findings[].occurrence_count`, not capped). Both are additive fields, the contract stays `auditmysite.baseline/1` and `id_scheme` and the finding ids are unchanged. Files written before these fields existed are still read; for them `more_occurrences` and `new_patterns` are absent, not 0. Neither field is part of the digest: it still covers only the `url` and finding id pairs. The `rule` makes a committed file reviewable in a diff, and the reader checks every `id` against it. A batch writes one entry per audited URL, a single run one. Every finding of the run is recorded, known or not, so `--baseline old.json --write-baseline new.json` accepts the current state.
 
 **Usage errors** (exit 3, before any audit): a file that is not JSON or not a baseline, another `contract`, an `id_scheme` this tool does not use, an `id` that is not the id of its `rule`, a URL listed twice, an unreadable file; and `--write-baseline` with `--display all`. A baseline that cannot be used is never read as an empty one.
 
@@ -177,24 +177,13 @@ Batch URL counts (`summary`, #899): `passed_url_count` pages with verdict `pass`
 
 **Reporting.**
 - `pages[].findings[].known: true` marks a known finding (the field is absent otherwise).
-- `pages[].baseline` (single and batch): `digest`, `page_listed`, `known`, `new`, `fixed` (baseline entries of this page without a finding in this run) with `fixed_ids`, and `gate`. `fixed` also counts entries of modules that did not run this time, and entries of renamed rules.
-- Batch only, top level `baseline` (`summary.baseline` internally): `digest`, `known`, `new`, `fixed`, `unmatched_pages` (pages the baseline lists that this run did not audit) and `gate` (`legal_flags`, `severe_legal_flags`, `blocking_issues`, `technical_blockers`, `open_violations`).
+- `pages[].baseline` (single and batch): `digest`, `page_listed`, `known`, `new`, `fixed` (baseline entries of this page without a finding in this run) with `fixed_ids`, `more_occurrences` with `grown_rules`, `new_patterns` with `new_pattern_ids`, and `gate`. `more_occurrences` is the sum over the known findings of the elements gained over the recorded count, max(0, now - recorded), e.g. a second image without alt text in the same container; `grown_rules` names the rules that gained. `new_patterns` counts the pattern ids of known findings that the baseline did not record; a report stores at most 20 patterns per finding, so patterns are only compared within those, while the occurrence count is not capped. Both are absent for a page the baseline does not list and for a baseline file without the counts. Report only: they change no verdict, score or exit code. `fixed` also counts entries of modules that did not run this time, and entries of renamed rules.
+- Batch only, top level `baseline` (`summary.baseline` internally): `digest`, `known`, `new`, `fixed`, `unmatched_pages` (pages the baseline lists that this run did not audit), `more_occurrences`, `new_patterns` (sums over the pages, absent when no page has them), `grown_rules` (union) and `gate` (`legal_flags`, `severe_legal_flags`, `blocking_issues`, `technical_blockers`, `open_violations`).
 - `decision.profile.baseline_digest` is the SHA-256 over the recorded `url` and finding id pairs (not over `created_at` or `tool_version`, so rewriting an identical baseline keeps it). A gated decision never has the profile name `default`; a result with and without baseline cannot be mistaken for each other.
-- The terminal table and the PDF show one line (`Baseline: n known, m new, k fixed findings`), no per-finding rows.
+- The terminal table and the PDF show one line (`Baseline: n known, m new, k fixed findings; …`), with `More occurrences in baselined findings: x (rules). New element patterns: y.` appended when the counts are present; no per-finding rows.
 - A page whose stored `baseline` status, known flags or profile digest disagree fails validation as `baseline`, and so does a batch whose `baseline` block is not the sum of its pages.
 
 Not covered: SARIF `baselineState` and any history of baselines. Cache replays (`--reuse-cache`, `replay`) are gated again under the current `--baseline`; the baseline is not part of the audit signature because it changes no measurement.
-
-
-## Comparison of two reports
-
-`auditmysite compare <OLD.json> <NEW.json> [--format table|json|pdf] [-o FILE] [--lang en|de]` compares two JSON reports (`-f json`, single or batch) without a browser or network access (#1235). The default is a table on stdout; `json` prints (or writes with `-o`) the document below, `pdf` needs `-o` and is a report of one to three pages. Without `-f` the extension of `-o` picks `json` or `pdf`.
-
-**Contract** (`auditmysite.compare/1`, [json-compare.schema.json](json-compare.schema.json)): `contract`, `id_scheme` (`FINDING_ID_SCHEME`), `old` and `new` (`report_type`, `tool_version`, `page_count`), `overall` (`site_quality_score`) and `accessibility` (`accessibility_score`) as `{old, new, delta}`, `modules[]` (`name`, `old`, `new`, `delta`), optional `verdict` (`old`, `new`, `changed`: the decision of the report as a whole), `summary` (`pages_compared`, `resolved`, `new`, `unchanged`, `worse`, `reasons[]`), `pages[]` (`url`, the same score and module moves per page, `verdict`, and `findings` with `resolved[]`, `new[]` and `unchanged[]`, each entry `id`, `rule`, `title`, `severity`), `only_in_old[]` and `only_in_new[]`.
-
-**Matching.** Findings are matched by their stable id ([Finding id stability](#finding-id-stability)): a finding is *resolved* when its id is in the old page and not in the new one, *new* in the opposite case, *unchanged* in both. Like the baseline, the comparison says "this rule is reported on this page", not "these elements": a new element violating a known rule is unchanged. Pages are matched by URL. Two single reports are compared as one pair whatever their URLs (`pages[].old_url` names the old one where it differs); a single report against a batch is matched by URL like two batches. URLs in only one report are listed in `only_in_old` / `only_in_new` and enter no score and no count. Scores in `overall`, `accessibility` and `modules[]` are the average over the pages compared (one decimal), `null` where a side has no such score; module scores of a page are compared only where both runs measured the module, and `overall` is not comparable between runs of different module sets (`summary.site_quality_score_weight_basis`).
-
-**Exit code.** `0` when the new run has no new finding and neither the overall nor the accessibility score is lower; `2` when it is worse (`summary.worse`, `summary.reasons`: `new_findings`, `score_loss`); `3` for a file that cannot be read, is not a report (`report_type` `single` or `batch`, `pages[]`), lists a URL twice, or carries a finding id that is not the id of its rule under this tool's `FINDING_ID_SCHEME` (the report was written with another scheme: it is refused, never read as "everything is new"). The verdict change is reported but does not decide the exit code; `--report-mode` turns the `2` into `0`, as for an audit.
 
 
 ## Site profile
@@ -687,7 +676,6 @@ category.
 
 - Single report: [json-report.schema.json](json-report.schema.json)
 - Batch report: [json-batch-report.schema.json](json-batch-report.schema.json)
-- Comparison (`auditmysite compare --format json`): [json-compare.schema.json](json-compare.schema.json)
 - Site profile (`auditmysite profile --format json`): [json-profile.schema.json](json-profile.schema.json)
 
 These schemas are validated in automated tests and in the local release check.

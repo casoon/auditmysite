@@ -4,6 +4,7 @@
 //! writes to a file or stdout. Extracted from main.rs.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use colored::Colorize;
 
@@ -25,12 +26,12 @@ use auditmysite::output::{
 };
 
 #[cfg(feature = "pdf")]
-use crate::output_paths::output_bytes;
+use crate::output_paths::default_batch_pdf_output_path;
 #[cfg(feature = "pdf")]
-use crate::output_paths::{default_batch_pdf_output_path, default_single_json_output_path};
+use crate::output_paths::output_bytes;
 use crate::output_paths::{
-    default_screen_reader_json_output_path, default_single_pdf_output_path, output_text,
-    per_page_output_directory, per_page_output_path,
+    default_screen_reader_json_output_path, default_single_json_output_path,
+    default_single_pdf_output_path, output_text, per_page_output_directory, per_page_output_path,
 };
 #[cfg(feature = "pdf")]
 use crate::output_paths::{extra_level_pdf_path, pdf_levels};
@@ -64,6 +65,45 @@ fn warn_also_report_level_unused(args: &Args, applies: bool) {
     }
 }
 
+/// `--also-json` writes next to a file; on stdout only a PDF run, which
+/// writes its own files, honours it (#1378).
+fn also_json_unused(args: &Args) -> bool {
+    args.also_json && args.output.is_none() && args.effective_format() != OutputFormat::Pdf
+}
+
+fn warn_also_json_unused(args: &Args) {
+    if also_json_unused(args) && !args.quiet {
+        eprintln!(
+            "{} --also-json has no effect without -o (it writes a .json file next to the output)",
+            "Warning:".yellow().bold(),
+        );
+    }
+}
+
+/// The `--also-json` file of a non-PDF, non-JSON run; the PDF arms write
+/// theirs themselves.
+fn also_json_sidecar_path(args: &Args) -> Option<PathBuf> {
+    let output = args.output.as_deref()?;
+    let applies = args.also_json
+        && !matches!(
+            args.effective_format(),
+            OutputFormat::Json | OutputFormat::Pdf
+        );
+    applies.then(|| default_single_json_output_path(output))
+}
+
+fn single_report_json(
+    report: &auditmysite::AuditReport,
+    normalized: &auditmysite::audit::AuditContext<'_>,
+    annotations: Option<&Resolved>,
+) -> Result<String> {
+    let mut unified = UnifiedReport::single(normalized, report);
+    if let Some(resolved) = annotations {
+        unified = unified.with_annotations(resolved);
+    }
+    unified.to_json(true)
+}
+
 fn load_annotation_file(args: &Args) -> Result<Option<AnnotationFile>> {
     args.annotations
         .as_deref()
@@ -76,6 +116,7 @@ pub(crate) fn output_single_report(report: &auditmysite::AuditReport, args: &Arg
     let normalized = normalize_checked(report)?;
     warn_annotations_unused(args, args.effective_format());
     warn_also_report_level_unused(args, args.effective_format() == OutputFormat::Pdf);
+    warn_also_json_unused(args);
     let annotations =
         load_annotation_file(args)?.map(|file| file.resolve_normalized(&[&normalized.normalized]));
     output_single_report_with(report, &normalized, args, annotations.as_ref())
@@ -89,13 +130,7 @@ fn output_single_report_with(
     args: &Args,
     annotations: Option<&Resolved>,
 ) -> Result<()> {
-    let single_json = || -> Result<String> {
-        let mut unified = UnifiedReport::single(normalized, report);
-        if let Some(resolved) = annotations {
-            unified = unified.with_annotations(resolved);
-        }
-        unified.to_json(true)
-    };
+    let single_json = || single_report_json(report, normalized, annotations);
     match args.effective_format() {
         OutputFormat::Json => {
             let output = single_json()?;
@@ -224,6 +259,9 @@ fn output_single_report_with(
             output_text(&output, &args.output, "SARIF", args.quiet)?;
         }
     }
+    if let Some(json_path) = also_json_sidecar_path(args) {
+        output_text(&single_json()?, &Some(json_path), "JSON", args.quiet)?;
+    }
     output_screen_reader_sidecar(report, args)?;
     Ok(())
 }
@@ -279,6 +317,7 @@ pub(crate) fn output_batch_report(
     validate_batch(batch_report)?;
     warn_annotations_unused(args, args.effective_format());
     warn_also_report_level_unused(args, false);
+    warn_also_json_unused(args);
     let annotations = resolve_batch_annotations(batch_report, args)?;
     let batch_json = || -> Result<String> {
         let mut unified = auditmysite::output::UnifiedReport::batch(batch_report);
@@ -385,6 +424,9 @@ pub(crate) fn output_batch_report(
             output_text(&output, &args.output, "SARIF batch", args.quiet)?;
         }
     }
+    if let Some(json_path) = also_json_sidecar_path(args) {
+        output_text(&batch_json()?, &Some(json_path), "JSON batch", args.quiet)?;
+    }
     Ok(())
 }
 
@@ -424,6 +466,28 @@ pub(crate) fn output_batch_as_single_reports(
         );
         single_args.output = Some(path.clone());
         let page_annotations = annotations.as_ref().map(|a| a.for_url(&report.url));
+        // `ai` and `summary` page files already end in `.json`: their
+        // `--also-json` file takes the name `-f json` gives the page.
+        if args.also_json
+            && matches!(
+                args.effective_format(),
+                OutputFormat::Ai | OutputFormat::Summary
+            )
+        {
+            single_args.also_json = false;
+            let json_path = per_page_output_path(
+                &base_dir,
+                &report.url,
+                OutputFormat::Json,
+                args.report_level,
+            );
+            let json = single_report_json(
+                report,
+                &normalize_checked(report)?,
+                page_annotations.as_ref(),
+            )?;
+            output_text(&json, &Some(json_path), "JSON", args.quiet)?;
+        }
         output_single_report_with(
             report,
             &normalize_checked(report)?,
@@ -470,4 +534,101 @@ pub(crate) fn output_batch_as_single_reports(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+
+    use auditmysite::audit::{AuditReport, BatchReport};
+    use auditmysite::{WcagLevel, WcagResults};
+
+    use super::*;
+
+    fn page(url: &str) -> AuditReport {
+        AuditReport::new(url.to_string(), WcagLevel::AA, WcagResults::new(), 100)
+    }
+
+    fn args(format: &str, output: &std::path::Path, also_json: bool) -> Args {
+        let output = output.display().to_string();
+        let mut argv = vec![
+            "auditmysite",
+            "https://example.com",
+            "-f",
+            format,
+            "-o",
+            &output,
+            "--quiet",
+        ];
+        if also_json {
+            argv.push("--also-json");
+        }
+        Args::parse_from(argv)
+    }
+
+    #[test]
+    fn also_json_next_to_a_single_report_equals_the_json_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let report = page("https://example.com/");
+        let expected = dir.path().join("expected.json");
+        output_single_report(&report, &args("json", &expected, false)).unwrap();
+        let expected = std::fs::read(expected).unwrap();
+
+        for (format, name) in [
+            ("sarif", "sarif.sarif"),
+            ("summary", "summary.txt"),
+            ("ai", "ai.txt"),
+            ("table", "table.txt"),
+        ] {
+            let output = dir.path().join(name);
+            output_single_report(&report, &args(format, &output, true)).unwrap();
+            let sidecar = std::fs::read(output.with_extension("json")).unwrap();
+            assert_eq!(sidecar, expected, "{format}");
+        }
+    }
+
+    #[test]
+    fn also_json_next_to_a_batch_report_equals_the_json_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let batch = BatchReport::from_reports(
+            vec![page("https://example.com/a"), page("https://example.com/b")],
+            vec![],
+            100,
+        );
+        let expected = dir.path().join("expected.json");
+        output_batch_report(&batch, &args("json", &expected, false)).unwrap();
+        let output = dir.path().join("report.sarif");
+        output_batch_report(&batch, &args("sarif", &output, true)).unwrap();
+        assert_eq!(
+            std::fs::read(output.with_extension("json")).unwrap(),
+            std::fs::read(expected).unwrap()
+        );
+    }
+
+    #[test]
+    fn per_page_also_json_never_overwrites_the_page_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = "https://example.com/a";
+        let batch = BatchReport::from_reports(vec![page(url)], vec![], 100);
+        let mut args = args("summary", &dir.path().join("pages"), true);
+        args.per_page_reports = true;
+        output_batch_as_single_reports(&batch, &args, &[url.to_string()]).unwrap();
+        let base = dir.path().join("pages");
+        for format in [OutputFormat::Summary, OutputFormat::Json] {
+            let path = per_page_output_path(&base, url, format, args.report_level);
+            assert!(path.exists(), "{}", path.display());
+        }
+    }
+
+    #[test]
+    fn also_json_is_reported_unused_on_stdout_only() {
+        let parse = |extra: &[&str]| {
+            let base = ["auditmysite", "https://example.com", "--also-json"];
+            Args::parse_from(base.iter().chain(extra))
+        };
+        assert!(also_json_unused(&parse(&[])));
+        assert!(also_json_unused(&parse(&["-f", "sarif"])));
+        assert!(!also_json_unused(&parse(&["-f", "pdf"])));
+        assert!(!also_json_unused(&parse(&["-o", "report.sarif"])));
+    }
 }

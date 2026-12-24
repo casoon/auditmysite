@@ -7,8 +7,23 @@ and verification for each change is in the
 
 ## [Unreleased]
 
+### Added
+
+- **Baseline:** under `--baseline`, the report shows how far known findings grew (a second image without alt text on a page where the rule is known): `more_occurrences` with `grown_rules` and `new_patterns` in `pages[].baseline` and the batch `baseline`, and one more sentence in the baseline line of table and PDF. The baseline file now records `occurrences` and `patterns` per finding (same contract, finding ids and digest unchanged); older files are still read and show no counts. Report only, no gate (#1373, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
+
+### Changed
+
+- **CLI:** `--also-json` writes the JSON report next to `-o` for every format but `json` (SARIF, summary, AI, table), not only PDF; it warns when there is no `-o` and refuses an `-o` ending in `.json`. The GitHub Action audits once instead of twice (#1378).
+- **Site:** the start page shows a recording of the current release against barrierlab.eu, including the contrast finding on its deliberate barrier and the verdict as printed today, instead of v1.7.0, and the quickstart leads with the accessibility-only run `--modules a11y`, keeping the default run described as the full analysis (#1377).
+
+### Removed
+
+- **CLI:** `auditmysite compare <OLD.json> <NEW.json>` is removed, with its table and PDF view and the `auditmysite.compare/1` schema (`docs/json-compare.schema.json`). It reported findings of modules that did not run in the newer report as resolved and computed an overall delta across different module sets. Each audit records the state of its own run; two reports are compared by the reader (#1372).
+
 ### Fixed
 
+- **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
+- **Screen reader:** the missing banner, navigation and contentinfo hints are bound to content observed in the captured accessibility tree (content before the first landmark, links before the main content, text after the last non-main landmark) and worded as an analysis of that tree. A one-section page with `<main>` and no links no longer gets three landmark hints; the collapsed-menu hint (#504) is unchanged (#1376).
 - **SEO:** "robots.txt restricts search-engine crawlers" appears only when a search engine may not fetch the homepage or the audited page. Before, any `Disallow` in a Googlebot/Bingbot group counted, so a CMS that disallows only system paths (`/.cm4all/`, `*meta_robots-noindex`) got a false high-severity error. Rules are matched per RFC 9309 (`*`, `$`, path with query, the longest match wins, `Allow` wins a tie), and the message names only the blocked crawlers (`blocked_search_engines`).
 - **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
 

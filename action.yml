@@ -38,7 +38,7 @@ inputs:
     default: "false"
   args:
     description: >-
-      Extra arguments for both audit runs, split on whitespace (no quoting), for example
+      Extra arguments for the audit run, split on whitespace (no quoting), for example
       "--full --level aa --max-pages 20". Do not pass -f or -o.
     required: false
     default: ""
@@ -102,6 +102,7 @@ runs:
         INPUT_ARGS: ${{ inputs.args }}
         INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
         BIN_DIR: ${{ runner.temp }}/auditmysite-bin
+        INSTALLED_VERSION: ${{ steps.install.outputs.version }}
       run: |
         set -euo pipefail
         target=()
@@ -125,10 +126,15 @@ runs:
         out_dir="$(cd "$INPUT_OUTPUT_DIR" && pwd)"
         bin="$BIN_DIR/auditmysite"
 
+        # One audit writes both files: --also-json puts report.json next to report.sarif.
         # --report-mode: exit 0 once the files are written, so the following upload
         # step runs; technical failures (browser, timeout, bad arguments) still fail the step.
-        "$bin" "${target[@]}" ${extra[@]+"${extra[@]}"} -f json -o "$out_dir/report.json" --quiet --report-mode
-        "$bin" "${target[@]}" ${extra[@]+"${extra[@]}"} -f sarif -o "$out_dir/report.sarif" --quiet --report-mode
+        rm -f "$out_dir/report.json" # a leftover file would hide that none was written
+        "$bin" "${target[@]}" ${extra[@]+"${extra[@]}"} -f sarif -o "$out_dir/report.sarif" --also-json --quiet --report-mode
+        if [ ! -f "$out_dir/report.json" ]; then
+          echo "::warning::auditmysite $INSTALLED_VERSION ignores --also-json for SARIF; running a second audit for report.json (upgrade to a release that contains #1378)"
+          "$bin" "${target[@]}" ${extra[@]+"${extra[@]}"} -f json -o "$out_dir/report.json" --quiet --report-mode
+        fi
 
         echo "report-json=$out_dir/report.json" >> "$GITHUB_OUTPUT"
         echo "report-sarif=$out_dir/report.sarif" >> "$GITHUB_OUTPUT"

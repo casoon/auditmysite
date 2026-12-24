@@ -1,8 +1,8 @@
 {
-  "wcag_version": "2.2",
+  "automated_criteria": 29,
   "level": "WCAG 2.2 AA",
-  "automated_criteria": 30,
-  "manual_review_criteria": 21,
+  "manual_review_criteria": 26,
+  "note": "Automated score covers detectable criteria only; context-dependent WCAG criteria require manual review.",
   "total_wcag_aa_criteria": 55,
-  "note": "Automated score covers detectable criteria only; context-dependent WCAG criteria require manual review."
+  "wcag_version": "2.2"
 }

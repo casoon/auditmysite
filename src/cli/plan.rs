@@ -122,6 +122,7 @@ pub(crate) fn planned_single_outputs(args: &Args, url: &str) -> Vec<String> {
                 Some(path) => vec![path.display().to_string()],
                 None => vec!["stdout".to_string()],
             };
+            push_also_json_output(args, &mut outputs);
             let primary_path = args
                 .output
                 .clone()
@@ -163,10 +164,27 @@ pub(crate) fn planned_batch_outputs(args: &Args) -> Vec<String> {
         | OutputFormat::Ai
         | OutputFormat::Table
         | OutputFormat::Summary
-        | OutputFormat::Sarif => match args.output.as_ref() {
-            Some(path) => vec![path.display().to_string()],
-            None => vec!["stdout".to_string()],
-        },
+        | OutputFormat::Sarif => {
+            let mut outputs = match args.output.as_ref() {
+                Some(path) => vec![path.display().to_string()],
+                None => vec!["stdout".to_string()],
+            };
+            push_also_json_output(args, &mut outputs);
+            outputs
+        }
+    }
+}
+
+/// The `--also-json` file of a non-PDF run with `-o`.
+fn push_also_json_output(args: &Args, outputs: &mut Vec<String>) {
+    if let Some(output) = args.output.as_deref() {
+        if args.also_json && args.effective_format() != OutputFormat::Json {
+            outputs.push(
+                default_single_json_output_path(output)
+                    .display()
+                    .to_string(),
+            );
+        }
     }
 }
 
@@ -275,6 +293,28 @@ mod tests {
                 "out-screen-reader-audit.json".to_string()
             ]
         );
+    }
+
+    #[test]
+    fn planned_outputs_list_the_also_json_file() {
+        let args = Args::parse_from([
+            "auditmysite",
+            "https://example.com",
+            "-f",
+            "sarif",
+            "-o",
+            "out/report.sarif",
+            "--also-json",
+        ]);
+        let expected = vec![
+            "out/report.sarif".to_string(),
+            "out/report.json".to_string(),
+        ];
+        assert_eq!(
+            planned_single_outputs(&args, "https://example.com"),
+            expected
+        );
+        assert_eq!(planned_batch_outputs(&args), expected);
     }
 
     #[test]

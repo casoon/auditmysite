@@ -57,7 +57,10 @@ docker run --rm ghcr.io/casoon/auditmysite https://example.com
 # local binary: check which browser auditmysite will use
 auditmysite browser detect
 
-# single-page audit: compact table in the terminal, nothing written
+# accessibility only: the fastest run, WCAG 2.2 AA findings in a compact table
+auditmysite https://example.com --modules a11y
+
+# full analysis (the default): all modules, compact table, nothing written
 auditmysite https://example.com
 
 # 3-page quick PDF report (English or German)
@@ -67,10 +70,7 @@ auditmysite https://example.com -f pdf --report-level quick -o report.pdf
 auditmysite https://example.com -f json -o report.json --quiet
 
 # whole site from a sitemap, aggregated
-auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20
-
-# compare two JSON reports offline
-auditmysite compare before.json after.json`;
+auditmysite --sitemap https://example.com/sitemap.xml --max-pages 20`;
 const alternates = [
   { lang: 'en' as const, href: url() },
   { lang: 'de' as const, href: url('de/') },
@@ -101,8 +101,13 @@ const alternates = [
         a 50-column scene for phones. The full recording is in the showcase. */}
     <Fragment
       slot="output"
-      set:html={castDemo('hero', 'cw-hero', 'auditmysite 1.7.0 on casoon.de', 'hero-narrow')}
+      set:html={castDemo('hero', 'cw-hero', 'auditmysite 2.5.2 on barrierlab.eu', 'hero-narrow')}
     />
+    <Fragment slot="caption">
+      Recorded on <a href="https://barrierlab.eu/">barrierlab.eu</a>, the accessibility lab that goes with
+      auditmysite: its start page deliberately shows a barrier (contrast too low) next to its fix, and
+      auditmysite finds it.
+    </Fragment>
   </Hero>
 
   <StatBand
@@ -125,7 +130,7 @@ const alternates = [
     lead="Pages are rendered in Chrome and audited through the DevTools Protocol, so JavaScript-rendered content, computed styles and the browser’s own accessible names are what gets checked."
     note="Common WCAG rules, accessible name computation and HTML conformance come from the [barrierlab](https://github.com/casoon/barrierlab) crates, so the same rule IDs apply in auditmysite, astro-post-audit and liveaudit."
   >
-    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite on casoon.de')} />
+    <Fragment set:html={castDemo('single-table', 'cw-single', 'auditmysite on barrierlab.eu')} />
   </Split>
 
   <Split
@@ -162,7 +167,7 @@ const alternates = [
       items={[
         { term: '-f table', body: 'Compact terminal summary; the default, nothing is written.' },
         { term: '-f pdf', body: 'Tagged PDF/UA-1 for people, from a 3-page quick brief to a full technical report.' },
-        { term: '-f json', body: 'Canonical English, schema-backed, for automation, baselines and offline `compare`.' },
+        { term: '-f json', body: 'Canonical English, schema-backed, for automation, and baselines.' },
         { term: '-f sarif', body: 'SARIF 2.1.0 with stable fingerprints for GitHub Code Scanning.' },
       ]}
     />
@@ -210,7 +215,7 @@ const alternates = [
       },
       {
         title: 'The CLI',
-        body: 'One Rust binary for macOS, Linux and Windows: audit a single URL, a sitemap, a URL list or a same-domain crawl, compare reports offline with auditmysite compare, or expose audits to coding agents over MCP (feature mcp).',
+        body: 'One Rust binary for macOS, Linux and Windows: audit a single URL, a sitemap, a URL list or a same-domain crawl, or expose audits to coding agents over MCP (feature mcp).',
       },
       {
         title: 'AuditMySite Studio',
@@ -240,7 +245,6 @@ const alternates = [
         items: [
           { label: 'Accessibility only (all modules run by default)', keys: ['--modules', 'a11y'] },
           { label: 'WCAG level (AAA is incomplete)', keys: ['-l', 'A|AA|AAA'] },
-          { label: 'Compare two JSON reports offline', keys: ['compare', '<old>', '<new>'] },
         ],
       },
       {
@@ -260,7 +264,7 @@ const alternates = [
     steps={[
       'Fastest start: run <code>docker run --rm ghcr.io/casoon/auditmysite &lt;url&gt;</code> (Chromium is included). Or install locally with the installer or <code>cargo install auditmysite</code>.',
       'For a local binary, run <code>auditmysite browser detect</code>. Without a system Chrome, <code>auditmysite browser install</code> fetches Chrome for Testing.',
-      'Run <code>auditmysite &lt;url&gt;</code> for a terminal summary, <code>-f pdf --report-level quick</code> for a 3-page PDF, or <code>-f json</code> for CI.',
+      'Run <code>auditmysite &lt;url&gt; --modules a11y</code> for the accessibility check only. <code>auditmysite &lt;url&gt;</code> without options runs the full analysis (all modules) and prints a terminal summary; <code>-f pdf --report-level quick</code> for a 3-page PDF, or <code>-f json</code> for CI.',
     ]}
   >
     <CodeBlock code={quickstart} lang="sh" title="shell" label="Shell" />

@@ -236,7 +236,7 @@ pub(super) fn records() -> Vec<Value> {
                 "build_methodology",
                 name,
                 lang,
-                methodology_record(&build_methodology(&i18n, &report))
+                methodology_record(&build_methodology(&i18n, &report, 0))
             ]));
         }
     }

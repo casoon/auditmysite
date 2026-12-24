@@ -19,7 +19,6 @@ audit curated
 best_practices hidden
 browser curated
 cli curated
-compare crate
 mcp hidden
 commerce crate
 display crate

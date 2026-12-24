@@ -27,6 +27,7 @@ Useful flags:
 - `--experimental <list>`: switch on experimental indicators, comma-separated: `ux`, `journey`, `ai-visibility`, `content-visibility`, `source-quality`, `commerce`. Unvalidated heuristics that feed no score; off by default and in no `--full` run. They appear in the JSON under `experimental` and in the table, never in the PDF. See [Experimental indicators](../features/#experimental-indicators)
 - `--reuse-cache`: answer a single-URL run from the stored snapshot of an earlier run with the same configuration; without it every run measures afresh
 - `--include-path <glob>` / `--exclude-path <glob>`: select batch URLs by path before `--max-pages` (repeatable)
+- `--also-json`: write a JSON report next to the output file, from the same audit: the `-o` path with the extension `.json` (`report.sarif` → `report.json`), with the content `-f json` writes. Applies to single and batch runs with `-o` and any format but `json`; `-o` must then not end in `.json`. Without `-o` only `-f pdf` writes it (which also does so without the flag), other formats print a warning. With `--per-page-reports` each page gets its own JSON file
 - `--screen-reader-report`: also write the `<output>-screen-reader-audit.json` sidecar (off by default)
 - `--report-level <quick|executive|standard|technical>`: PDF detail level of a single-page report (default `standard`). `quick` is the first-contact report: cover plus a summary of two pages at most (verdict, check status, the three most important findings with the first step, limits of automated testing, next step). `executive` is the management report, 5-8 pages: verdict, score drivers, problem profile, risks and the priority action list, without finding cards, per-element evidence or module chapters. `standard` and `technical` are the full reports. A default `-f pdf` file name carries the level (`…-single-report-quick.pdf`, `…-single-report-executive.pdf`); `standard` keeps `…-single-report.pdf`. A batch report has no per-finding chapters: `quick` and `executive` both give its overview without the contents page and the focus table, `technical` adds the detail chapters. The JSON and the table do not depend on the level.
 - `--lang <en|de>`: set the language of the PDF report and the terminal table (default: `en`)
@@ -41,7 +42,6 @@ Useful flags:
 - `--annotations <file.json>`: show external assessments of findings next to them in the report, without changing any result, see [Annotations](#annotations)
 - `--write-baseline <file>` / `--baseline <file>`: record the finding ids of a run, then gate later runs so that only new findings affect the exit code (known findings are marked `known` and counted; scores and the finding list stay unchanged; per URL in a batch). A malformed baseline, or one written under another finding id scheme, exits 3. Format, scoping and the id stability it relies on: [Findings baseline](https://github.com/casoon/auditmysite/blob/main/docs/OUTPUT_CONTRACT.md#findings-baseline)
 - `auditmysite profile <URL>`: describes a site instead of auditing it, no score and no verdict: size from the sitemap (URLs, sections from the paths, languages, child sitemaps by kind, image/video/news entries, `lastmod`), and from a browser sample spread across the sections (`--sample N`, default 20) the tooling (CMS, generator, framework, shop, hosting, CDN, each with a confidence), blog signals, JSON-LD types and the media share. `--sitemap URL` overrides the sitemap lookup. `--format table|json|pdf`, `-o FILE`, `--lang`. Contract: [Site profile](https://github.com/casoon/auditmysite/blob/main/docs/OUTPUT_CONTRACT.md#site-profile)
-- `auditmysite compare <OLD.json> <NEW.json>`: before/after comparison of two JSON reports of the same URL(s), offline: score movement per module, findings resolved, new and unchanged (by stable finding id), verdict change. `--format table|json|pdf`, `-o FILE`, `--lang`. Exit 0, or 2 when the new run has new findings or a lower score, or 3 for a malformed report or another finding id scheme. Contract: [Comparison of two reports](https://github.com/casoon/auditmysite/blob/main/docs/OUTPUT_CONTRACT.md#comparison-of-two-reports)
 - `auditmysite mcp [--results-dir DIR] [--jobs N] [--keep N]`: Model Context Protocol server over stdio for coding agents (#1283); needs a build with the Cargo feature `mcp` (`cargo install auditmysite --features mcp`). Tools: `run_audit` (one of `url`, `sitemap`, `urls`; optional `max_pages`, `modules`, `performance_sample`) returns a job id at once, `get_audit_status` polls it, `get_summary` is the call to make first, `get_pages` and `get_findings` (filter by module, severity, rule id prefix, URL) are paginated (default 50, at most 200). Each audit is its own `auditmysite` process; its JSON report stays in the results directory (default: user cache directory, `auditmysite/mcp`) together with `job.json`, so results survive a restart; `--jobs` (default 1) limits concurrent browsers, `--keep` (default 20) the finished jobs kept. The server changes no finding and no severity.
 - `--color <auto|always|never>` / `--progress <auto|always|never>`: terminal color and batch progress policy; `--progress` is independent of `--quiet`
 
@@ -96,6 +96,8 @@ All six pages were audited in every run. Concurrency does not scale linearly: th
 ```bash
 auditmysite https://example.com -f sarif -o auditmysite.sarif --quiet
 auditmysite --sitemap https://example.com/sitemap.xml -f sarif -o auditmysite.sarif --quiet
+# SARIF and auditmysite.json from one audit
+auditmysite https://example.com -f sarif -o auditmysite.sarif --also-json --quiet
 ```
 
 What the file contains:
@@ -159,6 +161,8 @@ primaryLocationLineHash = "<hash>:<n>"   (the only key GitHub reads)
 GitHub accepts at most 25,000 results per run (the 5,000 highest by severity are kept) and 10 MB gzipped per file; a large sitemap audit can exceed that, so scope it with `--max-pages`.
 
 ### GitHub Code Scanning
+
+The [composite action](https://github.com/casoon/auditmysite#github-action) audits once with `-f sarif --also-json` and exposes both files. The workflow below calls the CLI directly.
 
 ```yaml
 name: Accessibility

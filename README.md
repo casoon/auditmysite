@@ -194,7 +194,7 @@ The figures above are one run per live site with every module of the run. Agains
 auditmysite https://example.com -f sarif -o auditmysite.sarif --quiet --report-mode
 ```
 
-Add `--report-mode` so the exit code does not fail the step before an upload step runs. The location strategy, the fingerprint derivation and a GitHub Actions example: [SARIF output](docs/reference/cli-and-output.md#sarif-output).
+Add `--report-mode` so the exit code does not fail the step before an upload step runs, and `--also-json` to get `auditmysite.json` from the same audit. The location strategy, the fingerprint derivation and a GitHub Actions example: [SARIF output](docs/reference/cli-and-output.md#sarif-output).
 
 ## GitHub Action
 
@@ -224,18 +224,18 @@ jobs:
           category: auditmysite
 ```
 
-Note: the SARIF file has page-URL locations without `region` or `partialFingerprints`, so Code Scanning shows these results only in a limited way (tracked in [#977](https://github.com/casoon/auditmysite/issues/977)); the JSON report is complete.
+Note: SARIF results carry a stable `partialFingerprints` entry, but their location is a pseudo-path derived from the page URL without a `region` (no source file, no line number), so Code Scanning shows them only in a limited way; the JSON report is complete.
 
 | Input | Meaning |
 |---|---|
 | `url`, `sitemap`, `url-file` | What to audit; give exactly one |
-| `args` | Extra CLI arguments for both runs, split on whitespace (no quoting), for example `--full --max-pages 20`; do not pass `-f` or `-o` |
+| `args` | Extra CLI arguments for the audit run, split on whitespace (no quoting), for example `--full --max-pages 20`; do not pass `-f` or `-o` |
 | `version` | Release tag to install; empty uses the tag of `casoon/auditmysite@vX.Y.Z`, otherwise the latest release |
 | `verify-attestation` | `true` also runs `gh attestation verify` on the downloaded archive and fails without valid build provenance (default `false`: releases up to v2.0.2 have none, and `true` fails there with a clear message) |
 | `browser` | `ensure` (default: installs a managed Chrome for Testing only if the runner has no browser), `install` (always), `none` |
 | `output-dir` | Where the reports go (default `auditmysite-report`) |
 
-Outputs: `report-json`, `report-sarif` (absolute paths) and `version`. The action runs with `--report-mode`, so a failing verdict does not fail the step; gate on the JSON report yourself if needed. It audits twice, once per format, so each run adds a page load. Release binaries exist for Linux, macOS on Apple Silicon and Windows (Windows runs use Microsoft Edge; the Windows path is untested).
+Outputs: `report-json`, `report-sarif` (absolute paths) and `version`. The action runs with `--report-mode`, so a failing verdict does not fail the step; gate on the JSON report yourself if needed. It audits once and writes both reports from that run (`-f sarif --also-json`); if the installed release is too old for that, the action warns and runs a second audit for `report.json`. Release binaries exist for Linux, macOS on Apple Silicon and Windows (Windows runs use Microsoft Edge; the Windows path is untested).
 
 ## How the site-quality score (optional modules) is weighted
 
