@@ -60,7 +60,8 @@ pub struct RobotsAudit {
     #[serde(default)]
     pub blocks_archive: bool,
     /// True when a search-engine crawler (Googlebot, Bingbot, …) may not fetch the
-    /// homepage or the audited page. A `Disallow` for other paths alone does not
+    /// homepage, the audited page or pages of the site in general (a path no
+    /// rule names). A `Disallow` for other paths alone does not
     /// count: the rules are matched per RFC 9309 (`*`, `$`, longest match wins,
     /// `Allow` wins a tie).
     #[serde(default)]
@@ -205,6 +206,14 @@ impl From<web_checks::robots::BotClass> for BotClass {
 }
 
 // ─── Fetch ───────────────────────────────────────────────────────────────────
+
+/// A path no real site uses, matched like any other page. A search engine that
+/// may not fetch it may not fetch pages of the site in general, even when the
+/// homepage and the audited page are free (`Disallow: /` with `Allow: /$`,
+/// #1386). Sites that block their content by listing path prefixes are not
+/// caught by it. It does not start with `/_`, which rules for build folders
+/// such as `/_next/` could reach.
+const SEARCH_PROBE_PATH: &str = "/auditmysite-robots-probe";
 
 /// robots.txt of the audited origin.
 pub(crate) static ROBOTS_TXT: CollectorSpec = CollectorSpec {
@@ -443,8 +452,8 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
         });
 
     // A search engine is restricted only when a rule actually reaches the
-    // homepage or the audited page; a `Disallow` of system paths elsewhere
-    // (`/.cm4all/`, `*meta_robots-noindex`) leaves the content crawlable.
+    // homepage, the audited page or the probe path; a `Disallow` of system paths
+    // elsewhere (`/.cm4all/`, `*meta_robots-noindex`) leaves the content crawlable.
     let mut blocked_search_engines: Vec<String> = Vec::new();
     for g in parsed
         .groups
@@ -453,6 +462,7 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
     {
         let blocked = parsed.effective_group(&g.user_agent).is_some_and(|rules| {
             rules.disallows_path("/")
+                || rules.disallows_path(SEARCH_PROBE_PATH)
                 || audited_path
                     .as_deref()
                     .is_some_and(|path| rules.disallows_path(path))
@@ -1079,12 +1089,36 @@ Sitemap: https://bestattungshaus-wolff.de/sitemap.xml
     }
 
     #[test]
+    fn a_free_homepage_alone_does_not_hide_that_every_other_page_is_blocked() {
+        let (audit, findings) = findings_for(
+            "User-agent: Googlebot\nDisallow: /\nAllow: /$\n",
+            "https://example.com/",
+        );
+        assert!(!audit.audited_path_blocked_for_search);
+        assert_eq!(audit.blocked_search_engines, ["Googlebot"]);
+        assert!(findings
+            .iter()
+            .any(|f| f.check == "robots_search_engine_blocked"));
+    }
+
+    #[test]
+    fn a_blocked_directory_does_not_restrict_search_engines() {
+        for rules in ["Disallow: /admin/", "Disallow: /_"] {
+            let (audit, findings) = findings_for(
+                &format!("User-agent: Googlebot\n{rules}\n"),
+                "https://example.com/",
+            );
+            assert!(!audit.blocks_search_engines, "{rules}");
+            assert!(findings.is_empty(), "{rules}: {findings:?}");
+        }
+    }
+
+    #[test]
     fn allow_wins_a_tie_and_end_anchor_limits_the_rule() {
         // `Allow: /$` frees exactly the homepage against `Disallow: /`.
         let txt = "User-agent: Googlebot\nDisallow: /\nAllow: /$\n";
         let (home, _) = findings_for(txt, "https://example.com/");
         assert!(!home.audited_path_blocked_for_search);
-        assert!(!home.blocks_search_engines);
         let (page, findings) = findings_for(txt, "https://example.com/kontakt");
         assert!(page.audited_path_blocked_for_search);
         assert!(findings
