@@ -24,6 +24,8 @@ and verification for each change is in the
 
 - **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
 - **Screen reader:** the missing banner, navigation and contentinfo hints are bound to content observed in the captured accessibility tree (content before the first landmark, links before the main content, text after the last non-main landmark) and worded as an analysis of that tree. A one-section page with `<main>` and no links no longer gets three landmark hints; the collapsed-menu hint (#504) is unchanged (#1376).
+- **SEO:** "robots.txt restricts search-engine crawlers" appears only when a search engine may not fetch the homepage or the audited page. Before, any `Disallow` in a Googlebot/Bingbot group counted, so a CMS that disallows only system paths (`/.cm4all/`, `*meta_robots-noindex`) got a false high-severity error. Rules are matched per RFC 9309 (`*`, `$`, path with query, the longest match wins, `Allow` wins a tie), and the message names only the blocked crawlers (`blocked_search_engines`).
+- **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
 
 ## [2.5.2] - 2026-12-20
 

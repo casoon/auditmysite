@@ -443,61 +443,54 @@ const MAX_ROBOTS_SITEMAP_CONFLICTS: usize = 50;
 /// blocks it via a `Disallow` rule under `User-agent: *`, that's a real
 /// contradiction crawlers following `robots.txt` will hit.
 ///
-/// Matching is deliberately simplified to plain robots.txt *prefix* matching
-/// (`Disallow: /foo` blocks any path starting with `/foo`), plus a
-/// same-group `Allow` override when a matching `Allow` rule is at least as
-/// specific (long) as the matching `Disallow` rule — a simplified version of
-/// the standard robots.txt "longest/most-specific rule wins" precedence.
-/// Full wildcard (`*`, `$`) robots.txt pattern matching is out of scope: a
-/// plain prefix match already covers the vast majority of real-world
-/// robots.txt files.
+/// The rules of all `*` groups apply together and are matched per RFC 9309 by
+/// [`web_checks::robots::path_is_disallowed`]: `*` and `$`, path with query,
+/// the longest match wins and `Allow` wins a tie. The reported rule is the
+/// longest `Disallow` that matches the URL.
 fn find_robots_sitemap_conflicts(
     sitemap_urls: &[String],
     robots: &RobotsAudit,
 ) -> Vec<RobotsSitemapConflict> {
-    let disallows: Vec<&str> = robots
-        .groups
-        .iter()
-        .filter(|g| g.bot_class == BotClass::Wildcard)
-        .flat_map(|g| g.disallows.iter().map(String::as_str))
+    let wildcard = || {
+        robots
+            .groups
+            .iter()
+            .filter(|g| g.bot_class == BotClass::Wildcard)
+    };
+    let disallows: Vec<String> = wildcard()
+        .flat_map(|g| g.disallows.iter().cloned())
         .filter(|rule| !rule.is_empty())
         .collect();
     if disallows.is_empty() {
         return Vec::new();
     }
-    let allows: Vec<&str> = robots
-        .groups
-        .iter()
-        .filter(|g| g.bot_class == BotClass::Wildcard)
-        .flat_map(|g| g.allows.iter().map(String::as_str))
-        .filter(|rule| !rule.is_empty())
-        .collect();
+    let allows: Vec<String> = wildcard().flat_map(|g| g.allows.iter().cloned()).collect();
 
     let mut conflicts = Vec::new();
     for url in sitemap_urls {
         let Ok(parsed) = Url::parse(url) else {
             continue;
         };
-        let path = parsed.path();
-
+        let path = match parsed.query() {
+            Some(query) => format!("{}?{}", parsed.path(), query),
+            None => parsed.path().to_string(),
+        };
+        if !web_checks::robots::path_is_disallowed(&disallows, &allows, &path) {
+            continue;
+        }
         let Some(blocking_rule) = disallows
             .iter()
-            .filter(|rule| path.starts_with(**rule))
+            .filter(|rule| {
+                web_checks::robots::path_is_disallowed(std::slice::from_ref(rule), &[], &path)
+            })
             .max_by_key(|rule| rule.len())
         else {
             continue;
         };
 
-        let allowed_override = allows
-            .iter()
-            .any(|rule| path.starts_with(*rule) && rule.len() >= blocking_rule.len());
-        if allowed_override {
-            continue;
-        }
-
         conflicts.push(RobotsSitemapConflict {
             url: url.clone(),
-            rule: (*blocking_rule).to_string(),
+            rule: blocking_rule.clone(),
         });
         if conflicts.len() >= MAX_ROBOTS_SITEMAP_CONFLICTS {
             break;
@@ -1792,6 +1785,36 @@ mod tests {
         let sitemap_urls = vec!["https://example.com/private/public-page".to_string()];
         let conflicts = find_robots_sitemap_conflicts(&sitemap_urls, &robots);
         assert!(conflicts.is_empty());
+    }
+
+    /// Wildcards and end anchors are robots.txt patterns, not literal
+    /// prefixes (RFC 9309 2.2.3).
+    #[test]
+    fn robots_sitemap_conflict_matches_wildcards_and_anchors() {
+        let robots = wildcard_robots(&["/", "*meta_robots-noindex", "/*.pdf$"], &["/$", "/blog/"]);
+        let sitemap_urls = vec![
+            "https://example.com/".to_string(),
+            "https://example.com/blog/post".to_string(),
+            "https://example.com/team?meta_robots-noindex".to_string(),
+            "https://example.com/downloads/flyer.pdf".to_string(),
+            "https://example.com/flyer.pdf?v=2".to_string(),
+        ];
+        let conflicts = find_robots_sitemap_conflicts(&sitemap_urls, &robots);
+        let flagged: Vec<(&str, &str)> = conflicts
+            .iter()
+            .map(|c| (c.url.as_str(), c.rule.as_str()))
+            .collect();
+        assert_eq!(
+            flagged,
+            vec![
+                (
+                    "https://example.com/team?meta_robots-noindex",
+                    "*meta_robots-noindex"
+                ),
+                ("https://example.com/downloads/flyer.pdf", "/*.pdf$"),
+                ("https://example.com/flyer.pdf?v=2", "/"),
+            ]
+        );
     }
 
     #[test]

@@ -56,9 +56,15 @@ pub struct RobotsAudit {
     /// True when web-archive crawlers (ia_archiver, archive.org_bot) are blocked
     #[serde(default)]
     pub blocks_archive: bool,
-    /// True when search-engine crawlers (Googlebot, Bingbot, …) are fully or partially blocked
+    /// True when a search-engine crawler (Googlebot, Bingbot, …) may not fetch the
+    /// homepage or the audited page. A `Disallow` for other paths alone does not
+    /// count: the rules are matched per RFC 9309 (`*`, `$`, longest match wins,
+    /// `Allow` wins a tie).
     #[serde(default)]
     pub blocks_search_engines: bool,
+    /// User agents of the search-engine groups behind [`Self::blocks_search_engines`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_search_engines: Vec<String>,
     /// True when the audited page path itself is disallowed for Googlebot or Bingbot
     #[serde(default)]
     pub audited_path_blocked_for_search: bool,
@@ -413,22 +419,42 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
         .iter()
         .any(|g| g.bot_class == web_checks::robots::BotClass::Archive && is_blocked_any(g));
 
-    let blocks_search_engines = parsed
+    // robots.txt rules match the path together with its query (RFC 9309 2.2.2).
+    let audited_path = url
+        .and_then(|u| url::Url::parse(u).ok())
+        .map(|u| match u.query() {
+            Some(query) => format!("{}?{}", u.path(), query),
+            None => u.path().to_string(),
+        });
+
+    // A search engine is restricted only when a rule actually reaches the
+    // homepage or the audited page; a `Disallow` of system paths elsewhere
+    // (`/.cm4all/`, `*meta_robots-noindex`) leaves the content crawlable.
+    let mut blocked_search_engines: Vec<String> = Vec::new();
+    for g in parsed
         .groups
         .iter()
-        .any(|g| g.bot_class == web_checks::robots::BotClass::SearchEngine && is_blocked_any(g));
+        .filter(|g| g.bot_class == web_checks::robots::BotClass::SearchEngine)
+    {
+        let blocked = parsed.effective_group(&g.user_agent).is_some_and(|rules| {
+            rules.disallows_path("/")
+                || audited_path
+                    .as_deref()
+                    .is_some_and(|path| rules.disallows_path(path))
+        });
+        if blocked && !blocked_search_engines.contains(&g.user_agent) {
+            blocked_search_engines.push(g.user_agent.clone());
+        }
+    }
+    let blocks_search_engines = !blocked_search_engines.is_empty();
 
-    let audited_path_blocked_for_search = url
-        .and_then(|u| url::Url::parse(u).ok())
-        .map(|u| {
-            let path = u.path();
-            ["Googlebot", "Bingbot"].iter().any(|bot| {
-                parsed
-                    .effective_group(bot)
-                    .is_some_and(|g| g.disallows_path(path))
-            })
+    let audited_path_blocked_for_search = audited_path.as_deref().is_some_and(|path| {
+        ["Googlebot", "Bingbot"].iter().any(|bot| {
+            parsed
+                .effective_group(bot)
+                .is_some_and(|g| g.disallows_path(path))
         })
-        .unwrap_or(false);
+    });
 
     let blocks_ai_crawlers = blocks_ai_training
         || blocks_ai_citation
@@ -463,6 +489,7 @@ pub fn parse_robots_txt_for_url(text: &str, url: Option<&str>, locale: &str) -> 
         blocks_user_fetch,
         blocks_archive,
         blocks_search_engines,
+        blocked_search_engines,
         audited_path_blocked_for_search,
         llms_txt: None,
         inferred_policy: String::new(),
@@ -576,7 +603,7 @@ pub fn collect_robots_findings(robots: &RobotsAudit) -> Vec<RobotsFinding> {
             "robots_search_engine_blocked",
             RobotsFindingKind::Error,
             Severity::High,
-            collect_bots(&[BotClass::SearchEngine]),
+            robots.blocked_search_engines.clone(),
         ));
     }
 
@@ -936,6 +963,102 @@ Disallow: /
             .any(|f| f.check == "robots_search_engine_blocked"
                 && f.kind == RobotsFindingKind::Error
                 && f.severity == Severity::High));
+    }
+
+    /// A CM4all robots.txt names the search engines and disallows only system
+    /// paths and a pattern without leading `/`: homepage and content stay
+    /// crawlable, so there is no restriction to report.
+    const CM4ALL_ROBOTS: &str = "\
+User-agent: Googlebot
+User-agent: BingBot
+User-agent: DuckDuckBot
+Allow: /.cm4all/mediadb/
+Allow: /.cm4all/sysdb/
+Allow: /.cm4all/uproc.php/
+Allow: /.cm4all/iproc.php/
+Disallow: /.cm4all/
+Disallow: *meta_robots-noindex
+
+User-agent: *
+Crawl-delay: 10
+Allow: /.cm4all/mediadb/
+Allow: /.cm4all/sysdb/
+Allow: /.cm4all/uproc.php/
+Disallow: /.cm4all/
+Disallow: *meta_robots-noindex
+
+Sitemap: https://bestattungshaus-wolff.de/sitemap.xml
+";
+
+    fn findings_for(txt: &str, url: &str) -> (RobotsAudit, Vec<RobotsFinding>) {
+        let mut audit = parse_robots_txt_for_url(txt, Some(url), "en");
+        audit.fetched = true;
+        let findings = collect_robots_findings(&audit);
+        (audit, findings)
+    }
+
+    #[test]
+    fn system_path_disallows_do_not_restrict_search_engines() {
+        for url in [
+            "https://bestattungshaus-wolff.de/",
+            "https://bestattungshaus-wolff.de/kontakt",
+        ] {
+            let (audit, findings) = findings_for(CM4ALL_ROBOTS, url);
+            assert!(!audit.blocks_search_engines, "{url}");
+            assert!(audit.blocked_search_engines.is_empty(), "{url}");
+            assert!(!audit.audited_path_blocked_for_search, "{url}");
+            let errors: Vec<_> = findings
+                .iter()
+                .filter(|f| f.kind == RobotsFindingKind::Error)
+                .collect();
+            assert!(errors.is_empty(), "{url}: {errors:?}");
+        }
+    }
+
+    #[test]
+    fn wildcard_pattern_blocks_the_page_it_matches() {
+        // `*meta_robots-noindex` reaches a page whose URL carries it, query included.
+        let (audit, findings) = findings_for(
+            CM4ALL_ROBOTS,
+            "https://bestattungshaus-wolff.de/seite?meta_robots-noindex",
+        );
+        assert!(audit.audited_path_blocked_for_search);
+        assert_eq!(
+            audit.blocked_search_engines,
+            ["Googlebot", "BingBot", "DuckDuckBot"]
+        );
+        assert!(findings
+            .iter()
+            .any(|f| f.check == "robots_audited_page_blocked"));
+    }
+
+    #[test]
+    fn disallow_root_for_a_search_engine_is_still_reported() {
+        let (audit, findings) = findings_for(
+            "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+            "https://example.com/kontakt",
+        );
+        assert_eq!(audit.blocked_search_engines, ["Googlebot"]);
+        let restricted = findings
+            .iter()
+            .find(|f| f.check == "robots_search_engine_blocked")
+            .expect("search engine restriction");
+        assert_eq!(restricted.bots, ["Googlebot"]);
+        assert!(restricted.message(true).contains("Googlebot"));
+    }
+
+    #[test]
+    fn allow_wins_a_tie_and_end_anchor_limits_the_rule() {
+        // `Allow: /$` frees exactly the homepage against `Disallow: /`.
+        let txt = "User-agent: Googlebot\nDisallow: /\nAllow: /$\n";
+        let (home, _) = findings_for(txt, "https://example.com/");
+        assert!(!home.audited_path_blocked_for_search);
+        assert!(!home.blocks_search_engines);
+        let (page, findings) = findings_for(txt, "https://example.com/kontakt");
+        assert!(page.audited_path_blocked_for_search);
+        assert!(findings
+            .iter()
+            .any(|f| f.check == "robots_search_engine_blocked"));
     }
 
     #[test]
