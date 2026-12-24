@@ -102,10 +102,10 @@ const examples_ = [
     title: 'Technician mode',
     demo: 'technician',
     command:
-      'auditmysite --sitemap https://www.casoon.de/sitemap.xml --per-page-reports -f json --modules seo,html-conform -m 3 -o tech/ --request-mode browser\njq -c .totals tech/index.json\njq -r \'"\\(.severity)\\t\\(.rule_id)\\t\\(.url)"\' tech/findings.jsonl',
+      'auditmysite --sitemap https://barrierlab.eu/sitemap.xml --per-page-reports -f json --modules seo,html-conform -m 3 -o tech/ --request-mode browser --progress never\njq -c .totals tech/index.json\njq -r \'select(.severity == "high") | "\\(.severity)\\t\\(.rule_id)\\t\\(.url)"\' tech/findings.jsonl',
     tags: ['batch', 'json', 'technician'],
     description:
-      'The first three sitemap URLs of casoon.de as one JSON file per page, plus index.json and findings.jsonl to script against.',
+      'Three sitemap URLs of barrierlab.eu as one JSON file per page, plus index.json and findings.jsonl to script against.',
   },
   {
     slug: 'wcag-coverage',
