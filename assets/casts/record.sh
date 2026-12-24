@@ -49,17 +49,17 @@ cat >technician.terminal.yaml <<'YAML'
 version: 1
 
 terminal:
-  title: auditmysite technician mode on casoon.de
+  title: auditmysite technician mode on barrierlab.eu
   cols: 100
   rows: 36
   theme: github-dark
 
 steps:
-  - exec: auditmysite --sitemap https://www.casoon.de/sitemap.xml --per-page-reports -f json --modules seo,html-conform -m 3 -o tech/ --request-mode browser
+  - exec: auditmysite --sitemap https://barrierlab.eu/sitemap.xml --per-page-reports -f json --modules seo,html-conform -m 3 -o tech/ --request-mode browser --progress never
     timeout: 300000
     idle: 1500
   - exec: jq -c .totals tech/index.json
-  - exec: jq -r '"\(.severity)\t\(.rule_id)\t\(.url)"' tech/findings.jsonl
+  - exec: jq -r 'select(.severity == "high") | "\(.severity)\t\(.rule_id)\t\(.url)"' tech/findings.jsonl
   - wait: 3000
 YAML
 

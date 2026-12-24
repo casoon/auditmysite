@@ -15,6 +15,7 @@ and verification for each change is in the
 
 - **CLI:** `--also-json` writes the JSON report next to `-o` for every format but `json` (SARIF, summary, AI, table), not only PDF; it warns when there is no `-o` and refuses an `-o` ending in `.json`. The GitHub Action audits once instead of twice (#1378).
 - **Site:** the start page shows a recording of the current release against barrierlab.eu, including the contrast finding on its deliberate barrier and the verdict as printed today, instead of v1.7.0, and the quickstart leads with the accessibility-only run `--modules a11y`, keeping the default run described as the full analysis (#1377).
+- **Site:** the technician-mode demo is recorded from the current release against barrierlab.eu and shows `--per-page-reports` with its `index.json` and `findings.jsonl`, instead of an older release on casoon.de (#1387).
 
 ### Removed
 
