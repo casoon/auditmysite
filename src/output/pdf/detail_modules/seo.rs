@@ -1,4 +1,5 @@
 use super::*;
+use crate::output::report_model::RobotsRowStatus;
 
 pub(in crate::output::pdf) fn render_seo(
     mut builder: renderreport::engine::ReportBuilder,
@@ -472,13 +473,11 @@ pub(in crate::output::pdf) fn render_robots(
         ])
         .with_title(i18n.t("pdf-robots-crawler-rules"));
 
-        for (ua, class, allows, disallows, fully_blocked) in &robots.bot_rows {
-            let status = if *fully_blocked {
-                i18n.t("pdf-robots-status-fully-blocked")
-            } else if *disallows > 0 {
-                i18n.t("pdf-robots-status-partially-blocked")
-            } else {
-                i18n.t("pdf-robots-allowed")
+        for (ua, class, allows, disallows, status) in &robots.bot_rows {
+            let status = match status {
+                RobotsRowStatus::FullyBlocked => i18n.t("pdf-robots-status-fully-blocked"),
+                RobotsRowStatus::PartiallyBlocked => i18n.t("pdf-robots-status-partially-blocked"),
+                RobotsRowStatus::Allowed => i18n.t("pdf-robots-allowed"),
             };
             table = table.add_row(vec![
                 ua.clone(),

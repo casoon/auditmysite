@@ -970,6 +970,17 @@ pub struct PageHealthPresentation {
     pub has_any_issue: bool,
 }
 
+/// Status of one crawler row, from the rules in effect for its user agent
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum RobotsRowStatus {
+    /// `/` is disallowed
+    FullyBlocked,
+    /// `/` is free, other paths are disallowed
+    PartiallyBlocked,
+    /// No `Disallow` is left in effect
+    Allowed,
+}
+
 /// Pre-processed robots.txt display data
 pub struct RobotsPresentation {
     pub error: Option<String>,
@@ -982,8 +993,8 @@ pub struct RobotsPresentation {
     pub inferred_policy: String,
     pub sitemaps: Vec<String>,
     pub crawl_delays: Vec<(String, u32)>,
-    /// (user-agent, bot_class_label, allows_count, disallows_count, fully_blocked)
-    pub bot_rows: Vec<(String, String, usize, usize, bool)>,
+    /// (user-agent, bot_class_label, allows_count, disallows_count, status)
+    pub bot_rows: Vec<(String, String, usize, usize, RobotsRowStatus)>,
     /// AI crawlers that are explicitly blocked
     pub blocked_ai_bots: Vec<String>,
     /// Page has noindex and appears in sitemap.xml (true = problem found)

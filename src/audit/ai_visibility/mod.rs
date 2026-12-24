@@ -762,7 +762,7 @@ fn analyze_policy(report: &AuditReport) -> PolicyAnalysis {
                             | crate::seo::robots::BotClass::AiCitation
                             | crate::seo::robots::BotClass::AiMixed
                             | crate::seo::robots::BotClass::UnknownAi
-                    ) && g.disallows.iter().any(|d| d == "/")
+                    ) && robots.blocks_root(g)
                 })
                 .count();
             (
