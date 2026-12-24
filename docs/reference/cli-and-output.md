@@ -27,6 +27,7 @@ Useful flags:
 - `--experimental <list>`: switch on experimental indicators, comma-separated: `ux`, `journey`, `ai-visibility`, `content-visibility`, `source-quality`, `commerce`. Unvalidated heuristics that feed no score; off by default and in no `--full` run. They appear in the JSON under `experimental` and in the table, never in the PDF. See [Experimental indicators](../features/#experimental-indicators)
 - `--reuse-cache`: answer a single-URL run from the stored snapshot of an earlier run with the same configuration; without it every run measures afresh
 - `--include-path <glob>` / `--exclude-path <glob>`: select batch URLs by path before `--max-pages` (repeatable)
+- `--also-json`: write a JSON report next to the output file, from the same audit: the `-o` path with the extension `.json` (`report.sarif` → `report.json`), with the content `-f json` writes. Applies to single and batch runs with `-o` and any format but `json`; `-o` must then not end in `.json`. Without `-o` only `-f pdf` writes it (which also does so without the flag), other formats print a warning. With `--per-page-reports` each page gets its own JSON file
 - `--screen-reader-report`: also write the `<output>-screen-reader-audit.json` sidecar (off by default)
 - `--report-level <quick|executive|standard|technical>`: PDF detail level of a single-page report (default `standard`). `quick` is the first-contact report: cover plus a summary of two pages at most (verdict, check status, the three most important findings with the first step, limits of automated testing, next step). `executive` is the management report, 5-8 pages: verdict, score drivers, problem profile, risks and the priority action list, without finding cards, per-element evidence or module chapters. `standard` and `technical` are the full reports. A default `-f pdf` file name carries the level (`…-single-report-quick.pdf`, `…-single-report-executive.pdf`); `standard` keeps `…-single-report.pdf`. A batch report has no per-finding chapters: `quick` and `executive` both give its overview without the contents page and the focus table, `technical` adds the detail chapters. The JSON and the table do not depend on the level.
 - `--lang <en|de>`: set the language of the PDF report and the terminal table (default: `en`)
@@ -95,6 +96,8 @@ All six pages were audited in every run. Concurrency does not scale linearly: th
 ```bash
 auditmysite https://example.com -f sarif -o auditmysite.sarif --quiet
 auditmysite --sitemap https://example.com/sitemap.xml -f sarif -o auditmysite.sarif --quiet
+# SARIF and auditmysite.json from one audit
+auditmysite https://example.com -f sarif -o auditmysite.sarif --also-json --quiet
 ```
 
 What the file contains:
@@ -158,6 +161,8 @@ primaryLocationLineHash = "<hash>:<n>"   (the only key GitHub reads)
 GitHub accepts at most 25,000 results per run (the 5,000 highest by severity are kept) and 10 MB gzipped per file; a large sitemap audit can exceed that, so scope it with `--max-pages`.
 
 ### GitHub Code Scanning
+
+The [composite action](https://github.com/casoon/auditmysite#github-action) audits once with `-f sarif --also-json` and exposes both files. The workflow below calls the CLI directly.
 
 ```yaml
 name: Accessibility
