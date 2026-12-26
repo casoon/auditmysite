@@ -71,6 +71,9 @@ pub(super) struct LayoutStyle {
     /// Die Layout-Angaben aus dem Snapshot, ohne `obscured`; `None` ohne
     /// Layout-Objekt.
     pub(super) layout: Option<Layout>,
+    /// Siehe [`Rendering::finite_animation_s`]; aus [`finite_animation_s`],
+    /// `None` ohne Layout-Objekt.
+    pub(super) finite_animation_s: Option<f64>,
     /// Siehe [`Rendering::color_pairs`]; aus [`color_pairs`].
     pub(super) color_pairs: Option<ColorPairs>,
     /// `position: fixed` oder `sticky` (für `visual_boxes`).
@@ -680,10 +683,11 @@ fn parse_seconds(value: &str) -> Option<f32> {
     value.strip_suffix('s')?.parse().ok()
 }
 
-/// Ob auf dem Element eine Animation endlos läuft: Name nicht `none`, Dauer
-/// über 0, `infinite` und nicht `paused`. Die Listen der `animation-*`-Werte
-/// gehören paarweise zusammen; eine kürzere wiederholt sich wie in CSS.
-fn runs_infinite_animation(values: &SnapshotValues) -> bool {
+/// Die laufenden Animationen des Elements als (Dauer eines Durchgangs in
+/// Sekunden, `animation-iteration-count`): Name nicht `none`, Dauer über 0
+/// und nicht `paused`. Die Listen der `animation-*`-Werte gehören paarweise
+/// zusammen; eine kürzere wiederholt sich wie in CSS.
+fn running_animations(values: &SnapshotValues) -> Vec<(f64, String)> {
     let list = |p: &str| -> Vec<String> {
         values
             .get(p)
@@ -697,13 +701,33 @@ fn runs_infinite_animation(values: &SnapshotValues) -> bool {
     let counts = list("animation-iteration-count");
     let states = list("animation-play-state");
     let at = |l: &[String], i: usize| l.get(i % l.len().max(1)).cloned().unwrap_or_default();
-    names.iter().enumerate().any(|(i, name)| {
-        !name.is_empty()
-            && name != "none"
-            && at(&counts, i) == "infinite"
-            && at(&states, i) != "paused"
-            && parse_seconds(&at(&durations, i)).is_some_and(|d| d > 0.0)
-    })
+    names
+        .iter()
+        .enumerate()
+        .filter(|(i, name)| !name.is_empty() && *name != "none" && at(&states, *i) != "paused")
+        .filter_map(|(i, _)| {
+            let duration = parse_seconds(&at(&durations, i)).filter(|d| *d > 0.0)?;
+            Some((f64::from(duration), at(&counts, i)))
+        })
+        .collect()
+}
+
+/// Ob auf dem Element eine Animation endlos läuft.
+fn runs_infinite_animation(values: &SnapshotValues) -> bool {
+    running_animations(values)
+        .iter()
+        .any(|(_, count)| count == "infinite")
+}
+
+/// Die Gesamtdauer der längsten endlichen Animation des Elements in Sekunden:
+/// Dauer mal Wiederholungen, 0 ohne eine. Aus den berechneten Werten statt aus
+/// `document.getAnimations()`: Dort fehlt eine Animation, die bei der Messung
+/// schon zu Ende ist.
+fn finite_animation_s(values: &SnapshotValues) -> f64 {
+    running_animations(values)
+        .iter()
+        .filter_map(|(duration, count)| Some(duration * count.parse::<f64>().ok()?))
+        .fold(0.0, f64::max)
 }
 
 /// Die Layout-Angaben eines Elements mit Layout-Objekt, bis auf `obscured`
@@ -1033,6 +1057,7 @@ impl LayoutStyles {
                         own_text: document_index == 0 && own_text[i],
                         main_document: document_index == 0,
                         layout,
+                        finite_animation_s: element_values[i].as_ref().map(finite_animation_s),
                         color_pairs: pairs,
                         fixed_or_sticky: element_values[i]
                             .as_ref()

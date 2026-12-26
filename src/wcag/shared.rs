@@ -756,6 +756,11 @@ pub const SHARED_RULES: &[SharedRule] = &[
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
     },
     SharedRule {
+        id: "motion/long-animation",
+        name: "Pause, Stop, Hide (Longer Than Five Seconds)",
+        help_url: "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
+    },
+    SharedRule {
         id: "keyboard/pointer-only",
         name: "Keyboard",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",

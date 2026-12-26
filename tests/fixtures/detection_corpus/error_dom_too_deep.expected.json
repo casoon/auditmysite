@@ -4,6 +4,10 @@
     {
       "rule_id": "html-content-model",
       "verdict": "errored"
+    },
+    {
+      "rule_id": "motion/long-animation",
+      "verdict": "errored"
     }
   ]
 }

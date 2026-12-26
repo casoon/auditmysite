@@ -1,0 +1,10 @@
+{
+  "case": "motion_long_without_control",
+  "expectations": [
+    {
+      "rule_id": "focus-visible",
+      "verdict": "needs_review",
+      "occurrences": 1
+    }
+  ]
+}

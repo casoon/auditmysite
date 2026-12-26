@@ -358,6 +358,12 @@ impl Rendering for RenderedCdpDocument<'_> {
         Some(layout)
     }
 
+    /// Aus den berechneten `animation-*`-Werten des Snapshots, siehe die freie
+    /// Funktion `finite_animation_s`.
+    fn finite_animation_s<'n>(&'n self, node: Self::N<'n>) -> Option<f64> {
+        self.entry(node)?.finite_animation_s
+    }
+
     /// Aus dem Rahmendurchgang: ob das Dokument des Rahmens lesbar ist.
     fn frame_reachable<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
         let backend = self.doc.backend_node_id(node)?;

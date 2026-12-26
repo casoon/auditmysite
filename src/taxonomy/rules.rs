@@ -602,6 +602,22 @@ pub static RULES: &[Rule] = &[
         report_visibility: VIS_STANDARD,
     },
     Rule {
+        id: "motion/long-animation",
+        dimension: Dimension::Accessibility,
+        subcategory: Subcategory::NavigationInteraction,
+        issue_class: IssueClass::Missing,
+        severity: Severity::Medium,
+        external_ref: Some("WCAG 2.2.2"),
+        external_level: Some("A"),
+        axe_id: None,
+        score_impact: ScoreImpact {
+            base_penalty: 0.5,
+            max_penalty: 2.0,
+            occurrence_scaling: Scaling::Logarithmic,
+        },
+        report_visibility: VIS_STANDARD,
+    },
+    Rule {
         id: "manual/no-timing",
         dimension: Dimension::Accessibility,
         subcategory: Subcategory::NavigationInteraction,

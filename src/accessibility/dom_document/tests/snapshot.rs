@@ -237,6 +237,51 @@ fn layout_felder_aus_dem_snapshot() {
     assert_eq!(layout(4).focus_visible, None);
 }
 
+/// `finite_animation_s` (#1345): Dauer mal Wiederholungen der längsten
+/// endlichen Animation; endlose, angehaltene und fehlende zählen nicht.
+#[test]
+fn finite_animation_ist_dauer_mal_wiederholungen() {
+    let block = werte("block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)", "none");
+    let animiert = |name, dauer, anzahl, zustand| {
+        mit(
+            mit(
+                mit(
+                    mit(block, "animation-name", name),
+                    "animation-duration",
+                    dauer,
+                ),
+                "animation-iteration-count",
+                anzahl,
+            ),
+            "animation-play-state",
+            zustand,
+        )
+    };
+    for (name, dauer, anzahl, zustand, erwartet) in [
+        ("pulse", "2s", "3", "running", 6.0),
+        ("pulse", "2s", "2.5", "running", 5.0),
+        ("pulse, spin", "2s, 500ms", "2, 20", "running", 10.0),
+        ("pulse, spin", "6s, 1s", "infinite, 1", "running", 1.0),
+        ("pulse", "60s", "1", "paused", 0.0),
+        ("none", "60s", "1", "running", 0.0),
+        ("pulse", "auto", "1", "running", 0.0),
+    ] {
+        let werte = animiert(name, dauer, anzahl, zustand);
+        let snapshot = snapshot_mit_namen(
+            &[-1, 0],
+            &[9, 1],
+            &["", "HTML"],
+            &[(1, &werte, [0.0, 0.0, 800.0, 600.0])],
+        );
+        let styles = LayoutStyles::from_snapshot(&snapshot);
+        assert_eq!(
+            styles.by_backend[&2].finite_animation_s,
+            Some(erwartet),
+            "{name} {dauer} {anzahl} {zustand}"
+        );
+    }
+}
+
 /// `body` > `div` je Muster > `span` mit Text. Gemeldet wird, ob der
 /// `span` als optisch verborgen gilt.
 fn verborgen(div: [&str; 37], div_rect: [f64; 4], span_rect: [f64; 4]) -> Option<bool> {
@@ -642,6 +687,7 @@ fn abtastung_nur_fuer_unbestimmten_sichtbaren_text() {
         own_text: true,
         main_document: true,
         layout: None,
+        finite_animation_s: None,
         color_pairs: None,
         fixed_or_sticky: false,
         overflow_clips: false,
@@ -799,6 +845,7 @@ fn visual_boxes_bilden_kaesten_mit_flags_und_filtern() {
         own_text,
         main_document: true,
         layout: None,
+        finite_animation_s: None,
         color_pairs: None,
         fixed_or_sticky: false,
         overflow_clips: false,

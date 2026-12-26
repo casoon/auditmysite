@@ -11,9 +11,12 @@ and verification for each change is in the
 
 - **Baseline:** under `--baseline`, the report shows how far known findings grew (a second image without alt text on a page where the rule is known): `more_occurrences` with `grown_rules` and `new_patterns` in `pages[].baseline` and the batch `baseline`, and one more sentence in the baseline line of table and PDF. The baseline file now records `occurrences` and `patterns` per finding (same contract, finding ids and digest unchanged); older files are still read and show no counts. Report only, no gate (#1373, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
 
+- **WCAG:** `motion/long-animation` (2.2.2, review hint) reports a CSS animation that ends by itself but runs for more than five seconds, on a page without a control to pause, stop or hide it. Before, only endless animations were reported (#1345).
+
 ### Changed
 
 - **CLI:** `--also-json` writes the JSON report next to `-o` for every format but `json` (SARIF, summary, AI, table), not only PDF; it warns when there is no `-o` and refuses an `-o` ending in `.json`. The GitHub Action audits once instead of twice (#1378).
+- **Dependencies:** barrierlab crates of 2026-12-26 (`a11y-*` 0.32, `html-conform` 0.10, `style-cascade` 0.5.1, `web-checks` 0.14). HTML conformance reports one finding per defect, so its score can rise by a few points; dimmed text under `aria-hidden="true"` is `contrast/text-undetermined` instead of a failure, and text over a gradient is also measured at the darkest point between two stops (#1391).
 - **Site:** the start page shows a recording of the current release against barrierlab.eu, including the contrast finding on its deliberate barrier and the verdict as printed today, instead of v1.7.0, and the quickstart leads with the accessibility-only run `--modules a11y`, keeping the default run described as the full analysis (#1377).
 - **Site:** the technician-mode demo is recorded from the current release against barrierlab.eu and shows `--per-page-reports` with its `index.json` and `findings.jsonl`, instead of an older release on casoon.de (#1387).
 

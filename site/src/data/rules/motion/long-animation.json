@@ -1,0 +1,43 @@
+{
+  "id": "motion/long-animation",
+  "url": "https://casoon.github.io/auditmysite/rules/motion/long-animation/",
+  "domain": "wcag",
+  "title": "Check that motion longer than five seconds can be paused, stopped or hidden",
+  "outcome": "hint-only",
+  "area": "Accessibility, Navigation & Operation",
+  "criterion": "2.2.2",
+  "level": "A",
+  "severity": "medium",
+  "user_impact": "Users with attention or cognitive impairments are distracted from the text by motion that keeps running for more than five seconds and that they cannot turn off.",
+  "technical_impact": "An element has a CSS animation that ends by itself, but only after more than five seconds (animation-duration times animation-iteration-count), and the page has no switch or button whose label offers to pause, stop or hide it; reported as a review hint, because whether the motion is essential and whether such a control works are not measured.",
+  "checks": [
+    {
+      "contract_id": "motion/long-animation",
+      "outcome": "hint-only",
+      "source": "WCAG 2.2 SC 2.2.2 Pause, Stop, Hide (moving content that starts automatically and lasts more than five seconds)",
+      "applicability": "Rendered elements with a running CSS animation that has a finite iteration count.",
+      "expectation": "A review at the outermost element whose finite animation runs longer than five\nseconds in total (animation-duration times animation-iteration-count, without\nthe delay; one per group of siblings), when the page offers no control to pause\nor stop motion. Three runs of 2 s are 6 s and count, two runs are 4 s and do\nnot. An endless animation is motion/infinite-animation, not this id. A control\nlabelled to pause or stop is taken as the mechanism; whether it works is for a\nhuman. Review, not a violation: motion may be essential, and whether it\ndistracts is a human decision.",
+      "method": "shared",
+      "capabilities": [
+        "dom",
+        "computed_style"
+      ],
+      "page_level": false,
+      "failing": {
+        "case": "motion_long_without_control",
+        "file": "corpus/motion_long_without_control.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/motion_long_without_control.html",
+        "verdict": "needs_review",
+        "selector": "p.pulse",
+        "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>A six second pulse without a control</title>\n    <style>\n        body { color: #111111; background: #ffffff; }\n        /* 3 runs of 2 s: ends by itself, but after more than five seconds */\n        .pulse { animation: pulse 2s ease-in-out 3; }\n        @keyframes pulse { from { opacity: 1; } to { opacity: 0.9; } }\n    </style>\n</head>\n<body>\n    <main>\n        <h1>A six second pulse without a control</h1>\n        <p class=\"pulse\">Sale ends today</p>\n    </main>\n</body>\n</html>"
+      },
+      "passing": {
+        "case": "motion_long_four_seconds",
+        "file": "corpus/motion_long_four_seconds.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/motion_long_four_seconds.html",
+        "verdict": "absent",
+        "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>A four second pulse</title>\n    <style>\n        body { color: #111111; background: #ffffff; }\n        .pulse { animation: pulse 2s ease-in-out 2; }\n        @keyframes pulse { from { opacity: 1; } to { opacity: 0.9; } }\n    </style>\n</head>\n<body>\n    <main>\n        <h1>A four second pulse</h1>\n        <p class=\"pulse\">Sale ends today</p>\n    </main>\n</body>\n</html>"
+      }
+    }
+  ]
+}
