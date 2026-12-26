@@ -837,7 +837,7 @@ fn analyze_schema_graph(reports: &[AuditReport]) -> SchemaGraphAnalysis {
             None => continue,
         };
         for schema in json_ld {
-            collect_schema_entities(&schema.content, &r.url, &mut entities);
+            collect_schema_entities(&schema.content, &r.url, false, &mut entities);
         }
     }
 
@@ -856,15 +856,16 @@ fn analyze_schema_graph(reports: &[AuditReport]) -> SchemaGraphAnalysis {
         if type_conflict || name_conflict {
             let mut msgs = Vec::new();
             if type_conflict {
-                let types: Vec<&str> = occurrences.iter().map(|(_, t, _)| t.as_str()).collect();
+                let types = distinct(occurrences.iter().map(|(_, t, _)| t.as_str()));
                 msgs.push(format!("@type conflict: {}", types.join(" vs ")));
             }
             if name_conflict {
-                let names: Vec<&str> = occurrences
-                    .iter()
-                    .filter(|(_, _, n)| !n.is_empty())
-                    .map(|(_, _, n)| n.as_str())
-                    .collect();
+                let names = distinct(
+                    occurrences
+                        .iter()
+                        .map(|(_, _, n)| n.as_str())
+                        .filter(|n| !n.is_empty()),
+                );
                 msgs.push(format!("name conflict: {}", names.join(" vs ")));
             }
             conflicts.push(SchemaEntityConflict {
@@ -933,6 +934,12 @@ fn analyze_schema_graph(reports: &[AuditReport]) -> SchemaGraphAnalysis {
     }
 }
 
+/// The values without repetition, in the order they first appear.
+fn distinct<'a>(values: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut seen = std::collections::HashSet::new();
+    values.filter(|value| seen.insert(*value)).collect()
+}
+
 /// The `@type` of a JSON-LD node: a single type, or the sorted types of an
 /// array. `None` for a node without one.
 fn schema_node_type(obj: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
@@ -950,9 +957,13 @@ fn schema_node_type(obj: &serde_json::Map<String, serde_json::Value>) -> Option<
 /// Fallback grouping key for organization-like nodes that omit `@id` (#1271):
 /// groups declarations across pages by shared `telephone`, `postalCode` +
 /// `streetAddress`, or `url` so conflicting company names are still detected.
+/// A `sub_unit` (a department or sub-organization) commonly shares phone and
+/// address with its siblings and the company, so only its `url` identifies it
+/// (#1399).
 fn fallback_org_entity_key(
     obj: &serde_json::Map<String, serde_json::Value>,
     schema_type: &str,
+    sub_unit: bool,
 ) -> Option<String> {
     let is_org = schema_type.split(", ").any(|t| {
         t.parse::<crate::seo::SchemaType>()
@@ -961,13 +972,21 @@ fn fallback_org_entity_key(
     if !is_org {
         return None;
     }
-    if let Some(phone) = obj.get("telephone").and_then(|v| v.as_str()) {
+    if let Some(phone) = obj
+        .get("telephone")
+        .and_then(|v| v.as_str())
+        .filter(|_| !sub_unit)
+    {
         let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
         if digits.len() >= 6 {
             return Some(format!("(no @id, telephone:{digits})"));
         }
     }
-    if let Some(addr) = obj.get("address").and_then(|v| v.as_object()) {
+    if let Some(addr) = obj
+        .get("address")
+        .and_then(|v| v.as_object())
+        .filter(|_| !sub_unit)
+    {
         let street = addr
             .get("streetAddress")
             .and_then(|v| v.as_str())
@@ -997,20 +1016,23 @@ fn fallback_org_entity_key(
 /// `@id` and `@type`, plus organization-like nodes without `@id` grouped by
 /// shared identity signals (#1271). A node with `@id` but without `@type`
 /// (`"founder": {"@id": "…#person"}`) references an entity declared elsewhere
-/// and declares no type, so it is not compared (#1039).
+/// and declares no type, so it is not compared (#1039). `sub_unit` says that
+/// `value` is what a node lists as its departments or sub-organizations.
 fn collect_schema_entities(
     value: &serde_json::Value,
     page_url: &str,
+    sub_unit: bool,
     out: &mut HashMap<String, Vec<(String, String, String)>>,
 ) {
     match value {
         serde_json::Value::Object(obj) => {
             if let Some(schema_type) = schema_node_type(obj) {
+                let sub_unit = sub_unit || obj.contains_key("parentOrganization");
                 let entity_key = obj
                     .get("@id")
                     .and_then(|v| v.as_str())
                     .map(str::to_string)
-                    .or_else(|| fallback_org_entity_key(obj, &schema_type));
+                    .or_else(|| fallback_org_entity_key(obj, &schema_type, sub_unit));
                 if let Some(key) = entity_key {
                     let name = obj
                         .get("name")
@@ -1023,13 +1045,14 @@ fn collect_schema_entities(
                 }
             }
             // Recurse into nested objects (e.g. @graph array items)
-            for v in obj.values() {
-                collect_schema_entities(v, page_url, out);
+            for (property, v) in obj {
+                let sub_units = matches!(property.as_str(), "department" | "subOrganization");
+                collect_schema_entities(v, page_url, sub_units, out);
             }
         }
         serde_json::Value::Array(arr) => {
             for v in arr {
-                collect_schema_entities(v, page_url, out);
+                collect_schema_entities(v, page_url, sub_unit, out);
             }
         }
         _ => {}
@@ -1581,6 +1604,95 @@ mod tests {
             a.schema_graph.conflicts
         );
         assert!(a.schema_graph.findings.is_empty());
+    }
+
+    fn json_ld_report(url: &str, content: serde_json::Value) -> AuditReport {
+        let mut report = AuditReport::new(url.into(), WcagLevel::AA, WcagResults::new(), 100);
+        report.discoverability.seo = Some(crate::seo::SeoAnalysis {
+            structured_data: crate::seo::StructuredData {
+                json_ld: vec![crate::seo::schema::JsonLdSchema {
+                    schema_type: "LocalBusiness".into(),
+                    schema_types: vec!["LocalBusiness".into()],
+                    content,
+                    is_valid: true,
+                }],
+                has_structured_data: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        report
+    }
+
+    /// #1399: departments share a phone number and an address by nature; each
+    /// is an entity of its own, apart from its siblings and the company.
+    #[test]
+    fn departments_are_not_merged_by_phone_or_address() {
+        let address = serde_json::json!({"streetAddress": "Main St 1", "postalCode": "10115"});
+        let unit = |kind: &str, name: &str, url: &str| {
+            serde_json::json!({"@type": kind, "name": name, "url": url,
+                "telephone": "+49 30 1234567", "address": address})
+        };
+        for property in ["department", "subOrganization"] {
+            for id in [Some("https://example.com/#organization"), None] {
+                let mut company = unit("LocalBusiness", "Example Farm", "https://example.com/");
+                company[property] = serde_json::json!([
+                    unit(
+                        "CafeOrCoffeeShop",
+                        "Example Cafe",
+                        "https://example.com/cafe/"
+                    ),
+                    unit(
+                        "HomeAndConstructionBusiness",
+                        "Example Joinery",
+                        "https://example.com/joinery/"
+                    ),
+                ]);
+                if let Some(id) = id {
+                    company["@id"] = serde_json::json!(id);
+                }
+                let mut cafe = unit(
+                    "CafeOrCoffeeShop",
+                    "Example Cafe",
+                    "https://example.com/cafe/",
+                );
+                cafe["parentOrganization"] = company.clone();
+                let reports = vec![
+                    json_ld_report("https://example.com/", company),
+                    json_ld_report("https://example.com/cafe/", cafe),
+                ];
+                let a = analyze(&BatchReport::from_reports(reports, vec![], 100)).unwrap();
+                assert!(
+                    a.schema_graph.conflicts.is_empty(),
+                    "{property} {id:?}: {:?}",
+                    a.schema_graph.conflicts
+                );
+            }
+        }
+    }
+
+    /// #1399: a value repeated on every page is named once.
+    #[test]
+    fn a_schema_conflict_names_each_value_once() {
+        let company = |url: &str, name: &str| {
+            json_ld_report(
+                url,
+                serde_json::json!({"@type": "LocalBusiness", "name": name,
+                    "telephone": "+49 30 1234567"}),
+            )
+        };
+        let reports = vec![
+            company("https://example.com/", "Example"),
+            company("https://example.com/a", "Example Ltd"),
+            company("https://example.com/b", "Example"),
+            company("https://example.com/c", "Example Ltd"),
+        ];
+        let a = analyze(&BatchReport::from_reports(reports, vec![], 100)).unwrap();
+        assert_eq!(a.schema_graph.conflicts.len(), 1);
+        assert_eq!(
+            a.schema_graph.conflicts[0].conflicts,
+            ["name conflict: Example vs Example Ltd"]
+        );
     }
 
     /// #1271: Organization / LocalBusiness subtypes (e.g. ProfessionalService)
