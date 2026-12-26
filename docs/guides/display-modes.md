@@ -56,7 +56,7 @@ The `display/*` rules are best practice, not WCAG requirements; they are anchore
 | Rule | Reports |
 | --- | --- |
 | `display/toggle-missing` | Visualisations without a `[data-display-toggle]` |
-| `display/init-missing` | `data-display` missing, or set only after `<body>` started |
+| `display/init-missing` | `data-display` missing on a page with a `[data-display-toggle]`, or set only after `<body>` started |
 | `display/text-media-visible` | In `text` mode a visualisation still shows canvas, SVG, video or a static picture |
 | `display/text-not-visible` | In `text` mode a visualisation has no visible, non-empty `[data-viz-text]` |
 | `display/text-hidden` | `[data-viz-text]` removed from assistive technology by `hidden`, `aria-hidden`, `inert` or CSS, in any mode |

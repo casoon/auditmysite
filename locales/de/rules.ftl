@@ -973,7 +973,7 @@ rule-display-toggle-missing = Kein Umschalter für Darstellungsmodi
 
 rule-display-init-missing = Darstellungsmodus wird zu spät gesetzt
     .user-impact = Die Seite kann kurz in der falschen Darstellung erscheinen, etwa mit Animation, bevor die gewählte ruhige Darstellung greift.
-    .technical-impact = Auf einer Seite, die die Darstellungskonvention nutzt (figure[data-viz] oder [data-display-toggle]), wird html[data-display] nie gesetzt oder war beim Parsen des Seitenrumpfs noch nicht gesetzt, daher erscheint die Seite zuerst im falschen Modus, etwa mit Animation, bevor der gewählte ruhige Modus greift.
+    .technical-impact = Auf einer Seite mit [data-display-toggle] wird html[data-display] nie gesetzt, oder es war beim Parsen des Seitenrumpfs noch nicht gesetzt, daher erscheint die Seite zuerst im falschen Modus, etwa mit Animation, bevor der gewählte ruhige Modus greift.
     .description = Die gewählte Darstellung wird nicht vor dem ersten Anzeigen der Seite angewendet.
     .explanation-user-impact = Die Seite kann kurz mit Animation oder Grafiken erscheinen, obwohl eine ruhige Darstellung gewählt wurde.
     .typical-cause = data-display wird in einem verzögerten oder Modul-Skript gesetzt statt in einem kleinen blockierenden Skript im <head>.

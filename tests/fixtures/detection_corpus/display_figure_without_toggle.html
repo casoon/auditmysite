@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A model without a display toggle</title>
+<style>
+  body { color: #111111; background: #ffffff; }
+  .t { display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="t" href="#main">Skip to main content</a>
+  <nav aria-label="Main"><a class="t" href="#main" aria-current="page">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>A model without a display toggle</h1>
+  <!-- figure[data-viz] alone is no sign of the display-mode convention: only a
+       toggle that never sets a mode is broken (#1412). An operable
+       visualisation without a toggle is display/toggle-missing. -->
+  <figure id="model" data-viz="3d">
+    <svg data-viz-static width="300" height="80" aria-hidden="true"><rect width="300" height="80" fill="#4575b4"></rect></svg>
+    <div data-viz-text><p>The tower leans four degrees to the south.</p></div>
+    <figcaption>Model of the tower</figcaption>
+  </figure>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

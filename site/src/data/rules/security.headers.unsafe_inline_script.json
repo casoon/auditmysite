@@ -11,7 +11,7 @@
       "label": "Content-Security-Policy",
       "outcome": "automatic",
       "source": "CSP Level 3, 'Directives' (script-src, style-src and object-src fall back to default-src; base-uri and frame-ancestors have no fallback), 'Does a source list allow all inline behavior for type?' ('unsafe-inline' is ignored next to a nonce or hash), 'Policy lists' (every policy is enforced); Google CSP Evaluator",
-      "applicability": "Applies to responses with at least one enforced Content-Security-Policy header; without one (or with only a report-only policy) there is no policy to judge.",
+      "applicability": "Applies to responses with at least one enforced Content-Security-Policy, by response header or by a meta element in the head; without one (or with only a report-only policy) there is no policy to judge.",
       "expectation": "Fails when the effective script source list (script-src, else default-src) allows 'unsafe-inline' without a nonce or hash. Next to a nonce or hash 'unsafe-inline' is ignored and passes. In a policy list it counts only when every policy has it. Without an enforced CSP the check does not apply (that is the missing_header finding).",
       "method": "analyze_security",
       "capabilities": [

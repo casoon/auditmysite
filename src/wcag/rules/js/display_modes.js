@@ -41,9 +41,25 @@
     __amsPush(findings, el, { id: id, selector: el === html ? 'html' : __amsCssSelector(el), detail: detail || '' }, MAX);
   }
 
+  // Whether something other than the figure's own CSS hides it: a closed
+  // <details>, an inactive tab panel, `hidden`/aria-hidden/inert. Then its text
+  // is as absent as its visual, in every mode (#1410). A figure that is itself
+  // `display: none`, or collapses because text mode hides all of it, is not.
+  function hiddenBySection(fig) {
+    var reason = hiddenFromAt(fig);
+    if (reason && reason !== 'css') return true;
+    if (!fig.checkVisibility) return false;
+    if (fig.parentElement && !fig.parentElement.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+      return true;
+    }
+    return !fig.checkVisibility() && window.getComputedStyle(fig).display !== 'none';
+  }
+
+  // A figure alone is no sign of the convention: chart libraries write
+  // `data-viz` on static charts. A toggle that sets nothing is broken (#1412).
   if (figs.length || hasToggle) {
     if (!html.hasAttribute('data-display')) {
-      push('init', html, 'never');
+      if (hasToggle) push('init', html, 'never');
     } else if (window.__amsDisplayObserved === true && window.__amsDisplayAtBody == null) {
       push('init', html, 'late');
     }
@@ -85,7 +101,7 @@
     // No text layer, or only empty ones, is `viz/text-missing` (any mode,
     // from the HTML). Here: there is a statement, but text mode hides it.
     var hasStatement = texts.some(function (el) { return el.textContent.trim().length > 0; });
-    if (!textOk && !hiddenReported && hasStatement) push('text', fig, 'invisible');
+    if (!textOk && !hiddenReported && hasStatement && !hiddenBySection(fig)) push('text', fig, 'invisible');
 
     var media = fig.querySelectorAll('[data-viz-live], [data-viz-static], canvas, video, svg, img, iframe, object, embed');
     for (var m = 0; m < media.length; m++) {

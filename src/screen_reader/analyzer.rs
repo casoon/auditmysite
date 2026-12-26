@@ -123,9 +123,7 @@ fn detect_non_descriptive_interactive_names(
     }) {
         let name = item.name.as_deref().unwrap_or_default();
         let normalized = normalize_text(name);
-        if stopwords.contains(&normalized)
-            || matches!(normalized.as_str(), "x" | "icon" | "bild" | "image")
-        {
+        if stopwords.contains(&normalized) || is_placeholder_name(item, &normalized) {
             let severity = if AMBIGUOUS_CONTINUATION_WORDS.contains(&normalized.as_str()) {
                 "low"
             } else {
@@ -243,9 +241,15 @@ fn detect_announcement_deserts(items: &[ReadingItem], en: bool, issues: &mut Vec
     let mut segment_start = 0usize;
     let mut count = 0usize;
     let mut node_ids = Vec::new();
+    // Items deeper than this belong to the element that hides its content.
+    let mut hidden_below: Option<usize> = None;
 
     for item in items {
-        if is_orientation_item(item) {
+        if hidden_below.is_some_and(|depth| item.depth > depth) {
+            continue;
+        }
+        hidden_below = hides_its_content(item).then_some(item.depth);
+        if is_orientation_item(item) || is_data_table(item) {
             if count > ANNOUNCEMENT_DESERT_THRESHOLD {
                 push_desert_issue(segment_start, count, &node_ids, en, issues);
             }
@@ -636,6 +640,50 @@ fn is_orientation_item(item: &ReadingItem) -> bool {
         )
 }
 
+/// Whether the name names the graphic instead of the action. "x" does so only
+/// on a button, where it is a close symbol; as a link it is a letter, in an A–Z
+/// index for example (#1414).
+fn is_placeholder_name(item: &ReadingItem, normalized: &str) -> bool {
+    match normalized {
+        "x" => item.role.as_deref() == Some("button"),
+        "icon" | "bild" | "image" => true,
+        _ => false,
+    }
+}
+
+/// Whether what lies inside the item is no content of its own on the way to
+/// the next orientation point: the children of an image and of the other roles
+/// with presentational children (WAI-ARIA 1.2), and the cells of a data table,
+/// which is entered, left and read by its own commands (#1416).
+fn hides_its_content(item: &ReadingItem) -> bool {
+    is_data_table(item)
+        || matches!(
+            item.role.as_deref(),
+            Some(
+                "img"
+                    | "image"
+                    | "button"
+                    | "checkbox"
+                    | "menuitemcheckbox"
+                    | "menuitemradio"
+                    | "meter"
+                    | "option"
+                    | "progressbar"
+                    | "radio"
+                    | "scrollbar"
+                    | "separator"
+                    | "slider"
+                    | "switch"
+                    | "tab"
+            )
+        )
+}
+
+/// Chrome gives a table it takes for layout the role `LayoutTable`.
+fn is_data_table(item: &ReadingItem) -> bool {
+    matches!(item.role.as_deref(), Some("table" | "grid" | "treegrid"))
+}
+
 fn is_empty_name(name: &Option<String>) -> bool {
     name.as_deref().is_none_or(|name| name.trim().is_empty())
 }
@@ -665,11 +713,8 @@ pub fn name_quality_score(items: &[ReadingItem], detect_locale: &str) -> u32 {
             else {
                 return false;
             };
-            !stopwords.contains(&normalize_text(name))
-                && !matches!(
-                    normalize_text(name).as_str(),
-                    "x" | "icon" | "bild" | "image"
-                )
+            let normalized = normalize_text(name);
+            !stopwords.contains(&normalized) && !is_placeholder_name(item, &normalized)
         })
         .count();
 
@@ -741,6 +786,75 @@ mod tests {
             "empty wrappers must not add up to a desert: {:?}",
             issues.iter().map(|i| &i.message).collect::<Vec<_>>()
         );
+    }
+
+    fn nested(depth: usize, item: ReadingItem) -> ReadingItem {
+        ReadingItem { depth, ..item }
+    }
+
+    fn has_desert(items: &[ReadingItem]) -> bool {
+        analyze_reading_sequence(items, &navigation_views(items), "en", true, false)
+            .iter()
+            .any(|issue| issue.message.contains("Long section"))
+    }
+
+    /// #1416: the axis labels of a chart with role `img` are part of one image.
+    #[test]
+    fn announcement_desert_counts_an_image_once() {
+        for role in ["image", "img"] {
+            let mut items = vec![
+                item(0, "heading", Some("Chart"), false, vec![]),
+                item(1, "StaticText", Some("Before the chart."), false, vec![]),
+                item(2, role, Some("Line rising from 1 to 40"), false, vec![]),
+            ];
+            for seq in 3..43 {
+                items.push(nested(
+                    1 + seq % 2,
+                    item(seq, "StaticText", Some("1"), false, vec![]),
+                ));
+            }
+            assert!(!has_desert(&items), "{role}");
+            // What follows the image counts again.
+            for seq in 43..60 {
+                items.push(item(seq, "StaticText", Some("Text"), false, vec![]));
+            }
+            assert!(has_desert(&items), "{role}");
+        }
+    }
+
+    /// #1416: a data table is an orientation point, its cells are no desert.
+    #[test]
+    fn announcement_desert_treats_a_data_table_as_orientation() {
+        let table = |role: &str| {
+            let mut items = vec![item(0, role, Some("Sales by year"), false, vec![])];
+            for seq in (1..40).step_by(2) {
+                items.push(nested(2, item(seq, "cell", Some("1"), false, vec![])));
+                items.push(nested(
+                    3,
+                    item(seq + 1, "StaticText", Some("1"), false, vec![]),
+                ));
+            }
+            items
+        };
+        assert!(!has_desert(&table("table")));
+        assert!(has_desert(&table("LayoutTable")));
+    }
+
+    /// #1414: a letter in an A–Z index, not a close symbol.
+    #[test]
+    fn the_letter_x_is_a_close_symbol_only_on_a_button() {
+        let findings = |role: &str| {
+            let items = vec![item(0, role, Some("X"), true, vec![])];
+            let score = name_quality_score(&items, "en");
+            let issues =
+                analyze_reading_sequence(&items, &navigation_views(&items), "en", true, false);
+            let named = issues
+                .iter()
+                .any(|issue| issue.wcag_criterion.as_deref() == Some("2.4.4"));
+            (named, score)
+        };
+        assert_eq!(findings("link"), (false, 100));
+        assert_eq!(findings("button"), (true, 0));
     }
 
     #[test]

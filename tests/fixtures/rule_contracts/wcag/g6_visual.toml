@@ -1020,17 +1020,17 @@ automation = "automated"
 method = "page"
 source = "BarrierLab display-mode convention draft v0, anchored to WCAG 2.2 SC 2.2.2; best practice"
 capabilities = ["dom", "interaction"]
-applicability = "Pages that use the convention: at least one figure[data-viz] or a [data-display-toggle]."
+applicability = "Pages that use the convention: a [data-display-toggle], or figure[data-viz] together with html[data-display]. A figure[data-viz] alone is none: chart libraries write it on static charts."
 expectation = """
-A best-practice violation at html when html[data-display] is never set, or is
-set only after the body started rendering (a script at the end of body), so
+A best-practice violation at html when a page with a [data-display-toggle]
+never sets html[data-display], or when it is set only after the body started rendering (a script at the end of body), so
 the page can show the wrong mode first. A blocking script in head that sets
 it passes, whatever form the toggle takes. Pages without the convention are
 out of scope."""
 page_level = true
 positive = ["display_modes_violations", "visual_display_never_set"]
 negative = ["display_modes_conforming", "display_modes_described_text", "display_modes_hidden_panel", "visual_display_text_mode_broken"]
-not_applicable = ["visual_contrast_thresholds", "visual_no_text"]
+not_applicable = ["display_figure_without_toggle", "visual_contrast_thresholds", "visual_no_text"]
 
 [rule.variants]
 visibility = { not_relevant = "An attribute on html and its timing; nothing rendered is inspected." }
@@ -1050,6 +1050,13 @@ change = "invert the never-set condition"
 find = "if (!html.hasAttribute('data-display')) {"
 replace = "if (html.hasAttribute('data-display')) {"
 killed_by = "corpus:visual_display_never_set,display_modes_conforming"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/display_modes.js"
+change = "take a figure alone for the convention"
+find = "if (hasToggle) push('init', html, 'never');"
+replace = "push('init', html, 'never');"
+killed_by = "corpus:display_figure_without_toggle"
 
 [[rule]]
 id = "display/text-media-visible"
@@ -1101,10 +1108,12 @@ A best-practice violation at the figure when, in text mode, none of its
 non-empty text layers is rendered: still clipped to 1 x 1 by the
 visually-hidden pattern, or transparent (opacity 0). A text layer removed
 from assistive technology is display/text-hidden instead and not reported
-twice; a figure without any text is viz/text-missing. Outside text mode the
-rule does not apply."""
-positive = ["visual_display_text_mode_broken"]
-negative = ["display_modes_conforming", "visual_display_text_mode_broken"]
+twice; a figure without any text is viz/text-missing. A figure hidden together
+with its section (closed details, inactive tab panel) passes: its text is
+absent in every mode; one that text mode itself hides or collapses fails.
+Outside text mode the rule does not apply."""
+positive = ["visual_display_text_mode_broken", "display_text_mode_closed_sections"]
+negative = ["display_modes_conforming", "visual_display_text_mode_broken", "display_text_mode_closed_sections"]
 not_applicable = ["visual_display_never_set", "visual_contrast_thresholds", "visual_no_text"]
 
 [rule.variants]
@@ -1122,9 +1131,16 @@ status = "killed"
 [[rule.test_strength.mutations]]
 target = "src/wcag/rules/js/display_modes.js"
 change = "drop the text-not-visible finding"
-find = "if (!textOk && !hiddenReported && hasStatement) push('text', fig, 'invisible');"
+find = "if (!textOk && !hiddenReported && hasStatement && !hiddenBySection(fig)) push('text', fig, 'invisible');"
 replace = "if (false) push('text', fig, 'invisible');"
 killed_by = "corpus:visual_display_text_mode_broken"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/display_modes.js"
+change = "report figures hidden with their section"
+find = "hasStatement && !hiddenBySection(fig)"
+replace = "hasStatement"
+killed_by = "corpus:display_text_mode_closed_sections"
 
 [[rule]]
 id = "display/text-hidden"

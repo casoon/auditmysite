@@ -1,0 +1,14 @@
+{
+  "case": "display_figure_without_toggle",
+  "expectations": [
+    {
+      "rule_id": "display/init-missing",
+      "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "display/toggle-missing",
+      "verdict": "violation",
+      "occurrences": 1
+    }
+  ]
+}
