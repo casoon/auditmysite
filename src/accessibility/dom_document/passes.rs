@@ -26,6 +26,10 @@ use crate::error::{AuditError, Result};
 /// Element mit `pointer-events: none` trifft es nicht.
 const OBSCURED_JS: &str = include_str!("../js/obscured.js");
 
+/// Hides the text of the page for the backdrop screenshot, and brings it back.
+const TEXT_INK_HIDE_JS: &str = include_str!("../js/text_ink_hide.js");
+const TEXT_INK_SHOW_JS: &str = include_str!("../js/text_ink_show.js");
+
 /// Elemente, auf denen eine *endliche* Animation oder ein Übergang noch läuft
 /// (`document.getAnimations()`, `playState` `running`, endliches `endTime`) —
 /// ihre Größe ist noch nicht die endgültige (#706). Endlose Animationen
@@ -232,6 +236,11 @@ pub(super) async fn fetch_layout_styles(
     styles.backdrops = backdrops_or_none(
         tokio::time::timeout(SAMPLE_TIMEOUT, sample_backdrops(page, &styles)).await,
     );
+    // Outside the timeout: a sampling cut off in the middle leaves no page
+    // without its text.
+    if let Err(e) = page.evaluate(TEXT_INK_SHOW_JS).await {
+        warn!("Hintergrund-Abtastung: Text wieder einblenden: {e}");
+    }
     // Zuletzt: Die berührenden Messungen stellen Fokus, Scrollposition und
     // Wert wieder her, ehe etwas anderes die Seite liest; der Snapshot und die
     // Abtastung oben sahen die Seite unberührt.
@@ -291,8 +300,9 @@ const SAMPLES_PER_ELEMENT: usize = 2500;
 /// devicePixelRatio`), einmal in Rust dekodiert (`pixel_diff::png_codec`); je
 /// Element die Leuchtdichten im Kasten über `visual_audit::sample_backdrop`,
 /// Alpha gegen Weiß verrechnet.
-/// Glyphenpixel liegen mit in der Stichprobe; die Regel urteilt deshalb über
-/// Median und 40. Perzentil.
+/// Für das Foto ist der Text durchsichtig ([`TEXT_INK_HIDE_JS`]): In einem
+/// schmalen Kasten sind sonst die meisten Pixel Glyphen, und Median und 40.
+/// Perzentil der Regel messen den Text gegen sich selbst (#1406).
 /// Die Kandidaten der Abtastung ([`sample_backdrops`]): Elemente mit eigenem Text im
 /// Hauptdokument, dargestellt, mit Textfarbe, aber ohne bestimmbaren
 /// Hintergrund, weder optisch verborgen noch überdeckt, ganz im Dokument
@@ -373,6 +383,9 @@ async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<HashMap<
         return Ok(HashMap::new());
     }
     let clip = clip_around(&candidates);
+    page.evaluate(TEXT_INK_HIDE_JS)
+        .await
+        .map_err(|e| failed("Text ausblenden", e.to_string()))?;
     let shot = page
         .screenshot(
             ScreenshotParams::builder()

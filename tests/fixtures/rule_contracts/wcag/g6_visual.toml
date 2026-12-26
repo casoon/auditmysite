@@ -44,8 +44,8 @@ Text that passes on the default render but fails under the dark scheme (and
 the reverse) is judged per scheme; a failure that is identical in both
 schemes (same element, same colours) is one finding, not two. Only confirmed
 failures of the top document are carried over from the dark render."""
-positive = ["low_contrast_text", "contrast_shadow_and_inline", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_thresholds", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop"]
-negative = ["visual_contrast_thresholds", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_covered", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop"]
+positive = ["low_contrast_text", "contrast_shadow_and_inline", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_thresholds", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_sampled_short_labels"]
+negative = ["visual_contrast_thresholds", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_covered", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_sampled_short_labels"]
 not_applicable = ["visual_no_text"]
 
 [rule.variants]
@@ -92,6 +92,20 @@ change = "host: SVG text over a filled shape is measured against the box around 
 find = "                let pairs = if over_shapes[i] {"
 replace = "                let pairs = if false && over_shapes[i] {"
 killed_by = "corpus:contrast_svg_text_backdrop"
+
+[[rule.test_strength.mutations]]
+target = "src/accessibility/dom_document/passes.rs"
+change = "host: sample the backdrop with the glyphs in it"
+find = "page.evaluate(TEXT_INK_HIDE_JS)"
+replace = "page.evaluate(\"0\")"
+killed_by = "corpus:contrast_sampled_short_labels"
+
+[[rule.test_strength.mutations]]
+target = "src/accessibility/dom_document/passes.rs"
+change = "host: leave the text transparent after the sampling"
+find = "page.evaluate(TEXT_INK_SHOW_JS)"
+replace = "page.evaluate(\"0\")"
+killed_by = "corpus:contrast_sampled_short_labels"
 
 [[rule]]
 id = "contrast/text-undetermined"

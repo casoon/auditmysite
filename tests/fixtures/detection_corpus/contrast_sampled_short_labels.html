@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axis labels over a positioned plate</title>
+<style>
+  body { color: #111111; background: #ffffff; }
+  .t { display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px; }
+  /* The plate lies behind the labels as a sibling: their background has to be
+     sampled from pixels (#1406). #3d4a42 on #dff3e6 is 8.0:1. */
+  .plate { position: relative; height: 80px; }
+  .back { position: absolute; inset: 0; background: #dff3e6; }
+  .front { position: relative; padding: 20px; }
+  .tick { font: 700 11px monospace; color: #3d4a42; transition: all 2s; }
+  /* 3.0:1 and 1.5:1: too little, however narrow the label. */
+  #pale { color: #7d8c83; }
+  #dark-only { transition: none; }
+  @media (prefers-color-scheme: dark) { #dark-only { color: #b9ccc0; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="t" href="#main">Skip to main content</a>
+  <nav aria-label="Main"><a class="t" href="#main" aria-current="page">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>Axis labels</h1>
+  <div class="plate"><div class="back"></div><div class="front">
+    <span class="tick" id="one">B</span>
+    <span class="tick" id="four">BBBB</span>
+    <span class="tick" id="number">20</span>
+    <span class="tick" id="pale">B</span>
+    <span class="tick" id="dark-only">B</span>
+  </div></div>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

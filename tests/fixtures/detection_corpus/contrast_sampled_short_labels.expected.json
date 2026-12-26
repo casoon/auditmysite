@@ -1,0 +1,32 @@
+{
+  "case": "contrast_sampled_short_labels",
+  "expectations": [
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "span#one",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "span#four",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "span#number",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "span#pale",
+      "verdict": "violation",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "span#dark-only",
+      "verdict": "violation",
+      "occurrences": 1
+    }
+  ]
+}
