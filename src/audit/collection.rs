@@ -114,6 +114,7 @@ pub static COLLECTORS: &[&CollectorSpec] = &[
     &crate::security::HEADERS,
     &crate::security::SOURCE_MAPS,
     &crate::security::CERTIFICATE,
+    &crate::security::META_CSP,
     &crate::security::DOCUMENT_MATCH,
     &crate::privacy::FIRST_VISIT,
     &crate::audit::capture_collectors::NAVIGATION_SNAPSHOT,
@@ -352,6 +353,7 @@ mod tests {
             ("security.headers", crate::security::counter_cases),
             ("security.source_maps", crate::security::counter_cases),
             ("security.certificate", crate::security::counter_cases),
+            ("security.meta_csp", crate::security::counter_cases),
             ("security.document_match", crate::security::counter_cases),
             (
                 "accessibility.navigation_snapshot",

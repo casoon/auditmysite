@@ -35,6 +35,8 @@ pub(super) struct HeaderProbe {
     pub uses_http2: bool,
     pub compression: bool,
     pub cache_control: Option<String>,
+    /// `ETag` or `Last-Modified`: a stored copy can be revalidated.
+    pub has_validator: bool,
     pub server_timing_count: u32,
     pub charset_header: Option<String>,
 }
@@ -117,8 +119,7 @@ pub(super) fn apply_http_probes(
         a.has_efficient_cache = headers
             .cache_control
             .as_deref()
-            .map(is_cache_policy_efficient)
-            .unwrap_or(false);
+            .is_some_and(|cc| is_document_cache_policy_efficient(cc, headers.has_validator));
         a.cache_control = headers.cache_control;
         a.server_timing_count = headers.server_timing_count;
         a.charset_header = headers.charset_header;
@@ -170,6 +171,8 @@ async fn probe_headers(url: &str) -> Collected<HeaderProbe> {
         .and_then(|v| v.to_str().ok())
         .map(String::from);
 
+    let has_validator = headers.contains_key("etag") || headers.contains_key("last-modified");
+
     let server_timing_count = headers
         .get("server-timing")
         .and_then(|v| v.to_str().ok())
@@ -190,6 +193,7 @@ async fn probe_headers(url: &str) -> Collected<HeaderProbe> {
         uses_http2,
         compression,
         cache_control,
+        has_validator,
         server_timing_count,
         charset_header,
     })
@@ -472,6 +476,20 @@ pub(super) fn expected_content_type_substring(url: &str) -> Option<&'static str>
     }
 }
 
+/// The same question for the HTML document (#1400). A document should not be
+/// served stale: it names the hashed assets of its own deploy. `no-cache` or a
+/// short lifetime is therefore fine as long as the stored copy can be
+/// revalidated (`ETag` or `Last-Modified`), which costs a 304 instead of the
+/// whole page. `no-store` stays a finding: nothing may be kept, so every visit
+/// transfers the full document, and browsers may skip the back/forward cache.
+pub(super) fn is_document_cache_policy_efficient(cache_control: &str, has_validator: bool) -> bool {
+    if cache_control.to_ascii_lowercase().contains("no-store") {
+        return false;
+    }
+    has_validator || is_cache_policy_efficient(cache_control)
+}
+
+/// Whether a static asset may be kept: `immutable` or at least one day.
 pub(super) fn is_cache_policy_efficient(cache_control: &str) -> bool {
     let lower = cache_control.to_ascii_lowercase();
     if lower.contains("no-store") || lower.contains("no-cache") || lower.contains("max-age=0") {
@@ -699,6 +717,7 @@ pub(crate) mod counter_cases {
                 uses_http2: false,
                 compression: false,
                 cache_control: None,
+                has_validator: false,
                 server_timing_count: 0,
                 charset_header: None,
             }),

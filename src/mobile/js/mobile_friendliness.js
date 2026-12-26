@@ -40,6 +40,67 @@
         const smallByContext = {};
         const smallTargetDetails = [];
 
+        // Whether nothing of `el` is visible because it or an ancestor clips
+        // it away: `clip`/`clip-path` emptied, or a container of at most 1 px
+        // with clipped overflow (a honeypot field, a collapsed menu). Such an
+        // `overflow` does not reach an absolutely positioned descendant whose
+        // containing block lies further up, nor a fixed one.
+        const clippedAway = el => {
+            const clips = v => v === 'hidden' || v === 'clip';
+            let position = 'static';
+            for (let node = el; node; node = node.parentElement) {
+                const style = window.getComputedStyle(node);
+                const inset = /^inset\(\s*([\d.]+)%/.exec(style.clipPath || '');
+                if (inset && parseFloat(inset[1]) >= 50) return true;
+                const rectEdges = /^rect\(([^)]*)\)/.exec(style.clip || '');
+                if (rectEdges && (style.position === 'absolute' || style.position === 'fixed') &&
+                    rectEdges[1].split(/[\s,]+/).filter(Boolean).every(v => Math.abs(parseFloat(v)) <= 1)) return true;
+                if (node !== el) {
+                    const escapes = position === 'fixed' || (position === 'absolute' && style.position === 'static');
+                    if (escapes) continue;
+                    if (clips(style.overflowX) || clips(style.overflowY)) {
+                        const box = node.getBoundingClientRect();
+                        if (box.width <= 1 || box.height <= 1) return true;
+                    }
+                }
+                position = style.position;
+            }
+            return false;
+        };
+        const isLarge = (width, height) => width * scale >= 44 && height * scale >= 44;
+        // A pseudo-element belongs to its element, so a tap on it activates the
+        // element: a link stretched over its card by `::after` is as large as
+        // the card (#1405). One that lets pointers through or lies behind the
+        // content is decoration.
+        const hasLargePseudo = el => {
+            const own = window.getComputedStyle(el);
+            // The element clips its own positioned pseudo-elements.
+            if (own.position !== 'static' && own.overflowX !== 'visible') return false;
+            return ['::before', '::after'].some(pseudo => {
+                const style = window.getComputedStyle(el, pseudo);
+                if (!style.content || style.content === 'none' || style.content === 'normal') return false;
+                if (style.position !== 'absolute' && style.position !== 'fixed') return false;
+                if (style.display === 'none' || style.visibility !== 'visible' || style.pointerEvents === 'none') return false;
+                if (parseInt(style.zIndex, 10) < 0) return false;
+                const px = names => names.reduce((sum, name) => sum + (parseFloat(style[name]) || 0), 0);
+                const extra = style.boxSizing === 'border-box' ? [0, 0] : [
+                    px(['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']),
+                    px(['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']),
+                ];
+                return isLarge(parseFloat(style.width) + extra[0], parseFloat(style.height) + extra[1]);
+            });
+        };
+        // A tap on the label of a radio button or checkbox operates the control,
+        // so a large enough label is the target (#1413).
+        const hasLargeLabel = el => {
+            if (el.tagName !== 'INPUT' || (el.type !== 'radio' && el.type !== 'checkbox')) return false;
+            return Array.from(el.labels || []).some(label => {
+                const box = label.getBoundingClientRect();
+                if (window.getComputedStyle(label).pointerEvents === 'none' || clippedAway(label)) return false;
+                return isLarge(box.width, box.height) || (box.width > 0 && hasLargePseudo(label));
+            });
+        };
+
         interactiveElements.forEach(el => {
             const box = el.getBoundingClientRect();
             // Skip elements that are fully hidden (behind hamburger, display:none, etc.)
@@ -48,7 +109,8 @@
             if (box.width <= 1 && box.height <= 1) return;
             // Device size: what a finger meets on the phone screen.
             const rect = { width: box.width * scale, height: box.height * scale };
-            if (rect.width < 44 || rect.height < 44) {
+            if ((rect.width < 44 || rect.height < 44) &&
+                !clippedAway(el) && !hasLargePseudo(el) && !hasLargeLabel(el)) {
                 result.touchTargets.small++;
                 // Classify context of small target
                 const tag = el.tagName.toLowerCase();

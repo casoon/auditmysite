@@ -429,6 +429,9 @@ pub async fn audit_page(
             reason,
         });
     }
+    if let Some(sec) = &mut security {
+        crate::security::apply_meta_csp(sec, page, &security_collection).await;
+    }
     let consent_privacy = Some(build_consent_privacy_snapshot(
         consent_cookies_before,
         collect_consent_cookie_signals(page).await,

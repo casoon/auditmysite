@@ -119,11 +119,12 @@ pub struct PageHealthAnalysis {
     pub non_crawlable_links: u32,
     /// `<img>` elements served as JPEG/PNG without a WebP/AVIF alternative
     pub images_without_modern_format: u32,
-    /// `<img>` elements whose natural size significantly exceeds their display size
+    /// Raster `<img>` elements whose natural size significantly exceeds their display size
     pub oversized_images: u32,
     /// `<img src="*.gif">` elements (potential animated GIFs to convert to video)
     pub gif_images: u32,
     /// Count of `@font-face` rules with missing or blocking `font-display`
+    /// whose font file the page loaded
     pub font_display_issues: u32,
     /// Number of distinct web fonts loaded via `@font-face` (#533)
     pub font_face_count: u32,
@@ -162,7 +163,8 @@ pub struct PageHealthAnalysis {
     /// the two without a cross-module dependency.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub declared_charset: Option<String>,
-    /// True when Cache-Control includes a positive max-age or s-maxage
+    /// True when the HTML document can be reused or revalidated: a lifetime of
+    /// at least a day, or `ETag`/`Last-Modified` without `no-store`
     pub has_efficient_cache: bool,
     /// Static-resource cache policy audit.
     #[serde(default)]
@@ -512,7 +514,8 @@ mod tests {
     use super::dom::build_html_issues;
     use super::probes::{
         document_timing_indicates_compression, expected_content_type_substring,
-        is_cache_policy_efficient, is_static_cache_candidate, looks_like_custom_404_page,
+        is_cache_policy_efficient, is_document_cache_policy_efficient, is_static_cache_candidate,
+        looks_like_custom_404_page,
     };
     use super::*;
     use crate::seo::issues::page_health::collect as collect_issues;
@@ -804,6 +807,34 @@ mod tests {
         assert!(is_cache_policy_efficient("public, s-maxage=86400"));
         assert!(!is_cache_policy_efficient("public, max-age=60"));
         assert!(!is_cache_policy_efficient("no-cache, max-age=31536000"));
+    }
+
+    /// #1400: a document that can be revalidated is cached well, however
+    /// short its lifetime; an asset still needs a long one.
+    #[test]
+    fn document_cache_policy_accepts_revalidation_but_not_no_store() {
+        for policy in [
+            "no-cache",
+            "public, max-age=0, must-revalidate",
+            "max-age=60",
+        ] {
+            assert!(is_document_cache_policy_efficient(policy, true), "{policy}");
+            assert!(
+                !is_document_cache_policy_efficient(policy, false),
+                "{policy}"
+            );
+            assert!(!is_cache_policy_efficient(policy), "{policy}");
+        }
+        for validator in [true, false] {
+            assert!(!is_document_cache_policy_efficient(
+                "private, no-store",
+                validator
+            ));
+            assert!(is_document_cache_policy_efficient(
+                "public, s-maxage=86400",
+                validator
+            ));
+        }
     }
 
     #[test]

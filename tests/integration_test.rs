@@ -3731,6 +3731,93 @@ async fn meta_names_are_matched_without_regard_to_case() {
     fixture.stop();
 }
 
+/// The policy of `<meta http-equiv>` counts in the security module (#1395), and
+/// its hashes, which the conformance check does not evaluate, cost nothing
+/// there (#1396).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn hash_based_meta_csp_is_a_policy_and_no_conformance_failure() {
+    let fixture = common::fixture_server::serve_html(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Meta CSP</title>\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; \
+         object-src 'none'; base-uri 'self'; script-src 'self' \
+         'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='\">\
+         <script>document.documentElement.dataset.ready = '1'</script>\
+         </head><body><main><h1>Meta CSP</h1></main></body></html>"
+            .into(),
+    );
+    let config = default_config().with_modules(
+        ModuleSet::none()
+            .with(Module::Security)
+            .with(Module::HtmlConform),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let (report, _) = audit_page(&page, &fixture.url, &config, &manager)
+        .await
+        .unwrap();
+
+    let security = report.security.as_ref().expect("security");
+    assert!(security.headers.content_security_policy.is_none());
+    assert_eq!(security.headers.content_security_policy_meta.len(), 1);
+    let csp: Vec<&str> = security
+        .issues
+        .iter()
+        .filter(|i| i.header == "Content-Security-Policy")
+        .map(|i| i.issue_type.as_str())
+        .collect();
+    assert_eq!(csp, ["missing_frame-ancestors"]);
+
+    assert_eq!(
+        report.html_conform.as_ref().expect("conformance").score,
+        100
+    );
+    let normalized = auditmysite::audit::normalize(&report).normalized;
+    let note = normalized
+        .findings
+        .iter()
+        .find(|f| f.rule_id == "html_conform.csp.meta-enforcement")
+        .expect("the note stays visible");
+    assert_eq!(
+        note.contract.outcome,
+        auditmysite::audit::finding_contract::FindingOutcome::Review
+    );
+    assert!(!note.contract.scoring.charges());
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
+/// A touch target is as large as what reacts to the tap: a pseudo-element
+/// stretched over the card (#1398) or the label of a radio button (#1413)
+/// counts, a decorative or small one does not. A control clipped away
+/// completely cannot be tapped at all (#1405).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn touch_targets_are_measured_by_their_tappable_area() {
+    use auditmysite::audit::collection::CollectionLog;
+    let fixture = common::fixture_server::serve_html(
+        include_str!("fixtures/mobile_touch_targets.html").to_string(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    manager.navigate(&page, &fixture.url).await.unwrap();
+
+    let mobile = auditmysite::analyze_mobile_friendliness(&page, &CollectionLog::new())
+        .await
+        .unwrap();
+    // escaped, plain, icon, deco, small-label, no-label
+    assert_eq!(
+        mobile.touch_targets.small_targets, 6,
+        "{:?}",
+        mobile.touch_targets
+    );
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
 /// Enumerated attribute values, `rel` tokens, roles, URL schemes and file
 /// extensions are case-insensitive: a page written in capitals gets the same
 /// result as one in lower case, and no finding from the spelling alone.

@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Touch targets</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+body{font:1.1rem/1.5 sans-serif;margin:2rem}
+.trap{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.zero{height:0;overflow:hidden}.zero a.esc{position:absolute;top:0;left:200px}
+.card{position:relative;border:1px solid #767676;padding:1.5rem;margin:1.5rem 0}
+.stretch::after{content:"";position:absolute;inset:0}
+.stretch-before::before{content:"";position:absolute;inset:0}
+.icon::after{content:"";position:absolute;right:0;top:0;width:20px;height:20px}
+.deco::after{content:"";position:absolute;inset:0;pointer-events:none}
+label.big{display:inline-flex;align-items:center;min-height:44px;padding:0 .75rem}
+label.small{display:inline-block}
+</style></head><body><main><h1>Touch targets</h1>
+<p class="trap" aria-hidden="true"><label for="w">Leave empty</label><input id="w" tabindex="-1"></p>
+<div class="zero"><a id="collapsed" href="#a">Collapsed</a><a id="escaped" class="esc" href="#a">Escaped</a></div>
+<div class="card"><h2><a id="after" class="stretch" href="#a">Donate</a></h2><p>Card</p></div>
+<div class="card"><h2><a id="before" class="stretch-before" href="#a">Donate</a></h2><p>Card</p></div>
+<div class="card"><h2><a id="plain" href="#a">Donate</a></h2><p>Card</p></div>
+<div class="card"><h2><a id="icon" class="icon" href="#a">Donate</a></h2><p>Card</p></div>
+<div class="card"><h2><a id="deco" class="deco" href="#a">Donate</a></h2><p>Card</p></div>
+<label class="big"><input id="wrapped" type="radio" name="t"> After 50 candles</label>
+<input id="with-for" type="checkbox"><label class="big" for="with-for">After 63 candles</label>
+<label class="small"><input id="small-label" type="radio" name="u"> Short</label>
+<input id="no-label" type="checkbox" aria-label="Alone">
+</main></body></html>

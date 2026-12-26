@@ -109,6 +109,16 @@ pub(crate) static CERTIFICATE: crate::contracts::collection::CollectorSpec =
         scoring: false,
     };
 
+/// The policies the document delivers itself, by `<meta http-equiv>` (#1395).
+pub(crate) static META_CSP: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
+        id: "security.meta_csp",
+        module: "security",
+        method: crate::contracts::collection::CollectionMethod::JavaScript,
+        method_version: 1,
+        scoring: true,
+    };
+
 /// Whether the probe's final document is the one the browser audited:
 /// same scheme and host after redirects (#775).
 pub(crate) static DOCUMENT_MATCH: crate::contracts::collection::CollectorSpec =
@@ -205,6 +215,10 @@ pub(crate) fn document_match(
 pub struct SecurityHeaders {
     /// Content-Security-Policy
     pub content_security_policy: Option<String>,
+    /// The policies the document delivers by `<meta http-equiv>`, as written.
+    /// No response header, but enforced together with it (CSP3 §3.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub content_security_policy_meta: Vec<String>,
     /// X-Content-Type-Options
     pub x_content_type_options: Option<String>,
     /// X-Frame-Options
@@ -226,10 +240,48 @@ pub struct SecurityHeaders {
 }
 
 impl SecurityHeaders {
+    /// Whether the browser enforces a Content-Security-Policy on the page, by
+    /// response header or by `<meta>`.
+    pub fn has_csp(&self) -> bool {
+        self.content_security_policy.is_some() || !self.meta_policies().is_empty()
+    }
+
+    /// The enforced part of the `<meta>` policies: `frame-ancestors`,
+    /// `report-uri` and `sandbox` have no effect there (CSP3 §3.3, HTML
+    /// "Content security policy state").
+    fn meta_policies(&self) -> Vec<csp_parse::Policy> {
+        const IGNORED_IN_META: [&str; 3] = ["frame-ancestors", "report-uri", "sandbox"];
+        self.content_security_policy_meta
+            .iter()
+            .flat_map(|content| csp_parse::parse_policy_list(content).policies)
+            .map(|mut policy| {
+                policy.directives.retain(|directive| {
+                    !IGNORED_IN_META
+                        .iter()
+                        .any(|name| directive.name.eq_ignore_ascii_case(name))
+                });
+                policy
+            })
+            .filter(|policy| !policy.directives.is_empty())
+            .collect()
+    }
+
+    /// Every policy the browser enforces on the page, header first.
+    fn csp_policies(&self) -> Vec<csp_parse::Policy> {
+        let mut policies = self
+            .content_security_policy
+            .as_deref()
+            .map(|value| csp_parse::parse_policy_list(value).policies)
+            .unwrap_or_default();
+        policies.retain(|policy| !policy.directives.is_empty());
+        policies.extend(self.meta_policies());
+        policies
+    }
+
     /// Count how many security headers are present
     pub fn count(&self) -> usize {
         [
-            self.content_security_policy.is_some(),
+            self.has_csp(),
             self.x_content_type_options.is_some(),
             self.x_frame_options.is_some(),
             self.referrer_policy.is_some(),
@@ -251,7 +303,7 @@ impl SecurityHeaders {
     /// headers" statement in the report (#902-3).
     pub fn core_presence(&self) -> (usize, usize) {
         let present = [
-            self.content_security_policy.is_some(),
+            self.has_csp(),
             self.strict_transport_security.is_some(),
             self.x_content_type_options.is_some(),
             self.x_frame_options.is_some(),
@@ -899,6 +951,32 @@ pub(crate) fn align_with_document_transport(analysis: &mut SecurityAnalysis, doc
     }
     analysis.ssl.https = document_https;
     analysis.ssl.valid_certificate = document_https && analysis.ssl.certificate_error.is_none();
+    reassess(analysis);
+}
+
+/// Adds the policies the document delivers by `<meta>` and judges the headers
+/// again: the browser enforces both together (#1395).
+pub(crate) async fn apply_meta_csp(
+    analysis: &mut SecurityAnalysis,
+    page: &chromiumoxide::Page,
+    log: &crate::contracts::collection::CollectionLog,
+) {
+    let policies: Vec<String> = log
+        .record(
+            &META_CSP,
+            crate::contracts::collection::evaluate_js(page, include_str!("js/meta_csp.js"))
+                .await
+                .empty_if(Vec::is_empty),
+        )
+        .into_value()
+        .unwrap_or_default();
+    if !policies.is_empty() {
+        analysis.headers.content_security_policy_meta = policies;
+        reassess(analysis);
+    }
+}
+
+fn reassess(analysis: &mut SecurityAnalysis) {
     let Assessment {
         issues,
         recommendations,
@@ -985,6 +1063,8 @@ fn detect_protection(headers: &HeaderMap) -> ProtectionDetection {
 
 fn extract_security_headers(headers: &HeaderMap) -> SecurityHeaders {
     SecurityHeaders {
+        // Read from the browser's document, see [`apply_meta_csp`].
+        content_security_policy_meta: Vec::new(),
         // Every Content-Security-Policy header is enforced; several headers
         // are one comma-separated policy list (CSP3 §2.2), so join them
         // instead of reading only the first (#723).
@@ -1093,7 +1173,7 @@ pub(crate) fn generate_security_issues(
         ));
     }
 
-    if headers.content_security_policy.is_none() {
+    if !headers.has_csp() {
         issues.push(security_issue(
             "Content-Security-Policy",
             SecurityIssueKind::MissingCsp,
@@ -1101,8 +1181,8 @@ pub(crate) fn generate_security_issues(
             Severity::High,
             HeaderTier::Baseline,
         ));
-    } else if let Some(ref csp) = headers.content_security_policy {
-        issues.extend(collect_csp_quality_issues(csp));
+    } else {
+        issues.extend(collect_csp_quality_issues(&headers.csp_policies()));
     }
 
     if headers.x_content_type_options.is_none() {
@@ -1117,12 +1197,7 @@ pub(crate) fn generate_security_issues(
 
     // A CSP `frame-ancestors` supersedes X-Frame-Options (CSP Level 2;
     // browsers ignore XFO when both are set) — missing XFO is no gap then.
-    if headers.x_frame_options.is_none()
-        && !headers
-            .content_security_policy
-            .as_deref()
-            .is_some_and(csp_sets_frame_ancestors)
-    {
+    if headers.x_frame_options.is_none() && !csp_sets_frame_ancestors(&headers.csp_policies()) {
         issues.push(security_issue(
             "X-Frame-Options",
             SecurityIssueKind::MissingXFrameOptions,
@@ -1244,32 +1319,61 @@ fn permissions_policy_is_permissive(headers: &SecurityHeaders) -> bool {
     })
 }
 
-/// CSP quality findings for a `Content-Security-Policy` value, parsed with
-/// `csp-parse` (#723). The value may be a policy list (several headers or a
-/// comma-separated value). Every policy in it is enforced and a resource
-/// loads only if all of them allow it, so a weakness counts only when every
-/// policy has it.
-fn collect_csp_quality_issues(policy: &str) -> Vec<SecurityIssue> {
-    let list = csp_parse::parse_policy_list(policy);
-    let mut per_policy = list
-        .policies
-        .iter()
-        .filter(|p| !p.directives.is_empty())
-        .map(policy_quality_issues);
-    let Some(mut issues) = per_policy.next() else {
+/// CSP quality findings for the enforced policies (#723): several headers, a
+/// comma-separated value and `<meta>` policies alike. A resource loads only if
+/// every policy that governs it allows it, so a weakness counts only when no
+/// policy closes it. A policy that says nothing about the directive (a header
+/// with `frame-ancestors` alone) closes nothing (#1395).
+fn collect_csp_quality_issues(policies: &[csp_parse::Policy]) -> Vec<SecurityIssue> {
+    if policies.is_empty() {
         // Nothing but separators: as weak as an empty policy.
         return policy_quality_issues(&csp_parse::Policy::default());
-    };
-    for other in per_policy {
-        issues.retain(|issue| other.iter().any(|o| o.issue_type == issue.issue_type));
+    }
+    let judged: Vec<(&csp_parse::Policy, Vec<SecurityIssue>)> = policies
+        .iter()
+        .map(|policy| (policy, policy_quality_issues(policy)))
+        .collect();
+    let mut issues: Vec<SecurityIssue> = Vec::new();
+    for (policy, own) in &judged {
+        for issue in own {
+            let known = issues.iter().any(|i| i.issue_type == issue.issue_type);
+            let closed = judged.iter().any(|(other, found)| {
+                !found.iter().any(|i| i.issue_type == issue.issue_type)
+                    && csp_governs(other, issue, policy)
+            });
+            if !known && !closed {
+                issues.push(issue.clone());
+            }
+        }
     }
     issues
 }
 
-/// Whether some policy in the CSP value sets `frame-ancestors`.
-fn csp_sets_frame_ancestors(policy: &str) -> bool {
-    csp_parse::parse_policy_list(policy)
-        .policies
+/// Whether `policy` restricts what `issue`, found in `source`, is about.
+fn csp_governs(
+    policy: &csp_parse::Policy,
+    issue: &SecurityIssue,
+    source: &csp_parse::Policy,
+) -> bool {
+    use SecurityIssueKind::*;
+    let own = csp_directives(policy);
+    let covers = |name: &str| own.contains_key(name) || own.contains_key("default-src");
+    match issue.kind() {
+        Some(CspUnsafeInlineScript | CspUnsafeEvalScript | CspWildcardScriptSource) => {
+            covers("script-src")
+        }
+        Some(CspUnsafeInlineStyle) => covers("style-src"),
+        Some(CspWildcardSource) => csp_directives(source)
+            .iter()
+            .filter(|(_, list)| has_wildcard_source(list))
+            .all(|(name, _)| covers(name)),
+        _ => true,
+    }
+}
+
+/// Whether some policy sets `frame-ancestors`.
+fn csp_sets_frame_ancestors(policies: &[csp_parse::Policy]) -> bool {
+    policies
         .iter()
         .any(|p| csp_directives(p).contains_key("frame-ancestors"))
 }
@@ -1351,8 +1455,8 @@ fn policy_quality_issues(policy: &csp_parse::Policy) -> Vec<SecurityIssue> {
     issues
 }
 
-fn generate_csp_recommendations(policy: &str) -> Vec<String> {
-    let issue_types: std::collections::BTreeSet<_> = collect_csp_quality_issues(policy)
+fn generate_csp_recommendations(policies: &[csp_parse::Policy]) -> Vec<String> {
+    let issue_types: std::collections::BTreeSet<_> = collect_csp_quality_issues(policies)
         .into_iter()
         .map(|issue| issue.issue_type)
         .collect();
@@ -1467,12 +1571,12 @@ fn generate_recommendations(headers: &SecurityHeaders, https: bool) -> Vec<Strin
         recommendations.push("Enable HTTPS with a valid SSL certificate".to_string());
     }
 
-    if headers.content_security_policy.is_none() {
+    if !headers.has_csp() {
         recommendations.push(
             "Add Content-Security-Policy header to prevent XSS and data injection".to_string(),
         );
-    } else if let Some(ref csp) = headers.content_security_policy {
-        recommendations.extend(generate_csp_recommendations(csp));
+    } else {
+        recommendations.extend(generate_csp_recommendations(&headers.csp_policies()));
     }
 
     if headers.x_content_type_options.is_none() {
@@ -1887,6 +1991,21 @@ pub(crate) fn counter_cases() {
         sourcemap::sourcemap_outcome_for_tests(audit, 0).state(),
         CollectionState::Measured
     );
+
+    // Meta policies: an empty list is a page without one, no list is a
+    // failed read.
+    use crate::contracts::collection::decode_js;
+    let read = |value: Option<serde_json::Value>| {
+        decode_js::<Vec<String>>(value.as_ref())
+            .empty_if(Vec::is_empty)
+            .state()
+    };
+    assert_eq!(read(Some("[]".into())), CollectionState::Empty);
+    assert_eq!(
+        read(Some("[\"default-src 'self'\"]".into())),
+        CollectionState::Measured
+    );
+    assert_eq!(read(None), CollectionState::Failed);
 }
 
 #[cfg(test)]
@@ -2456,11 +2575,90 @@ mod tests {
         assert!(!permissions_policy_is_permissive(&headers));
     }
 
+    fn header_csp(value: &str) -> SecurityHeaders {
+        SecurityHeaders {
+            content_security_policy: Some(value.to_string()),
+            ..Default::default()
+        }
+    }
+
+    fn csp_issues(header: &str) -> Vec<SecurityIssue> {
+        collect_csp_quality_issues(&header_csp(header).csp_policies())
+    }
+
+    /// The CSP and X-Frame-Options findings of a page with these policies.
+    fn policy_findings(header: Option<&str>, meta: &[&str]) -> Vec<String> {
+        let headers = SecurityHeaders {
+            content_security_policy: header.map(str::to_string),
+            content_security_policy_meta: meta.iter().map(|m| m.to_string()).collect(),
+            ..Default::default()
+        };
+        generate_security_issues(&headers, true)
+            .into_iter()
+            .filter(|i| ["Content-Security-Policy", "X-Frame-Options"].contains(&i.header.as_str()))
+            .map(|i| format!("{}:{}", i.header, i.issue_type))
+            .collect()
+    }
+
+    const META: &str = "default-src 'self'; object-src 'none'; base-uri 'self'; script-src 'self'";
+
+    /// #1395: header and meta policies are enforced together.
+    #[test]
+    fn meta_csp_is_judged_with_the_header() {
+        assert!(policy_findings(Some("frame-ancestors 'none'"), &[META]).is_empty());
+        assert_eq!(
+            policy_findings(Some("frame-ancestors 'none'"), &[]),
+            [
+                "Content-Security-Policy:missing_object-src",
+                "Content-Security-Policy:missing_base-uri"
+            ]
+        );
+    }
+
+    #[test]
+    fn meta_csp_alone_is_a_policy_without_frame_ancestors() {
+        let expected = [
+            "Content-Security-Policy:missing_frame-ancestors",
+            "X-Frame-Options:missing_header",
+        ];
+        assert_eq!(policy_findings(None, &[META]), expected);
+        // Without effect in a meta element.
+        let framed = format!("{META}; Frame-Ancestors 'none'; sandbox; report-uri /csp");
+        assert_eq!(policy_findings(None, &[&framed]), expected);
+        // Nothing left to enforce: no policy at all.
+        assert_eq!(
+            policy_findings(None, &["frame-ancestors 'none'; sandbox"]),
+            [
+                "Content-Security-Policy:missing_header",
+                "X-Frame-Options:missing_header"
+            ]
+        );
+    }
+
+    /// A header that says nothing about scripts closes no script weakness of
+    /// the meta policy; one that restricts scripts does.
+    #[test]
+    fn a_policy_closes_only_what_it_governs() {
+        let meta = "script-src * 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'self'";
+        assert_eq!(
+            policy_findings(Some("frame-ancestors 'none'"), &[meta]),
+            [
+                "Content-Security-Policy:unsafe_inline_script",
+                "Content-Security-Policy:unsafe_eval_script",
+                "Content-Security-Policy:wildcard_script_source",
+                "Content-Security-Policy:unsafe_inline_style",
+                "Content-Security-Policy:wildcard_source",
+            ]
+        );
+        assert!(
+            policy_findings(Some("default-src 'self'; frame-ancestors 'none'"), &[meta]).is_empty()
+        );
+    }
+
     #[test]
     fn test_csp_quality_flags_unsafe_and_wildcards() {
-        let issues = collect_csp_quality_issues(
-            "default-src *; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*",
-        );
+        let issues =
+            csp_issues("default-src *; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*");
 
         assert!(issues
             .iter()
@@ -2484,7 +2682,7 @@ mod tests {
     #[test]
     fn csp_object_src_falls_back_to_default_src() {
         let types = |policy: &str| -> Vec<String> {
-            collect_csp_quality_issues(policy)
+            csp_issues(policy)
                 .into_iter()
                 .map(|i| i.issue_type)
                 .collect()
@@ -2497,7 +2695,7 @@ mod tests {
 
     #[test]
     fn test_csp_quality_accepts_nonce_hardened_policy() {
-        let issues = collect_csp_quality_issues(
+        let issues = csp_issues(
             "default-src 'self'; script-src 'self' 'nonce-abc123'; style-src 'self' 'sha256-abc'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
         );
 
@@ -2508,7 +2706,7 @@ mod tests {
     fn csp_policy_list_counts_a_weakness_only_when_every_policy_has_it() {
         // #723: two enforced policies; the second forbids inline script and
         // sets object-src, so neither weakness reaches the page.
-        let issues = collect_csp_quality_issues(
+        let issues = csp_issues(
             "script-src 'unsafe-inline' 'unsafe-eval'; base-uri 'self', \
              script-src 'self' 'unsafe-eval'; object-src 'none'",
         );
@@ -2523,7 +2721,7 @@ mod tests {
     #[test]
     fn csp_repeated_directive_keeps_its_first_value() {
         // CSP3: a repeated directive is ignored after its first occurrence.
-        let issues = collect_csp_quality_issues(
+        let issues = csp_issues(
             "script-src 'self'; SCRIPT-SRC 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
         );
         assert!(issues.is_empty(), "{issues:?}");
@@ -2549,8 +2747,9 @@ mod tests {
 
     #[test]
     fn test_csp_recommendations_explain_quality_findings() {
-        let recommendations =
-            generate_csp_recommendations("default-src *; script-src 'unsafe-inline' 'unsafe-eval'");
+        let recommendations = generate_csp_recommendations(
+            &header_csp("default-src *; script-src 'unsafe-inline' 'unsafe-eval'").csp_policies(),
+        );
 
         assert!(recommendations
             .iter()

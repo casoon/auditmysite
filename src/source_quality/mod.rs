@@ -949,7 +949,7 @@ fn evaluate_authority(report: &AuditReport) -> DimensionScore {
     if let Some(sec) = &report.security {
         let header_count = [
             sec.headers.strict_transport_security.is_some(),
-            sec.headers.content_security_policy.is_some(),
+            sec.headers.has_csp(),
             sec.headers.x_content_type_options.is_some(),
             sec.headers.referrer_policy.is_some(),
         ]

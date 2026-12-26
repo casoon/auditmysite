@@ -52,6 +52,9 @@ struct RawImg {
     display_width: u32,
     #[serde(rename = "displayHeight")]
     display_height: u32,
+    /// A vector image, by URL or content type; it has no resolution.
+    #[serde(rename = "isSvg", default)]
+    is_svg: bool,
 }
 
 /// Image inventory script; the SEO score reads its result.
@@ -108,8 +111,9 @@ pub async fn analyze_image_efficiency(
             ImageFormat::Unknown => {}
         }
 
-        // Flag images served more than 2× larger than displayed
-        if img.display_width > 0
+        // Flag raster images served more than 2× larger than displayed
+        if !img.is_svg
+            && img.display_width > 0
             && img.display_height > 0
             && img.natural_width > 0
             && img.natural_height > 0

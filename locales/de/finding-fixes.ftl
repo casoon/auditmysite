@@ -27,7 +27,7 @@ finding-fix-seo-page-health-lcp-image-without-fetchpriority = Dem größten beim
 finding-fix-seo-page-health-deprecated-apis = Die veralteten Browser-APIs in den Inline-Skripten durch ihre aktuellen Entsprechungen ersetzen, bevor Browser sie entfernen.
 finding-fix-seo-page-health-http1-only = HTTP/2 (oder HTTP/3) auf Webserver oder CDN aktivieren; es bedient mehrere Anfragen über eine Verbindung.
 finding-fix-seo-page-health-missing-compression = Brotli- oder gzip-Kompression für HTML, CSS, JavaScript und andere Textantworten auf Server oder CDN aktivieren.
-finding-fix-seo-page-health-inefficient-cache = Dem HTML-Dokument eine Cache-Control-Lebensdauer geben, die zu seiner Änderungshäufigkeit passt (max-age oder s-maxage), und per ETag oder Last-Modified neu validieren, statt das Caching abzuschalten.
+finding-fix-seo-page-health-inefficient-cache = Das HTML-Dokument mit ETag oder Last-Modified ausliefern und Cache-Control: no-cache oder ein kurzes max-age statt no-store setzen, damit eine gespeicherte Kopie neu validiert statt erneut übertragen wird.
 finding-fix-seo-page-health-inefficient-resource-cache = Statische Ressourcen mit Inhalts-Hash im Dateinamen und langer Cache-Lebensdauer ausliefern (Cache-Control: max-age=31536000, immutable).
 finding-fix-seo-page-health-incorrect-content-type = Jede statische Ressource mit ihrem korrekten Content-Type-Header ausliefern (text/css, text/javascript, image/webp usw.).
 finding-fix-seo-page-health-charset-mismatch = Im HTTP-Header Content-Type und in <meta charset> denselben Zeichensatz angeben, vorzugsweise UTF-8.

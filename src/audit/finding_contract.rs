@@ -920,35 +920,49 @@ fn collect(
     // An unchecked module was not measured: whatever it carries is no
     // observation, so it yields no finding (and is not scored either).
     if let Some(html) = report.html_conform.as_ref().filter(|html| html.checked) {
-        // `score_findings` charges errors, warnings and infos.
-        for finding in &html.findings {
-            out.push(
-                Collected::new(
-                    D::HtmlConformance,
-                    "html_conform",
+        // Defects first: a check that reports both keeps the outcome and
+        // scoring of the defect.
+        let (defects, notes): (Vec<_>, Vec<_>) = html
+            .findings
+            .iter()
+            .partition(|finding| finding.is_defect());
+        for finding in defects.into_iter().chain(notes) {
+            // `score_findings` charges errors and warnings; an info says what
+            // was not evaluated (#1396).
+            let scoring = if finding.is_defect() {
+                FindingScoring::new("HTML Conformance", E::Deduction)
+            } else {
+                FindingScoring::none()
+            };
+            let mut c = Collected::new(
+                D::HtmlConformance,
+                "html_conform",
+                finding.rule_id.clone(),
+                severity_from(&finding.severity),
+                finding.message.clone(),
+                scoring,
+                L::Page,
+            )
+            .text({
+                let (rule_id, message, detail) = (
                     finding.rule_id.clone(),
-                    severity_from(&finding.severity),
                     finding.message.clone(),
-                    FindingScoring::new("HTML Conformance", E::Deduction),
-                    L::Page,
-                )
-                .text({
-                    let (rule_id, message, detail) = (
-                        finding.rule_id.clone(),
-                        finding.message.clone(),
-                        finding.detail.clone(),
-                    );
-                    move |en| {
-                        crate::html_conform::message::message_text(
-                            &rule_id,
-                            &message,
-                            detail.as_ref(),
-                            en,
-                        )
-                    }
-                })
-                .selector(finding.location.clone()),
-            );
+                    finding.detail.clone(),
+                );
+                move |en| {
+                    crate::html_conform::message::message_text(
+                        &rule_id,
+                        &message,
+                        detail.as_ref(),
+                        en,
+                    )
+                }
+            })
+            .selector(finding.location.clone());
+            if !finding.is_defect() {
+                c.outcome = FindingOutcome::Review;
+            }
+            out.push(c);
         }
     }
 

@@ -90,7 +90,11 @@ pub(super) fn build_html_conform_details(
                 2
             }
         };
-        let mut ranked: Vec<&(String, String, String, String, u32)> = rows.iter().collect();
+        // A note on what was not evaluated is nothing to fix (#1396).
+        let mut ranked: Vec<&(String, String, String, String, u32)> = rows
+            .iter()
+            .filter(|row| severity_rank(&row.1) < 2)
+            .collect();
         ranked.sort_by(|a, b| {
             severity_rank(&a.1)
                 .cmp(&severity_rank(&b.1))
@@ -101,11 +105,10 @@ pub(super) fn build_html_conform_details(
         // One measure per rule family, at the family's highest severity.
         let mut measures: Vec<(String, crate::wcag::Severity, String)> = Vec::new();
         let mut seen: Vec<String> = Vec::new();
-        for finding in &hc.findings {
+        for finding in hc.findings.iter().filter(|finding| finding.is_defect()) {
             let severity = match finding.severity.as_str() {
                 "error" => crate::wcag::Severity::High,
-                "warning" => crate::wcag::Severity::Medium,
-                _ => crate::wcag::Severity::Low,
+                _ => crate::wcag::Severity::Medium,
             };
             let (title, fix) =
                 crate::html_conform::recommendation::recommendation(&finding.rule_id, i18n);

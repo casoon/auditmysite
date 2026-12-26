@@ -140,9 +140,19 @@
             return true;
         }).length;
 
+        const resourceEntries = performance.getEntriesByType('resource');
+
+        // Vector images have no resolution, whatever `naturalWidth` says (#1403).
+        const svgUrls = new Set(resourceEntries
+            .filter(e => /^image\/svg\+xml/i.test(e.contentType || '')).map(e => e.name));
+        const isSvg = img => {
+            const src = img.currentSrc || img.src || '';
+            return /^data:image\/svg/i.test(src) || /\.svgz?([?#]|$)/i.test(src) || svgUrls.has(src);
+        };
+
         // Oversized images (natural > 4x display area)
         r.oversizedImages = Array.from(document.querySelectorAll('img')).filter(img => {
-            if (!img.naturalWidth || !img.clientWidth) return false;
+            if (!img.naturalWidth || !img.clientWidth || isSvg(img)) return false;
             const naturalPixels = img.naturalWidth * img.naturalHeight;
             const displayPixels = img.clientWidth * img.clientHeight;
             return displayPixels > 0 && naturalPixels > displayPixels * 4;
@@ -153,20 +163,26 @@
             .filter(img => (img.getAttribute('src') || '').match(/\.gif(\?|$)/i)).length;
 
         // Font-display issues in @font-face rules, and each rule's resolved
-        // font file URL (for the preload-coverage check below, #533).
+        // font file URL (for the preload-coverage check below, #533). Only
+        // rules whose file the page requested count: an unused family or a
+        // `unicode-range` subset without a matching character neither hides
+        // nor delays any text (#1394, #1415). An embedded font (`data:`)
+        // loads with its stylesheet and is no request either.
+        const loadedResources = new Set(resourceEntries.map(e => e.name));
         let fontDisplayIssues = 0;
         const fontFaceUrls = new Set();
         for (const sheet of document.styleSheets) {
             try {
                 for (const rule of sheet.cssRules) {
                     if (rule.type === CSSRule.FONT_FACE_RULE) {
+                        const src = rule.style.getPropertyValue('src') || '';
+                        const loaded = Array.from(src.matchAll(/url\(["']?([^"')]+)["']?\)/g), match => {
+                            try { return new URL(match[1], sheet.href || document.baseURI).href; } catch(e) { return null; }
+                        }).find(url => loadedResources.has(url));
+                        if (!loaded) continue;
+                        fontFaceUrls.add(loaded);
                         const display = rule.style.getPropertyValue('font-display');
                         if (!display || display === 'block' || display === 'auto') fontDisplayIssues++;
-                        const src = rule.style.getPropertyValue('src') || '';
-                        const match = src.match(/url\(["']?([^"')]+)["']?\)/);
-                        if (match) {
-                            try { fontFaceUrls.add(new URL(match[1], document.baseURI).href); } catch(e) {}
-                        }
                     }
                 }
             } catch(e) {}
@@ -187,7 +203,6 @@
         r.prefetchHints = prefetchCount;
         r.dnsPrefetchHints = dnsPrefetchCount;
         // Orphaned preloads: preloaded but not in Resource Timing
-        const loadedResources = new Set(performance.getEntriesByType('resource').map(e => e.name));
         r.orphanedPreloadCount = [...preloadHrefs].filter(href => href && !loadedResources.has(href)).length;
 
         // Web fonts with no matching <link rel="preload" as="font"> (#533)
@@ -198,7 +213,7 @@
         r.documentDecodedBytes = nav ? Math.round(nav.decodedBodySize || 0) : 0;
         r.documentTransferBytes = nav ? Math.round(nav.transferSize || 0) : 0;
         r.cacheProbeUrls = Array.from(new Set(
-            performance.getEntriesByType('resource')
+            resourceEntries
                 .filter(entry => {
                     const type = entry.initiatorType || '';
                     if (['script', 'link', 'css', 'img', 'font'].includes(type)) return true;
