@@ -48,6 +48,12 @@ pub struct TabWalkRecord {
 /// full pass of the tab sequence) or stops changing (loop or trap detected).
 /// The returned record is *evidence only*; findings come from the evaluator.
 pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
+    let record = walk(page, max_steps).await;
+    focus::forget_unfocused_look(page).await;
+    record
+}
+
+async fn walk(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
     let mut trace = JourneyTrace {
         journey: "tab_walk".to_string(),
         steps: Vec::with_capacity(max_steps),
@@ -63,6 +69,9 @@ pub async fn record(page: &Page, max_steps: usize) -> Result<TabWalkRecord> {
     // the page; without this the walk starts mid-page and wraps around.
     if !focus::move_to_document_start(page).await {
         tracing::debug!("tab walk: could not move the focus starting point to the document start");
+    }
+    if !focus::remember_unfocused_look(page).await {
+        tracing::debug!("tab walk: could not record the unfocused look of the controls");
     }
 
     // Initial focus snapshot — usually body / no element.

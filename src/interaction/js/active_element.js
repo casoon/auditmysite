@@ -42,10 +42,19 @@
         n = n.parentNode;
     }
     var style = window.getComputedStyle(el);
+    // A transparent input over or inside its visible label is not hidden: the
+    // label shows the control and has to show the focus (#1401).
+    var labelStandsIn = el.tagName === 'INPUT' && parseFloat(style.opacity) === 0 &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        Array.from(el.labels || []).some(function (label) {
+            var box = label.getBoundingClientRect();
+            return box.width > 1 && box.height > 1 &&
+                label.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        });
     var hiddenByStyle =
         style.display === 'none' ||
         style.visibility === 'hidden' ||
-        parseFloat(style.opacity) === 0;
+        (parseFloat(style.opacity) === 0 && !labelStandsIn);
     var inViewport = rect.right > 0 && rect.bottom > 0 && rect.left < vw && rect.top < vh;
     // Native <video controls> is keyboard-focusable as a whole (Chrome gives
     // it tabIndex 0 by default) — check it has an accessible name the same
@@ -73,6 +82,7 @@
         ariaHiddenChain: ariaHiddenChain,
         inertChain: inertChain,
         hiddenByStyle: hiddenByStyle,
+        labelStandsIn: labelStandsIn,
         inViewport: inViewport,
         mediaControlMissingName: mediaControlMissingName,
     };

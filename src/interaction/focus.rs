@@ -112,16 +112,44 @@ async fn evaluate_bool(page: &Page, script: &str) -> Option<bool> {
     result.result.result.value?.as_bool()
 }
 
+/// JS that records how the focusable elements, their labels and ancestors
+/// look while nothing is focused.
+const FOCUS_BASELINE_JS: &str = include_str!("js/focus_baseline.js");
+const FOCUS_BASELINE_REMOVE_JS: &str = include_str!("js/focus_baseline_remove.js");
+
+/// Remember the unfocused look of the page's controls, so that
+/// [`detect_focus_indicator`] can tell what the focus changes (#1392). Call it
+/// while nothing is focused. Without it, an indicator the focused element does
+/// not draw itself is `Ambiguous`.
+pub(crate) async fn remember_unfocused_look(page: &Page) -> bool {
+    evaluate_bool(page, FOCUS_BASELINE_JS)
+        .await
+        .unwrap_or(false)
+}
+
+/// Drop what [`remember_unfocused_look`] left in the page.
+pub(crate) async fn forget_unfocused_look(page: &Page) {
+    let _ = evaluate_bool(page, FOCUS_BASELINE_REMOVE_JS).await;
+}
+
 /// JS that checks whether the currently focused element has a visible focus
-/// indicator via outline, box-shadow, or border changes.
+/// indicator: its own outline or box-shadow, or a change the focus makes to
+/// the element, its pseudo-elements, its label or an ancestor.
 const FOCUS_INDICATOR_JS: &str = include_str!("js/focus_indicator.js");
 
 /// Detect whether the currently focused element has a visible focus indicator.
 ///
 /// Returns `None` if the evaluation fails (e.g. page navigating or no focus).
 pub async fn detect_focus_indicator(page: &Page) -> Option<FocusIndicatorStatus> {
+    focus_indicator(page, false).await
+}
+
+/// `label_stands_in`: the element is transparent and its label shows it, so
+/// only the label can show the focus (#1401).
+async fn focus_indicator(page: &Page, label_stands_in: bool) -> Option<FocusIndicatorStatus> {
+    let script = FOCUS_INDICATOR_JS.replace("__LABEL_STANDS_IN__", &label_stands_in.to_string());
     let params = EvaluateParams::builder()
-        .expression(FOCUS_INDICATOR_JS.to_string())
+        .expression(script)
         .return_by_value(true)
         .build()
         .ok()?;
@@ -207,7 +235,11 @@ pub async fn capture_focus(page: &Page) -> Result<FocusSnapshot> {
     let has_area = bbox.is_some_and(|b| b.width > 0.0 && b.height > 0.0);
     let visible = has_area && !hidden_by_style;
 
-    let focus_indicator = detect_focus_indicator(page).await;
+    let label_stands_in = value
+        .get("labelStandsIn")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let focus_indicator = focus_indicator(page, label_stands_in).await;
 
     Ok(FocusSnapshot {
         active_backend_node_id: None,

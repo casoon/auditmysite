@@ -2390,6 +2390,98 @@ async fn natives_details_erreicht_die_disclosure_journey() {
     shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// What Chrome's tree says about a disclosure: the content of `<details>` sits in
+/// its own slot next to the `<summary>` (#1402), and a modal dialog takes its
+/// trigger out of the tree (#1411).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn disclosure_journey_reads_details_slots_and_modal_dialogs() {
+    let nav = "<nav aria-label='Main'><a href='/a/'>Regions</a> <a href='/b/'>Places</a></nav>";
+    let opener = "<button type='button' id='open' aria-expanded='false'>Search</button>";
+    let script = |open: &str| {
+        format!("<script>document.getElementById('open').onclick = e => {{ {open} }}</script>")
+    };
+    let without_content = Some("StateTransition");
+    let cases = [
+        (
+            format!("<details><summary style='list-style:none'>Menu</summary>{nav}</details>"),
+            "diff:state+content",
+            None,
+        ),
+        (
+            format!("<details><summary>Menu</summary>{nav}</details>"),
+            "diff:state+content",
+            None,
+        ),
+        (
+            "<details><summary>Menu</summary></details>".to_string(),
+            "diff:state_only",
+            without_content,
+        ),
+        (
+            "<details><summary style='list-style:none'>Menu</summary></details>".to_string(),
+            "diff:state_only",
+            without_content,
+        ),
+        (
+            format!(
+                "{opener}<dialog id='d' aria-label='Search'><button>Close</button></dialog>{}",
+                script("d.showModal(); e.target.setAttribute('aria-expanded', 'true')")
+            ),
+            "diff:modal_dialog_opened",
+            None,
+        ),
+        (
+            format!(
+                "{opener}<div id='d' hidden><p>Results</p></div>{}",
+                script("d.hidden = false")
+            ),
+            "diff:content_only",
+            Some("StateTransition"),
+        ),
+        (
+            format!("{opener}{}", script("e.target.remove()")),
+            "diff:trigger_not_in_tree",
+            None,
+        ),
+    ];
+    let manager = ci_browser().await;
+    for (body, expected, finding) in cases {
+        let fixture = common::fixture_server::serve_html(format!(
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Disclosure</title>\
+             </head><body><main><h1>Disclosure</h1>{body}</main></body></html>"
+        ));
+        let page = manager.new_page().await.unwrap();
+        manager.navigate(&page, &fixture.url).await.unwrap();
+        let tree = auditmysite::accessibility::extract_ax_tree(&page)
+            .await
+            .unwrap();
+        let analysis = auditmysite::patterns::analyze(&tree);
+        let candidate = analysis
+            .journey_candidates
+            .iter()
+            .find(|c| c.required_journey == auditmysite::patterns::JourneyKind::DisclosureToggle)
+            .unwrap_or_else(|| panic!("no candidate: {body}"));
+        let (trace, findings) =
+            auditmysite::a11y_journey::disclosure_journey::test(&page, candidate, 0)
+                .await
+                .unwrap();
+        let result = trace
+            .steps
+            .iter()
+            .find(|s| s.action == "check_expanded")
+            .and_then(|s| s.result.as_deref());
+        assert_eq!(result, Some(expected), "{body}: {trace:?}");
+        assert_eq!(
+            findings.first().map(|f| f.category.as_str()),
+            finding,
+            "{body}: {findings:?}"
+        );
+        page.close().await.unwrap();
+        fixture.stop();
+    }
+}
+
 /// Batch pages run side by side in one browser. Each must be visible and
 /// focused like a single-URL run, or requestAnimationFrame never fires and
 /// focus-based checks measure something else.
@@ -3726,6 +3818,63 @@ async fn meta_names_are_matched_without_regard_to_case() {
         .unwrap();
     assert!(mobile.viewport.has_viewport);
     assert!(mobile.viewport.uses_device_width);
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
+/// A focus indicator is what the focus changes, wherever it is drawn: on a
+/// pseudo-element or an ancestor (#1392), or on the label of a transparent
+/// input (#1401). What is there without focus as well is none.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn focus_indicators_are_judged_by_what_the_focus_changes() {
+    use auditmysite::accessibility::FocusIndicatorStatus::{Ambiguous, Detected, NotDetected};
+    let fixture = common::fixture_server::serve_html(
+        include_str!("fixtures/focus_indicators.html").to_string(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    manager.navigate(&page, &fixture.url).await.unwrap();
+    let record = auditmysite::a11y_journey::tab_walk::record(&page, 20)
+        .await
+        .unwrap();
+
+    let expected = [
+        ("#default", Detected),
+        ("#pseudo", Detected),
+        ("#ancestor", Detected),
+        ("#none", NotDetected),
+        ("#tinted", Ambiguous),
+        ("#child", Detected),
+        ("#colour", Detected),
+        ("#label-ring", Detected),
+        ("#label-none", NotDetected),
+        ("#label-sibling", Detected),
+    ];
+    for (selector, status) in expected {
+        let snap = record
+            .snapshots
+            .iter()
+            .find(|s| s.selector.as_deref() == Some(selector))
+            .unwrap_or_else(|| panic!("{selector} not reached"));
+        assert_eq!(snap.focus_indicator, Some(status), "{selector}");
+        assert!(!snap.hidden_by_style, "{selector}");
+    }
+    let findings: Vec<_> =
+        auditmysite::a11y_journey::evaluate::tab_walk(&record.trace, &record.snapshots)
+            .into_iter()
+            .map(|f| (f.category, f.values.selector.unwrap()))
+            .collect();
+    let finding = |category: &str, selector: &str| (category.to_string(), selector.to_string());
+    assert_eq!(
+        findings,
+        [
+            finding("FocusIndicator", "#none"),
+            finding("FocusIndicator", "#label-none"),
+            finding("HiddenFocusable", "#no-label"),
+        ]
+    );
 
     page.close().await.unwrap();
     fixture.stop();
