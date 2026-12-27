@@ -1,0 +1,6 @@
+{
+  "case": "visual_reflow_offcanvas",
+  "expectations": [
+    { "rule_id": "css-overflow-hidden", "verdict": "pass" }
+  ]
+}

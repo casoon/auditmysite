@@ -5,6 +5,7 @@
 //! auslösende Schwelle, rechtlich relevante und blockierende Befunde.
 //! Aufgerufen nur von `normalize`.
 
+use crate::audit::finding_contract::represents_screen_reader_issue;
 use crate::audit::normalized::{
     InteractiveFinding, NormalizedFinding, RiskAssessment, RiskLevel, SeverityCounts,
 };
@@ -41,13 +42,20 @@ pub(super) fn compute_risk_assessment(
     // text, tab-stop count, heading order) are deliberately excluded so soft
     // signals do not inflate legal risk on otherwise well-maintained sites. The
     // consent-wall guard (#483) keeps incomplete audits from contributing.
+    // The issue has to be among `findings`: under a baseline (#930) those are
+    // the open ones, and a known issue does not gate.
     if let Some(sr) = screen_reader {
         let consent_wall = matches!(
             sr.summary.audit_quality,
             crate::screen_reader::SrAuditQuality::ConsentWallSuspected
         );
         if sr.bfsg_compliance.verdict == crate::screen_reader::BfsgVerdict::ViolationsFound
-            && sr.count_severity("high") > 0
+            && sr.issues.iter().any(|issue| {
+                issue.severity.eq_ignore_ascii_case("high")
+                    && findings
+                        .iter()
+                        .any(|f| represents_screen_reader_issue(f, issue))
+            })
             && !consent_wall
         {
             legal_flags = legal_flags.max(1);

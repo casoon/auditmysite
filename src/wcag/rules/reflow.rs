@@ -30,7 +30,9 @@ pub const REFLOW_RULE: RuleMetadata = RuleMetadata {
     tags: &["wcag2aa", "wcag1410", "cat.sensory-and-visual-cues"],
 };
 
-// JS that returns a brief description of the worst-offending element, or null.
+// JS that returns a brief description of the worst-offending element and
+// whether its text is cut off (the page cannot scroll sideways) or has to be
+// scrolled to, or null.
 //
 // Content that needs two-dimensional layout for its meaning (data tables,
 // images, maps, diagrams, video) is excepted by 1.4.10; it may scroll
@@ -38,6 +40,11 @@ pub const REFLOW_RULE: RuleMetadata = RuleMetadata {
 // those elements and everything inside them are left out; when nothing else
 // overflows, the page passes. A layout table (`role="presentation"`/`none`)
 // is not excepted.
+//
+// Neither is content the reader never has to scroll to: a closed off-canvas
+// menu (`visibility: hidden`) and slides inside a clipping carousel. With
+// `overflow-x: hidden` on the page there is no horizontal scrolling at all;
+// what fails then is visible text the edge cuts off.
 const FIND_OVERFLOW_JS: &str = include_str!("js/find_overflow.js");
 
 /// Check reflow at 320 CSS px width.
@@ -74,10 +81,13 @@ pub async fn check_reflow_with_page(page: &Page) -> Vec<Violation> {
         }
     };
 
-    // `null` is the probe's "no overflow"; a missing or non-string value is
+    // `null` is the probe's "no overflow"; a missing or malformed value is
     // no answer and must not pass (#777).
-    let overflow_element = match result.value() {
-        Some(serde_json::Value::String(selector)) => selector.clone(),
+    let overflow = result
+        .value()
+        .and_then(|v| Some((v["element"].as_str()?, v["cut_off"].as_bool()?)));
+    let (overflow_element, cut_off) = match overflow {
+        Some((element, cut_off)) => (element.to_string(), cut_off),
         None if crate::wcag::types::returned_null(&result) => return vec![],
         _ => {
             return vec![crate::wcag::technical_rule_failure(
@@ -87,15 +97,24 @@ pub async fn check_reflow_with_page(page: &Page) -> Vec<Violation> {
         }
     };
 
+    let message = if cut_off {
+        format!(
+            "Text is cut off at 320 CSS px width (overflowing element: {overflow_element}) and the page cannot be scrolled sideways. \
+             Users who zoom to 400% on a 1280px display cannot read it."
+        )
+    } else {
+        format!(
+            "Page requires horizontal scrolling at 320 CSS px width (overflowing element: {overflow_element}). \
+             Users who zoom to 400% on a 1280px display will need to scroll in two directions."
+        )
+    };
+
     vec![Violation::new(
         REFLOW_RULE.id,
         REFLOW_RULE.name,
         REFLOW_RULE.level,
         Severity::High,
-        format!(
-            "Page requires horizontal scrolling at 320 CSS px width (overflowing element: {overflow_element}). \
-             Users who zoom to 400% on a 1280px display will need to scroll in two directions."
-        ),
+        message,
         "document",
     )
     .with_selector(&overflow_element)

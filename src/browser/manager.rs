@@ -32,6 +32,14 @@ const LAUNCH_TIMEOUT: Duration = Duration::from_secs(15);
 /// whatever the page timeout is (`BrowserManager::navigate_throttled`).
 const THROTTLED_NAVIGATION_SECS: u64 = 60;
 
+/// How much of the page timeout `goto()` may use: half of it, at least 10 s,
+/// but never more than three quarters. The rest is for the readyState check
+/// that decides when `goto()` does not return; a fixed 10 s left it nothing
+/// with `-t 10` or less, so every page failed as a timeout.
+fn goto_timeout(timeout: Duration) -> Duration {
+    (timeout / 2).max(Duration::from_secs(10).min(timeout * 3 / 4))
+}
+
 /// Property set on the open document right before a navigation; only the
 /// document that replaces it lacks it.
 const NAVIGATION_MARK: &str = "__ams_previous_document";
@@ -891,7 +899,7 @@ impl BrowserManager {
             // chromiumoxide's goto() waits for the CDP Page.navigate response, which some
             // sites (e.g. Astro View Transitions, aggressive keep-alive) never send back
             // cleanly. We treat a goto timeout as a soft failure and check readyState next.
-            let goto_timeout = Duration::from_secs((timeout_secs / 2).max(10));
+            let goto_timeout = goto_timeout(timeout);
             // Mark the document that is open now. After a goto timeout the
             // navigation may still be in flight and the document that is
             // still open says `complete`: without the mark the poll below
@@ -905,6 +913,7 @@ impl BrowserManager {
                 page.evaluate(format!("window.{NAVIGATION_MARK} = true")),
             )
             .await;
+            let started = tokio::time::Instant::now();
             let goto_result = tokio::time::timeout(goto_timeout, page.goto(url)).await;
             let goto_timed_out = goto_result.is_err();
 
@@ -935,7 +944,8 @@ impl BrowserManager {
             }
 
             // Step 2: poll document.readyState until interactive/complete or timeout.
-            let remaining = timeout.saturating_sub(goto_timeout);
+            // What goto() did not use of the page timeout is left for the poll.
+            let remaining = timeout.saturating_sub(started.elapsed());
             let dom_ready = tokio::time::timeout(remaining, async {
                 loop {
                     let probe = if goto_timed_out {
@@ -1461,6 +1471,19 @@ mod tests {
         assert!(!opts.disable_images);
         assert_eq!(opts.window_size, (1920, 1080));
         assert_eq!(opts.timeout_secs, 30);
+    }
+
+    /// `goto()` always leaves time for the readyState check, also with a
+    /// short `-t`; from 20 s on it gets half of the page timeout.
+    #[test]
+    fn goto_leaves_time_for_the_ready_state_check() {
+        for secs in 1..=120 {
+            let timeout = Duration::from_secs(secs);
+            assert!(goto_timeout(timeout) <= timeout * 3 / 4, "{secs} s");
+        }
+        for (secs, goto) in [(15, 10), (20, 10), (30, 15), (60, 30)] {
+            assert_eq!(goto_timeout(Duration::from_secs(secs)).as_secs(), goto);
+        }
     }
 
     #[test]

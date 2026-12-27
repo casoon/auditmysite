@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::audit::report::AuditReport;
 
 #[derive(Debug, Deserialize, Default, Clone)]
+#[serde(deny_unknown_fields)]
 pub struct BudgetConfig {
     /// Maximum LCP in milliseconds (good: ≤ 2500)
     pub max_lcp_ms: Option<f64>,

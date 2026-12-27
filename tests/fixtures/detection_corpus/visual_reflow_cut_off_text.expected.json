@@ -1,0 +1,6 @@
+{
+  "case": "visual_reflow_cut_off_text",
+  "expectations": [
+    { "rule_id": "css-overflow-hidden", "selector": "p#promo-text", "verdict": "violation", "occurrences": 1 }
+  ]
+}

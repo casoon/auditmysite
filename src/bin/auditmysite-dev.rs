@@ -45,7 +45,8 @@ async fn main() {
         matches.value_source("session") == Some(clap::parser::ValueSource::CommandLine);
     app::setup_logging(&args);
 
-    let config = auditmysite::cli::Config::load();
+    let config =
+        auditmysite::cli::Config::load_checked().unwrap_or_else(|e| app::exit_with_error(&e));
     if let Some(ref cfg) = config {
         cfg.apply_to_args_with_sources(&mut args, interactive_from_cli);
     }

@@ -355,8 +355,13 @@ fn cli_output_dispatchers_validate_before_choosing_a_format() {
 fn the_cache_hit_path_emits_through_the_validating_dispatcher() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let text = production_part(&fs::read_to_string(root.join("src/cli/runners.rs")).unwrap());
-    let start = text.find("Cache hit:").expect("cache-hit branch");
-    let branch = &text[start..start + text[start..].find("return Ok(RunOutcome").unwrap()];
+    let part = |from: &str, to: &str| {
+        let start = text.find(from).unwrap_or_else(|| panic!("{from} moved"));
+        text[start..start + text[start..].find(to).unwrap()].to_string()
+    };
+    let hit = part("Cache hit:", "Err(CacheMiss");
+    assert!(hit.contains("return emit_replayed("));
+    let branch = hit + &part("fn emit_replayed(", "\n}\n");
     assert!(branch.contains("output_single_report("));
     for direct in [
         "UnifiedReport",

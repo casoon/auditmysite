@@ -1144,15 +1144,10 @@ fn collect(
     if let Some(sr) = screen_reader {
         let localized = std::sync::Arc::new(sr.localized_texts.clone());
         for issue in &sr.issues {
-            let check = issue
-                .wcag_criterion
-                .as_deref()
-                .map(|c| format!("wcag_{}", c.replace('.', "_")))
-                .unwrap_or_else(|| "reading_sequence".to_string());
             let mut c = Collected::new(
                 D::ScreenReader,
-                "screen_reader",
-                check,
+                SCREEN_READER_SOURCE,
+                screen_reader_check(issue),
                 severity_from(&issue.severity),
                 issue.message.clone(),
                 FindingScoring::new("risk", E::Risk),
@@ -1175,6 +1170,26 @@ fn collect(
     }
 
     out
+}
+
+const SCREEN_READER_SOURCE: &str = "screen_reader";
+
+/// The check a screen-reader issue is reported under.
+fn screen_reader_check(issue: &crate::screen_reader::SrAuditIssue) -> String {
+    issue
+        .wcag_criterion
+        .as_deref()
+        .map(|c| format!("wcag_{}", c.replace('.', "_")))
+        .unwrap_or_else(|| "reading_sequence".to_string())
+}
+
+/// Whether `finding` is the one that represents `issue`.
+pub(super) fn represents_screen_reader_issue(
+    finding: &NormalizedFinding,
+    issue: &crate::screen_reader::SrAuditIssue,
+) -> bool {
+    finding.contract.source == SCREEN_READER_SOURCE
+        && finding.contract.check == screen_reader_check(issue)
 }
 
 /// The cause a journey finding confirms: the WCAG rule's register id, which
@@ -1412,6 +1427,7 @@ fn group_finding(group: Vec<Collected>, max_occurrences: usize) -> NormalizedFin
         origin: Default::default(),
         providers: Vec::new(),
         observed_roles: Default::default(),
+        urgent_occurrences: None,
     }
 }
 

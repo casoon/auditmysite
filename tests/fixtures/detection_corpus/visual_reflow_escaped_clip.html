@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absolutely positioned box outside its clipping parent</title>
+<style>
+  body { margin: 0; color: #111111; background: #ffffff; }
+  /* #clip does not contain #note: it is not its containing block. */
+  #clip { overflow: hidden; width: 100%; height: 40px; }
+  #note { position: absolute; left: 0; width: 600px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#main" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Skip to main content</a>
+  <p>Shop</p>
+  <nav aria-label="Main"><a href="#main" aria-current="page" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>Delivery</h1>
+  <div id="clip"><div id="note"><p>Delivery within five working days to every address.</p></div></div>
+  <p style="margin-top: 60px">Orders are shipped on weekdays.</p>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

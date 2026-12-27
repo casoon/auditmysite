@@ -78,6 +78,10 @@ pub fn aggregate_batch_findings(
                     for (role, count) in &finding.observed_roles {
                         *entry.observed_roles.entry(role.clone()).or_insert(0) += count;
                     }
+                    entry.urgent_occurrences = entry
+                        .urgent_occurrences
+                        .zip(finding.urgent_occurrences)
+                        .map(|(a, b)| a + b);
                     if !urls.contains(&report.url) {
                         urls.push(report.url.clone());
                     }

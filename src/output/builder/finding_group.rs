@@ -241,6 +241,7 @@ mod fallback_tests {
             origin: Default::default(),
             providers: Default::default(),
             observed_roles: Default::default(),
+            urgent_occurrences: None,
             id: String::new(),
             patterns: Vec::new(),
             pattern_count: 0,

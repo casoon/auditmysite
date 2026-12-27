@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use tracing::info;
 
 use super::args::{Args, InteractiveMode, ModuleChoice, OutputFormat, WcagLevel};
+use crate::error::{AuditError, Result};
 
 /// The `[budgets]` section; it lives with the evaluation in `audit::budget`.
 pub use crate::audit::budget::BudgetConfig;
@@ -15,6 +16,7 @@ const CONFIG_FILENAME: &str = "auditmysite.toml";
 
 /// Configuration file structure
 #[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
     pub audit: AuditConfig,
@@ -28,7 +30,9 @@ pub struct Config {
     pub thresholds: ThresholdsConfig,
     #[serde(default)]
     pub verdict: VerdictConfig,
-    #[serde(default)]
+    /// `[budgets]`; the documentation called it `[budget]` up to 2.5.2, so
+    /// that name is read as well.
+    #[serde(default, alias = "budget")]
     pub budgets: BudgetConfig,
     #[serde(default)]
     pub interactive: InteractiveConfig,
@@ -36,6 +40,7 @@ pub struct Config {
 
 /// Accessibility-Journey-Layer configuration.
 #[derive(Debug, Deserialize, Default, Clone)]
+#[serde(deny_unknown_fields)]
 pub struct InteractiveConfig {
     /// `"off"`, `"basic"`, or `"full"`. CLI default is `"full"`.
     pub mode: Option<String>,
@@ -45,6 +50,7 @@ pub struct InteractiveConfig {
 }
 
 #[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct AuditConfig {
     /// WCAG level: "a", "aa", or "aaa"
     pub level: Option<String>,
@@ -66,6 +72,7 @@ pub struct AuditConfig {
 }
 
 #[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct OutputConfig {
     /// Default output format: "table", "json", or "pdf"
     pub format: Option<String>,
@@ -74,6 +81,7 @@ pub struct OutputConfig {
 }
 
 #[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct ModulesConfig {
     /// Enable performance analysis
     pub performance: Option<bool>,
@@ -86,6 +94,7 @@ pub struct ModulesConfig {
 }
 
 #[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct RulesConfig {
     /// List of rule IDs to ignore
     pub ignore: Option<Vec<String>>,
@@ -98,6 +107,7 @@ pub struct RulesConfig {
 }
 
 #[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct ThresholdsConfig {
     /// Minimum score to pass (exit code 0)
     pub min_score: Option<f64>,
@@ -105,6 +115,7 @@ pub struct ThresholdsConfig {
 
 /// CI verdict thresholds (`[verdict]` in auditmysite.toml).
 #[derive(Debug, Deserialize, Clone, Default)]
+#[serde(deny_unknown_fields)]
 pub struct VerdictConfig {
     /// Fail if any WCAG Level A/AA violations with High/Critical severity exist. Default: true.
     pub fail_on_legal_flags: Option<bool>,
@@ -136,19 +147,61 @@ impl VerdictConfig {
 
 impl Config {
     /// Load config from `auditmysite.toml`, searching up from the current directory.
-    /// Returns `None` if no config file is found.
+    /// Returns `None` if no config file is found or the file cannot be used;
+    /// [`Config::load_checked`] tells the two apart.
     pub fn load() -> Option<Self> {
-        let path = find_config_file()?;
-        info!("Loading config from: {}", path.display());
+        Self::load_checked().unwrap_or_else(|e| {
+            tracing::warn!("{e}");
+            None
+        })
+    }
 
-        let content = std::fs::read_to_string(&path).ok()?;
-        match toml::from_str::<Config>(&content) {
-            Ok(config) => Some(config),
-            Err(e) => {
-                tracing::warn!("Failed to parse {}: {}", path.display(), e);
-                None
+    /// Load config from `auditmysite.toml`, searching up from the current directory.
+    /// `Ok(None)` when there is no config file. A file that cannot be read,
+    /// does not parse, names an unknown key or holds an invalid value is an
+    /// error: it may carry the `[verdict]` thresholds of a CI gate, and a run
+    /// without them would pass pages the gate is meant to stop.
+    pub fn load_checked() -> Result<Option<Self>> {
+        let Some(path) = find_config_file() else {
+            return Ok(None);
+        };
+        info!("Loading config from: {}", path.display());
+        std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|content| Self::parse(&content))
+            .map(Some)
+            .map_err(|e| AuditError::ConfigError(format!("cannot use {}: {e}", path.display())))
+    }
+
+    fn parse(content: &str) -> std::result::Result<Self, String> {
+        let config: Self = toml::from_str(content).map_err(|e| e.to_string())?;
+        for (key, value, allowed) in [
+            (
+                "[audit] level",
+                &config.audit.level,
+                &["a", "aa", "aaa"][..],
+            ),
+            (
+                "[output] format",
+                &config.output.format,
+                &["json", "pdf", "table"][..],
+            ),
+            (
+                "[interactive] mode",
+                &config.interactive.mode,
+                &["off", "basic", "full"][..],
+            ),
+        ] {
+            if let Some(value) = value {
+                if !allowed.contains(&value.to_lowercase().as_str()) {
+                    return Err(format!(
+                        "{key} is \"{value}\", expected one of: {}",
+                        allowed.join(", ")
+                    ));
+                }
             }
         }
+        Ok(config)
     }
 
     /// Apply config file defaults to CLI args.
@@ -386,6 +439,33 @@ mode = "off"
         config.apply_to_args_with_sources(&mut args, true);
 
         assert_eq!(args.interactive, InteractiveMode::Full);
+    }
+
+    /// A gate threshold of the wrong type, a misspelt key or section and an
+    /// invalid value are errors, not a run without the gate.
+    #[test]
+    fn an_unusable_config_is_an_error() {
+        for (toml, names) in [
+            ("[verdict]\nfail_below_score = \"90\"\n", "fail_below_score"),
+            ("[verdict]\nfail_below_scroe = 90\n", "fail_below_scroe"),
+            ("[verdicts]\nfail_below_score = 90\n", "verdicts"),
+            ("[budgets]\nmax_lcp = 2500\n", "max_lcp"),
+            ("[audit]\nlevel = \"aaaa\"\n", "[audit] level"),
+            ("[output]\nformat = \"html\"\n", "[output] format"),
+            ("[interactive]\nmode = \"on\"\n", "[interactive] mode"),
+        ] {
+            let error = Config::parse(toml).expect_err(toml);
+            assert!(error.contains(names), "{toml}: {error}");
+        }
+    }
+
+    /// The section is `[budgets]`; `[budget]`, as the docs called it, works too.
+    #[test]
+    fn both_budget_section_names_are_read() {
+        for section in ["budgets", "budget"] {
+            let config = Config::parse(&format!("[{section}]\nmax_lcp_ms = 2500.0\n")).unwrap();
+            assert_eq!(config.budgets.max_lcp_ms, Some(2500.0), "{section}");
+        }
     }
 
     #[test]
