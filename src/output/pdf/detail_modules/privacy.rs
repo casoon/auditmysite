@@ -456,7 +456,7 @@ mod tests {
     fn unmeasured_checks_read_not_measured_never_nothing_found() {
         let rows = check_rows(&fixtures::partial(), &i18n("en"));
         assert_eq!(rows[0][1], "Not measured");
-        assert_eq!(rows[1][1], "Nothing found");
+        assert_eq!(rows[1][1], "No indicator");
         let rows = check_rows(&fixtures::not_measured(), &i18n("en"));
         assert!(rows.iter().all(|r| r[1] == "Not measured"));
     }

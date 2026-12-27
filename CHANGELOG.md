@@ -38,6 +38,7 @@ and verification for each change is in the
 - **Audit:** a page answered with HTTP 5xx fails its audit instead of being scored; the error page of a site that was down could score 100 and pass.
 - **Audit:** a rule reporting one high and several milder occurrences no longer ends the audit with a `semantic_score_cap` contract error.
 - **Accessibility:** the reflow check (1.4.10) no longer reports closed off-canvas menus, slides inside a clipping carousel, or pages with `overflow-x: hidden` as horizontal scrolling. On a page that cannot scroll sideways it reports visible text the edge cuts off.
+- **Report:** a privacy check without a finding reads "No indicator" instead of "Nothing found", which read as "no links found" for the check of the privacy policy and imprint links (#872).
 - **Baseline:** screen-reader findings recorded in the baseline no longer fail the run through the legal flag.
 
 ## [2.5.2] - 2026-12-20
