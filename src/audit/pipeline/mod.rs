@@ -423,11 +423,8 @@ pub async fn audit_page(
     let mut consent_result = handle_post_navigation(page, config.dismiss_consent).await;
     let desktop_stability =
         wait_for_page_stability(page, "desktop", config.stability_budget_ms).await;
-    if let Some(reason) = crate::audit::access_block::detect(page).await {
-        return Err(crate::error::AuditError::AccessBlocked {
-            url: url.to_string(),
-            reason,
-        });
+    if let Some(not_content) = crate::audit::access_block::detect(page).await {
+        return Err(not_content.into_error(url));
     }
     let consent_privacy = Some(build_consent_privacy_snapshot(
         consent_cookies_before,
@@ -812,17 +809,14 @@ pub async fn audit_page(
     }
     // Second look at the status, in case the early check could not read the
     // page (see `access_block::detect`).
-    if let Some(reason) = crate::audit::access_block::blocking_status(
+    if let Some(not_content) = crate::audit::access_block::classify_status(
         report
             .accessibility
             .execution
             .navigation
             .main_document_status,
     ) {
-        return Err(crate::error::AuditError::AccessBlocked {
-            url: url.to_string(),
-            reason,
-        });
+        return Err(not_content.into_error(url));
     }
     report.accessibility.execution.navigation.stability = vec![desktop_stability, mobile_stability];
     page_collection.record(

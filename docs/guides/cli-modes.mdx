@@ -121,7 +121,7 @@ page.
 | `0` | Pass |
 | `1` | Warn |
 | `2` | Fail |
-| `3` | Technical error (browser, timeout, arguments, writing files) |
+| `3` | Technical error (browser, timeout, arguments, configuration file, no URL to audit, writing files) |
 
 `--report-mode` returns `0` whenever the requested report files were written, whatever the
 verdict. The verdict itself still appears in the terminal, JSON and PDF.
@@ -129,7 +129,8 @@ verdict. The verdict itself still appears in the terminal, JSON and PDF.
 ## Configuration file
 
 An optional `auditmysite.toml` in the working directory holds `[audit]`, `[rules]`,
-`[interactive]`, `[thresholds]` and `[budget]` sections, for example:
+`[interactive]`, `[output]`, `[modules]`, `[thresholds]`, `[verdict]` and `[budgets]` sections, for
+example:
 
 ```toml
 [rules]
@@ -139,3 +140,6 @@ disabled = ["heading-order"]
 mode = "full"             # off | basic | full
 journey_budget_ms = 8000
 ```
+
+A file that does not parse, names an unknown key or holds an invalid value ends the run with exit
+code `3`, so a typo in `[verdict]` cannot switch a CI gate off.

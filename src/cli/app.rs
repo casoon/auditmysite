@@ -32,14 +32,17 @@ pub(crate) async fn run_and_exit(
         // below still exit non-zero.
         Ok(_) if report_mode => 0,
         Ok(verdict) => verdict.exit_code(),
-        Err(e) => {
-            error!("{}", e);
-            eprintln!("{} {}", "Error:".red().bold(), e);
-            3
-        }
+        Err(e) => exit_with_error(&e),
     };
 
     std::process::exit(exit_code);
+}
+
+/// Reports a technical error and exits with its code (3).
+pub(crate) fn exit_with_error(e: &AuditError) -> ! {
+    error!("{}", e);
+    eprintln!("{} {}", "Error:".red().bold(), e);
+    std::process::exit(3)
 }
 
 async fn shutdown_signal() -> String {

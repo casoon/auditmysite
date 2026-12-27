@@ -755,13 +755,21 @@ by a data table, image or other 2D content is excepted by the criterion and
 passes; a layout table (role=presentation/none) is not excepted. Overflowing
 text without a wider element box (an unbroken string) still fails. A page
 whose only wide content is such 2D content (visual_no_text: one image) has
-nothing the criterion applies to."""
-positive = ["visual_reflow_fixed_width"]
-negative = ["visual_reflow_ok"]
+nothing the criterion applies to.
+
+Content the reader never has to scroll to does not fail the page: a closed
+off-canvas panel (visibility: hidden) and slides inside a box that clips
+them and fits itself. A box only clips what it contains: an absolutely
+positioned element whose containing block lies outside it still widens the
+page. A page with overflow-x: hidden cannot be scrolled sideways; there the
+loss of content fails it, i.e. visible text the right edge cuts off. Text
+that starts beyond the edge (the next slide) is not cut off."""
+positive = ["visual_reflow_fixed_width", "visual_reflow_cut_off_text", "visual_reflow_escaped_clip"]
+negative = ["visual_reflow_ok", "visual_reflow_offcanvas", "visual_reflow_clipped_slides"]
 not_applicable = ["visual_no_text"]
 
 [rule.variants]
-visibility = { not_relevant = "An element that is not rendered has no box and cannot widen the document; only rendered geometry is measured." }
+visibility = { cases = ["visual_reflow_offcanvas", "visual_reflow_clipped_slides"] }
 native_vs_aria = { not_relevant = "The 2D exception keys on native table/img/video as well as role table/grid/img; no separate decision path." }
 alternative_labels = { not_relevant = "Reflow does not depend on names or labels." }
 frames_shadow_dom = { not_relevant = "Content of a frame scrolls inside the frame; only the top document's scroll width is the page's reflow." }
@@ -785,6 +793,34 @@ change = "drop the 2D-content exception"
 find = "if (el.closest(TWO_D)) {"
 replace = "if (false) {"
 killed_by = "corpus:visual_reflow_ok"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/find_overflow.js"
+change = "treat a page that cannot scroll like one that can"
+find = "if (cannotScroll) {"
+replace = "if (false) {"
+killed_by = "corpus:visual_reflow_cut_off_text"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/find_overflow.js"
+change = "report invisible elements"
+find = "if (!visible(el)) {"
+replace = "if (false) {"
+killed_by = "corpus:visual_reflow_clipped_slides"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/find_overflow.js"
+change = "report elements a fitting box clips"
+find = "if (clipped(el.parentElement, getComputedStyle(el).position)) continue;"
+replace = ""
+killed_by = "corpus:visual_reflow_clipped_slides"
+
+[[rule.test_strength.mutations]]
+target = "src/wcag/rules/js/find_overflow.js"
+change = "clip an absolutely positioned element at any ancestor"
+find = "if (position === 'absolute' && s.position === 'static' && s.transform === 'none') continue;"
+replace = ""
+killed_by = "corpus:visual_reflow_escaped_clip"
 
 [[rule]]
 id = "text-spacing/clipped"

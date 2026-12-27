@@ -226,24 +226,25 @@ impl NormalizedReport {
             "occurrence_counts".into(),
             "counts must match WCAG occurrences".into(),
         );
-        let level_a_urgent = self
-            .findings
-            .iter()
-            .filter(|f| {
-                f.category() == "wcag"
-                    && f.wcag_level == "A"
-                    && matches!(
-                        f.severity,
-                        crate::taxonomy::Severity::Critical | crate::taxonomy::Severity::High
-                    )
-            })
-            .map(|f| f.occurrence_count)
-            .fold(0usize, usize::saturating_add);
-        let limit = super::scoring::semantic_cap(
-            occurrence_counts[0],
-            occurrence_counts[0].saturating_add(occurrence_counts[1]),
-            level_a_urgent,
-        );
+        // The scorer counts the urgent occurrences, not every occurrence of a
+        // finding whose highest severity is urgent: one High next to four
+        // Medium of the same rule is one. Where a finding does not carry the
+        // count, at least the occurrence that set its severity is urgent.
+        let urgent = |level_a_only: bool| {
+            self.findings
+                .iter()
+                .filter(|f| {
+                    f.category() == "wcag"
+                        && (!level_a_only || f.wcag_level == "A")
+                        && matches!(
+                            f.severity,
+                            crate::taxonomy::Severity::Critical | crate::taxonomy::Severity::High
+                        )
+                })
+                .map(|f| f.urgent_occurrences.unwrap_or(1))
+                .fold(0usize, usize::saturating_add)
+        };
+        let limit = super::scoring::semantic_cap(occurrence_counts[0], urgent(false), urgent(true));
         check(
             self.score as f32 <= limit,
             "semantic_score_cap",
@@ -1078,6 +1079,43 @@ mod tests {
             Ok(_) => Vec::new(),
             Err(error) => error.violations.iter().map(|v| v.code).collect(),
         }
+    }
+
+    /// The scorer caps at 92 from five urgent occurrences on. A rule that
+    /// reports one High and four Medium has one, so its page may score higher
+    /// and must not be refused (it ended as a technical error).
+    #[test]
+    fn milder_occurrences_of_a_high_finding_do_not_bind_the_cap() {
+        let report = |severities: [crate::taxonomy::Severity; 5]| {
+            let mut results = crate::wcag::WcagResults::new();
+            for (index, severity) in severities.into_iter().enumerate() {
+                results.add_violation(
+                    crate::wcag::Violation::new(
+                        "4.1.3",
+                        "Status Messages",
+                        crate::model::WcagLevel::AA,
+                        severity,
+                        "message",
+                        format!("node-{index}"),
+                    )
+                    .with_rule_id("status/live-overridden")
+                    .with_selector(format!("#status-{index}")),
+                );
+            }
+            let mut report = report_with_journeys("full", &["form_error_submit"]);
+            report.accessibility.score =
+                crate::audit::AccessibilityScorer::calculate_score(&results.violations);
+            report.accessibility.wcag_results = results;
+            report
+        };
+        use crate::taxonomy::Severity::{High, Medium};
+        let mixed = report([High, Medium, Medium, Medium, Medium]);
+        assert!(mixed.accessibility.score > 92.0);
+        assert_eq!(violation_codes(&mixed), Vec::<&str>::new());
+
+        let all_high = report([High; 5]);
+        assert!(all_high.accessibility.score <= 92.0);
+        assert_eq!(violation_codes(&all_high), Vec::<&str>::new());
     }
 
     /// `--interactive full --allow-state-changes` without the experimental

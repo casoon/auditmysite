@@ -45,6 +45,79 @@ fn unsupported_extra_check_combinations_exit_with_a_reason() {
     }
 }
 
+/// Nothing to audit is a technical error (3), also under `--report-mode`,
+/// which only turns a verdict into 0 when a report was written.
+#[test]
+fn an_empty_url_selection_exits_3() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("empty.txt"), "\n").unwrap();
+    std::fs::write(dir.path().join("urls.txt"), "http://127.0.0.1:9/a\n").unwrap();
+    let cases: [(&[&str], &str); 2] = [
+        (&["--url-file", "empty.txt"], "no URLs found to audit"),
+        (
+            &["--url-file", "urls.txt", "--include-path", "/shop/*"],
+            "matches --include-path/--exclude-path",
+        ),
+    ];
+    for (argv, reason) in cases {
+        let out = binary(dir.path())
+            .args(argv)
+            .args(["-q", "--report-mode", "-f", "json", "-o", "out.json"])
+            .output()
+            .expect("binary runs");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(3), "{argv:?}: {stderr}");
+        assert!(stderr.contains(reason), "{argv:?}: {stderr}");
+    }
+}
+
+/// A config file that cannot be used stops the run before the audit: its
+/// `[verdict]` thresholds are a CI gate, and a run without them passes.
+#[test]
+fn an_unusable_config_file_exits_3() {
+    let dir = tempfile::tempdir().unwrap();
+    for (toml, reason) in [
+        ("[verdict]\nfail_below_score = \"90\"\n", "fail_below_score"),
+        ("[verdict]\nfail_below_scroe = 90\n", "fail_below_scroe"),
+    ] {
+        std::fs::write(dir.path().join("auditmysite.toml"), toml).unwrap();
+        let out = binary(dir.path())
+            .args(["http://127.0.0.1:9/", "-q"])
+            .output()
+            .expect("binary runs");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(3), "{toml}: {stderr}");
+        assert!(
+            stderr.contains("auditmysite.toml") && stderr.contains(reason),
+            "{toml}: {stderr}"
+        );
+    }
+}
+
+/// A server error is a failed audit, not a page with a score: the error page
+/// of a site that is down scored 100 and passed.
+#[test]
+#[ignore = "needs Chrome"]
+fn a_server_error_is_not_audited() {
+    use common::routing_server::{serve_routes, Route, Transport};
+    let html = "<!DOCTYPE html><html lang=\"en\"><head><title>Error</title></head>\
+                <body><main><h1>Internal Server Error</h1></main></body></html>";
+    let server = serve_routes(vec![Route::new("/", 500, html)], Transport::Http);
+    let dir = tempfile::tempdir().unwrap();
+    let mut command = binary(dir.path());
+    command
+        .arg(format!("{}/", server.url))
+        .args(["-q", "-f", "json", "-o", "out.json"]);
+    if std::env::var("CI").is_ok() {
+        command.arg("--no-sandbox");
+    }
+    let out = command.output().expect("binary runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(3), "{stderr}");
+    assert!(stderr.contains("HTTP 500"), "{stderr}");
+    assert!(!dir.path().join("out.json").exists());
+}
+
 /// A batch in which every URL fails exits with the FAIL code (2) and carries
 /// no score of 0, only the counts.
 #[test]
