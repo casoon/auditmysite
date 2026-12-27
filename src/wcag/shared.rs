@@ -21,7 +21,7 @@ use a11y_report::{Finding, NotRun, Outcome};
 use a11y_rules::Locale;
 
 use crate::accessibility::{CdpDocument, ProbeNote, ProbeSelection};
-use crate::wcag::types::{RuleRun, Violation, WcagResults};
+use crate::wcag::types::{Evidence, RuleRun, Violation, WcagResults};
 use crate::wcag::RuleFilterConfig;
 use crate::wcag::WcagLevel;
 
@@ -1312,7 +1312,7 @@ fn to_violation(
     if let Some(snippet) = &finding.snippet {
         violation = violation.with_html_snippet(snippet.clone());
     }
-    violation.evidence = finding.evidence.clone();
+    violation.evidence = sheet_evidence(&finding.evidence);
     // A selector that several elements share (`a`) does not say which one is
     // meant. The element's excerpt and its ancestor path do, and they tell
     // the examples of a finding apart (#1211).
@@ -1321,12 +1321,37 @@ fn to_violation(
             violation.html_snippet = Some(element_excerpt(n));
         }
         violation.evidence.push(
-            crate::wcag::types::Evidence::new("ax_tree")
+            Evidence::new("ax_tree")
                 .with_field("dom_path")
                 .with_value(element_path(n)),
         );
     }
     violation
+}
+
+/// The evidence of a finding, with `declared_at` (`source:line:column`) reduced
+/// to the source. The rules count lines in the text they are given, and for a
+/// live page that is the browser's own rewriting of the sheet
+/// (`fetch_stylesheets`): the place exists in no file (#1419). Each sheet is
+/// named once.
+fn sheet_evidence(evidence: &[Evidence]) -> Vec<Evidence> {
+    let mut out: Vec<Evidence> = Vec::with_capacity(evidence.len());
+    for e in evidence {
+        let mut e = e.clone();
+        if e.field.as_deref() == Some("declared_at") {
+            e.value = e.value.map(|place| {
+                place
+                    .rsplitn(3, ':')
+                    .nth(2)
+                    .map_or(place.clone(), str::to_string)
+            });
+            if out.contains(&e) {
+                continue;
+            }
+        }
+        out.push(e);
+    }
+    out
 }
 
 /// Vermerk für eine geteilte Kennung, die auditmysite noch nicht führt.
@@ -1674,6 +1699,44 @@ mod tests {
             .iter()
             .filter(|v| v.rule_id.as_deref() == Some(id))
             .collect()
+    }
+
+    /// #1419: the evidence names the sheet, without the line and column of the
+    /// text the browser wrote, and names each sheet once.
+    #[test]
+    fn stylesheet_evidence_names_the_sheet_without_a_place() {
+        let doc = build_document(
+            &seite_mit_koerper(vec![knoten(
+                4,
+                "a",
+                &["href", "/"],
+                vec![text(5, "Home page")],
+            )]),
+            &AXTree::new(),
+        )
+        .unwrap();
+        let sheet = |source: &str, css: &str| {
+            let mut sheet = stylesheet_parse::parse_stylesheet(css);
+            sheet.source = Some(source.to_string());
+            sheet
+        };
+        let sheets = [
+            sheet(
+                "https://x.test:8080/app.css",
+                "a:focus { outline: none; }\nbutton:focus { outline: none; }",
+            ),
+            sheet("<style> 1", "input:focus { outline: none; }"),
+        ];
+        let r = run_shared_rules_with_stylesheets(&doc, "en", &sheets);
+        let found = unter(&r.violations, "focus/outline-removed");
+        assert_eq!(found.len(), 1, "{:?}", r.violations);
+        let places: Vec<_> = found[0]
+            .evidence
+            .iter()
+            .filter(|e| e.field.as_deref() == Some("declared_at"))
+            .filter_map(|e| e.value.as_deref())
+            .collect();
+        assert_eq!(places, ["https://x.test:8080/app.css", "<style> 1"]);
     }
 
     /// #1211: Ein Selektor, den mehrere Elemente tragen (`a`), sagt nicht, welches
