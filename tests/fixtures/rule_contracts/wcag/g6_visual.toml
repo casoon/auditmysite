@@ -32,9 +32,13 @@ under contrast/text-undetermined (casoon/barrierlab#262). Under opacity below
 state-dependent mark as evidence (casoon/barrierlab#261). Text in
 a shadow root or a frame is part of the page. A viewport-specific colour
 counts in the viewport where it applies; a colour set by script after load
-counts as rendered. When the background cannot be resolved (gradient,
-background-clip:text, covered by an overlay) the rule does not guess: that
-is contrast/text-undetermined, never a pass or fail here.
+counts as rendered. Over a gradient the
+part the text lies on counts, and glyphs filled by a gradient
+(background-clip:text, transparent colour) are measured with its colours
+against what lies behind (#1420). When the colours cannot be resolved (text
+that crosses from a passing to a failing part, covered by an overlay) the
+rule does not guess: that is contrast/text-undetermined, never a pass or fail
+here.
 
 When the page declares a dark colour scheme (@media (prefers-color-scheme:
 dark), a color-scheme naming dark) it is measured a second time with
@@ -44,8 +48,8 @@ Text that passes on the default render but fails under the dark scheme (and
 the reverse) is judged per scheme; a failure that is identical in both
 schemes (same element, same colours) is one finding, not two. Only confirmed
 failures of the top document are carried over from the dark render."""
-positive = ["low_contrast_text", "contrast_shadow_and_inline", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_thresholds", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_sampled_short_labels"]
-negative = ["visual_contrast_thresholds", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_covered", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_sampled_short_labels"]
+positive = ["low_contrast_text", "contrast_shadow_and_inline", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_thresholds", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_sampled_short_labels", "contrast_gradient_position"]
+negative = ["visual_contrast_thresholds", "text_fill_color_contrast", "gradient_text_contrast", "visual_contrast_covered", "visual_contrast_frame", "contrast_dark_scheme", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_sampled_short_labels", "contrast_gradient_position"]
 not_applicable = ["visual_no_text"]
 
 [rule.variants]
@@ -107,6 +111,20 @@ find = "page.evaluate(TEXT_INK_SHOW_JS)"
 replace = "page.evaluate(\"0\")"
 killed_by = "corpus:contrast_sampled_short_labels"
 
+[[rule.test_strength.mutations]]
+target = "src/accessibility/dom_document/snapshot.rs"
+change = "host: a background clipped to the text counts as the surface behind it"
+find = "    if on_text == 0 {\n        TextClip::No"
+replace = "    if on_text < 99 {\n        TextClip::No"
+killed_by = "lib:a_background_clipped_to_the_text_is_no_surface_behind_it"
+
+[[rule.test_strength.mutations]]
+target = "src/accessibility/dom_document/passes.rs"
+change = "host: judge a text over a gradient by its stops, wherever the text lies"
+find = "            entry.color_pairs = Some(pairs);"
+replace = "            let _ = (entry, pairs);"
+killed_by = "corpus:contrast_gradient_position"
+
 [[rule]]
 id = "contrast/text-undetermined"
 errored = ["error_dom_too_deep"]
@@ -119,8 +137,9 @@ capabilities = ["dom", "computed_style", "geometry"]
 applicability = "Elements carrying rendered, visible text whose foreground or background colour cannot be resolved, or whose centre is covered by a foreign fixed or sticky element."
 expectation = """
 Reports a review (UNTESTED) instead of a pass or fail when the contrast cannot
-be measured: glyphs painted transparent over a gradient (background-clip:
-text), no resolvable colour, text below the threshold inside an aria-hidden
+be measured: text that crosses from a passing to a failing part of a gradient
+or has exactly the colour of the pixels behind it, glyphs filled by an image,
+no resolvable colour, text below the threshold inside an aria-hidden
 svg illustration (decoration is exempt, information is not; #262), or the
 text covered by a fixed/sticky overlay
 such as a cookie banner (the overlay's own text is measurable and not
@@ -128,8 +147,8 @@ reported). Over an image or gradient that can be sampled, a median that
 passes with a 40th percentile that fails is a borderline review under this
 id as well. Text on a solid background never produces this finding. It is
 never a confirmed violation."""
-positive = ["gradient_text_contrast", "visual_contrast_covered", "contrast_svg_text_backdrop"]
-negative = ["visual_contrast_thresholds", "visual_contrast_covered", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop"]
+positive = ["contrast_gradient_position", "visual_contrast_covered", "contrast_svg_text_backdrop"]
+negative = ["visual_contrast_thresholds", "visual_contrast_covered", "contrast_overlay_over_image", "contrast_unpainted_sibling", "contrast_svg_text_backdrop", "contrast_gradient_position", "gradient_text_contrast"]
 not_applicable = ["visual_no_text"]
 
 [rule.variants]
@@ -162,6 +181,13 @@ change = "host: a fully transparent sibling with a background image still counts
 find = "            let own = !faded[i]\n                && values[i].as_ref().is_some_and(|v| {"
 replace = "            let own = values[i].as_ref().is_some_and(|v| {"
 killed_by = "lib:durchsichtige_ebenen_decken_den_text_nicht"
+
+[[rule.test_strength.mutations]]
+target = "src/accessibility/dom_document/passes.rs"
+change = "host: a pixel in the colour of the text no longer keeps the stops"
+find = "                if pair.0 == pair.1 {\n                    return None;\n                }\n"
+replace = ""
+killed_by = "lib:the_pixels_behind_the_text_decide_where_the_stops_disagree"
 
 [[rule]]
 id = "contrast/text-enhanced"

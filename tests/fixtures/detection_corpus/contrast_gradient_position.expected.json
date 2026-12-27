@@ -1,0 +1,97 @@
+{
+  "case": "contrast_gradient_position",
+  "expectations": [
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#dark-part",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#dark-part",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#pale-part",
+      "verdict": "violation",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#pale-part",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#crossing",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#crossing",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#same-colour",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#same-colour",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#fill-dark",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#fill-dark",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#fill-parent",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#fill-parent",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "span#fill-child",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "span#fill-child",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#fill-pale",
+      "verdict": "violation",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#fill-pale",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "p#fill-covered",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "selector": "p#fill-covered",
+      "verdict": "absent"
+    }
+  ]
+}

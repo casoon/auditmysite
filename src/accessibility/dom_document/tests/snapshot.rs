@@ -4,7 +4,8 @@ use a11y_dom::{Color, ColorPairs, ComputedStyle, Layout, Rect};
 use chromiumoxide::cdp::browser_protocol::dom_snapshot::CaptureSnapshotReturns;
 
 use crate::accessibility::dom_document::passes::{
-    backdrops_or_none, clip_around, sample_candidates, sample_from_image, MAX_SAMPLE_DEPTH,
+    clip_around, narrow_pairs, sample_candidates, sample_from_image, samples_or_none, Samples,
+    MAX_SAMPLE_DEPTH,
 };
 use crate::accessibility::dom_document::snapshot::{
     clip_path_hides, clip_rect_is_empty, color_pairs, parse_color, scroll_overflow, LayoutStyle,
@@ -689,6 +690,7 @@ fn abtastung_nur_fuer_unbestimmten_sichtbaren_text() {
         layout: None,
         finite_animation_s: None,
         color_pairs: None,
+        text_boxes: Vec::new(),
         fixed_or_sticky: false,
         overflow_clips: false,
     };
@@ -745,15 +747,17 @@ fn abtastung_nur_fuer_unbestimmten_sichtbaren_text() {
 async fn abtastung_ohne_ergebnis_bei_zeitueberschreitung_oder_fehler() {
     let haengt = tokio::time::timeout(
         std::time::Duration::from_millis(1),
-        std::future::pending::<Result<HashMap<i64, Vec<f64>>>>(),
+        std::future::pending::<Result<Samples>>(),
     )
     .await;
-    assert!(backdrops_or_none(haengt).is_empty());
-    let fehler: Result<HashMap<i64, Vec<f64>>> =
-        Err(AuditError::AXTreeExtractionFailed { reason: "x".into() });
-    assert!(backdrops_or_none(Ok(fehler)).is_empty());
-    let gut = HashMap::from([(1, vec![0.5])]);
-    assert_eq!(backdrops_or_none(Ok(Ok(gut.clone()))), gut);
+    assert_eq!(samples_or_none(haengt), Samples::default());
+    let fehler: Result<Samples> = Err(AuditError::AXTreeExtractionFailed { reason: "x".into() });
+    assert_eq!(samples_or_none(Ok(fehler)), Samples::default());
+    let gut = Samples {
+        luminances: HashMap::from([(1, vec![0.5])]),
+        ..Samples::default()
+    };
+    assert_eq!(samples_or_none(Ok(Ok(gut.clone()))), gut);
 }
 
 /// Die Abtastung liest das Foto im Ursprung des Zuschnitts: links schwarz,
@@ -847,6 +851,7 @@ fn visual_boxes_bilden_kaesten_mit_flags_und_filtern() {
         layout: None,
         finite_animation_s: None,
         color_pairs: None,
+        text_boxes: Vec::new(),
         fixed_or_sticky: false,
         overflow_clips: false,
     };
@@ -1225,4 +1230,156 @@ fn farben_werden_aus_chromes_schreibweise_gelesen() {
     );
     assert_eq!(parse_color("oklch(0.5 0.1 200)"), None);
     assert_eq!(parse_color("color(srgb 1 0 0)"), None);
+}
+
+const DARK_TO_PALE: &str =
+    "linear-gradient(to right, rgb(15, 23, 42) 60%, rgb(241, 245, 249) 100%)";
+
+fn opaque(r: u8, g: u8, b: u8) -> Color {
+    Color { r, g, b, a: 255 }
+}
+
+/// #1420: a background clipped to the text is the colour of transparent
+/// glyphs and no surface behind opaque ones.
+#[test]
+fn a_background_clipped_to_the_text_is_no_surface_behind_it() {
+    let white = opaque(255, 255, 255);
+    let clipped = |color: &'static str| {
+        farbwerte(&[
+            ("color", color),
+            ("display", "block"),
+            ("position", "static"),
+            (
+                "background-image",
+                "linear-gradient(to right, rgb(30, 58, 138), rgb(60, 88, 168))",
+            ),
+            ("background-clip", "text"),
+        ])
+    };
+
+    // Opaque text: the plain colours apply.
+    let values = [clipped("rgb(17, 17, 17)")];
+    assert_eq!(color_pairs(0, &values, values[0].as_ref(), &[-1]), None);
+
+    // Transparent text: stops and middle of the gradient on the canvas.
+    let values = [clipped("rgba(0, 0, 0, 0)")];
+    let p = color_pairs(0, &values, values[0].as_ref(), &[-1]).unwrap();
+    assert_eq!(
+        p.pairs,
+        [
+            (opaque(30, 58, 138), white),
+            (opaque(60, 88, 168), white),
+            (opaque(45, 73, 153), white),
+        ]
+    );
+
+    // The text of an inline child takes the fill of its parent, that of a
+    // block or of a child with its own surface is not determinable.
+    let child = |props: &[(&str, &str)]| {
+        let values = [clipped("rgba(0, 0, 0, 0)"), farbwerte(props)];
+        color_pairs(1, &values, values[1].as_ref(), &[-1, 0])
+            .unwrap()
+            .pairs
+            .len()
+    };
+    let transparent = ("color", "rgba(0, 0, 0, 0)");
+    let inline = ("display", "inline");
+    let in_flow = ("position", "static");
+    assert_eq!(child(&[transparent, inline, in_flow]), 3);
+    assert_eq!(child(&[transparent, ("display", "block"), in_flow]), 0);
+    assert_eq!(
+        child(&[
+            transparent,
+            inline,
+            in_flow,
+            ("background-color", "rgb(0, 0, 0)")
+        ]),
+        0
+    );
+
+    // Layers partly on the text, partly on the box, and a translucent text.
+    let mut mixed = clipped("rgb(17, 17, 17)");
+    let at = SNAPSHOT_STYLES
+        .iter()
+        .position(|p| *p == "background-clip")
+        .unwrap();
+    mixed.as_mut().unwrap().0[at] = Some("text, border-box".into());
+    let values = [mixed];
+    let p = color_pairs(0, &values, values[0].as_ref(), &[-1]).unwrap();
+    assert!(p.pairs.is_empty());
+    let values = [clipped("rgba(17, 17, 17, 0.5)")];
+    let p = color_pairs(0, &values, values[0].as_ref(), &[-1]).unwrap();
+    assert!(p.pairs.is_empty());
+}
+
+/// #1420: where the stops of a gradient disagree, the pixels in the box of the
+/// text decide. The picture: 60 columns dark, 20 pale, 20 in the text colour.
+#[test]
+fn the_pixels_behind_the_text_decide_where_the_stops_disagree() {
+    let (dark, pale, white) = (
+        opaque(15, 23, 42),
+        opaque(241, 245, 249),
+        opaque(255, 255, 255),
+    );
+    let mut rgba = Vec::new();
+    for _ in 0..10 {
+        for x in 0..100 {
+            let c = match x {
+                0..60 => dark,
+                60..80 => pale,
+                _ => white,
+            };
+            rgba.extend_from_slice(&[c.r, c.g, c.b, 255]);
+        }
+    }
+    let view = pixel_diff::RgbaView::new(100, 10, &rgba).expect("view");
+    let rect = |x: f32, width: f32| Rect {
+        x,
+        y: 50.0,
+        width,
+        height: 10.0,
+    };
+    let clip = rect(200.0, 100.0);
+    let values = [farbwerte(&[
+        ("color", "rgb(255, 255, 255)"),
+        ("background-image", DARK_TO_PALE),
+    ])];
+    let entry = |text_box: Rect| LayoutStyle {
+        style: ComputedStyle {
+            color: Some(white),
+            ..ComputedStyle::default()
+        },
+        bounds: Some(clip),
+        scroll_overflow_px: None,
+        visually_hidden: Some(false),
+        own_text: true,
+        main_document: true,
+        layout: None,
+        finite_animation_s: None,
+        color_pairs: color_pairs(0, &values, values[0].as_ref(), &[-1]),
+        text_boxes: vec![text_box],
+        fixed_or_sticky: false,
+        overflow_clips: false,
+    };
+    let pairs = |e: &LayoutStyle| narrow_pairs(view, e, &clip).map(|p| p.pairs);
+
+    assert_eq!(pairs(&entry(rect(210.0, 40.0))), Some(vec![(white, dark)]));
+    assert_eq!(pairs(&entry(rect(262.0, 10.0))), Some(vec![(white, pale)]));
+    // Crossing: both ends stay, the rule leaves the text to a review.
+    assert_eq!(
+        pairs(&entry(rect(240.0, 30.0))),
+        Some(vec![(white, pale), (white, dark)])
+    );
+    // Text in the colour of the pixels behind it: the stops stay.
+    assert_eq!(pairs(&entry(rect(270.0, 25.0))), None);
+
+    // Pairs that agree, a shadow, `opacity`: nothing to decide.
+    let with = |change: &dyn Fn(&mut ColorPairs)| {
+        let mut e = entry(rect(210.0, 40.0));
+        change(e.color_pairs.as_mut().unwrap());
+        pairs(&e)
+    };
+    assert_eq!(with(&|p| p.pairs.retain(|(_, b)| *b == dark)), None);
+    assert_eq!(with(&|p| p.halo.push(dark)), None);
+    assert_eq!(with(&|p| p.opacity = Some(0.5)), None);
 }

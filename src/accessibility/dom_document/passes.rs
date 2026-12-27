@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use a11y_dom::{Color, Rect};
+use a11y_dom::{Color, ColorPairs, Rect};
 use chromiumoxide::cdp::browser_protocol::dom::DescribeNodeParams;
 use chromiumoxide::cdp::browser_protocol::dom_snapshot::CaptureSnapshotParams;
 use chromiumoxide::cdp::browser_protocol::page::{CaptureScreenshotFormat, Viewport};
@@ -15,7 +15,7 @@ use chromiumoxide::page::ScreenshotParams;
 use chromiumoxide::Page;
 use tracing::{debug, warn};
 
-use super::snapshot::{LayoutStyles, SNAPSHOT_STYLES};
+use super::snapshot::{LayoutStyle, LayoutStyles, SNAPSHOT_STYLES};
 use crate::accessibility::probes::{run_probes, ProbeSelection};
 use crate::error::{AuditError, Result};
 
@@ -233,9 +233,15 @@ pub(super) async fn fetch_layout_styles(
     styles.top_hits = top_hits;
     styles.obscured = obscured;
     styles.animating = animating;
-    styles.backdrops = backdrops_or_none(
+    let samples = samples_or_none(
         tokio::time::timeout(SAMPLE_TIMEOUT, sample_backdrops(page, &styles)).await,
     );
+    styles.backdrops = samples.luminances;
+    for (id, pairs) in samples.pairs {
+        if let Some(entry) = styles.by_backend.get_mut(&id) {
+            entry.color_pairs = Some(pairs);
+        }
+    }
     // Outside the timeout: a sampling cut off in the middle leaves no page
     // without its text.
     if let Err(e) = page.evaluate(TEXT_INK_SHOW_JS).await {
@@ -248,6 +254,15 @@ pub(super) async fn fetch_layout_styles(
     Ok(styles)
 }
 
+/// What the screenshot without the text ink says, per backend id.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct Samples {
+    /// See [`LayoutStyles::backdrops`].
+    pub(super) luminances: HashMap<i64, Vec<f64>>,
+    /// Colour pairs decided by the pixels, from [`narrow_pairs`].
+    pub(super) pairs: HashMap<i64, ColorPairs>,
+}
+
 /// Obergrenze für die ganze Abtastung — Bildschirmfoto und Dekodierung. Eine
 /// Seite, die das Foto nie liefert, hielte sonst den ganzen Audit an.
 const SAMPLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -255,21 +270,21 @@ const SAMPLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 /// Scheitert die Abtastung oder läuft sie in [`SAMPLE_TIMEOUT`], bekommt
 /// kein Element einen abgetasteten Hintergrund — der Text bleibt `UNTESTED`,
 /// der Audit läuft weiter.
-pub(super) fn backdrops_or_none(
-    sampled: std::result::Result<Result<HashMap<i64, Vec<f64>>>, tokio::time::error::Elapsed>,
-) -> HashMap<i64, Vec<f64>> {
+pub(super) fn samples_or_none(
+    sampled: std::result::Result<Result<Samples>, tokio::time::error::Elapsed>,
+) -> Samples {
     match sampled {
-        Ok(Ok(backdrops)) => backdrops,
+        Ok(Ok(samples)) => samples,
         Ok(Err(e)) => {
             warn!("{e}");
-            HashMap::new()
+            Samples::default()
         }
         Err(_) => {
             warn!(
                 "Hintergrund-Abtastung nach {} s abgebrochen; Text ohne bestimmbaren Hintergrund bleibt ungeprueft",
                 SAMPLE_TIMEOUT.as_secs()
             );
-            HashMap::new()
+            Samples::default()
         }
     }
 }
@@ -360,7 +375,7 @@ pub(super) fn clip_around(candidates: &[(i64, Rect)]) -> Rect {
 }
 
 /// Siehe oben. Ohne Kandidaten kein Bildschirmfoto.
-async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<HashMap<i64, Vec<f64>>> {
+async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<Samples> {
     let failed = |what: &str, e: String| AuditError::AXTreeExtractionFailed {
         reason: format!("Hintergrund-Abtastung: {what}: {e}"),
     };
@@ -380,7 +395,7 @@ async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<HashMap<
         (width as f32, (height as f32).min(MAX_SAMPLE_DEPTH)),
     );
     if candidates.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(Samples::default());
     }
     let clip = clip_around(&candidates);
     page.evaluate(TEXT_INK_HIDE_JS)
@@ -404,7 +419,91 @@ async fn sample_backdrops(page: &Page, styles: &LayoutStyles) -> Result<HashMap<
         .map_err(|e| failed("Bildschirmfoto", e.to_string()))?;
     let image = pixel_diff::png_codec::decode_png_with_limit(&shot, MAX_SAMPLE_IMAGE_BYTES)
         .map_err(|e| failed("Bildschirmfoto dekodieren", e.to_string()))?;
-    Ok(sample_from_image(image.as_view(), &candidates, &clip))
+    Ok(Samples {
+        luminances: sample_from_image(image.as_view(), &candidates, &clip),
+        pairs: candidates
+            .iter()
+            .filter_map(|(id, _)| {
+                let pairs = narrow_pairs(image.as_view(), styles.by_backend.get(id)?, &clip)?;
+                Some((*id, pairs))
+            })
+            .collect(),
+    })
+}
+
+/// The contrast thresholds of 1.4.3 and 1.4.6.
+const CONTRAST_THRESHOLDS: [f64; 3] = [3.0, 4.5, 7.0];
+
+/// The pairs of a text over a gradient, reduced to the part of the gradient
+/// the text lies on (#1420). The stops say which colours a gradient has, not
+/// where: where they disagree about a threshold, the pixels in the boxes of
+/// the text decide, given as the pair with the lowest and the one with the
+/// highest contrast. A text that crosses from a passing to a failing part
+/// keeps two pairs that disagree and stays a review.
+///
+/// `None` keeps the pairs of the stops: they agree, a shadow or `opacity`
+/// changes the colours, there is nothing to sample, or a pixel has the colour
+/// of the text. The rule leaves such a pair out as invisible text, and the
+/// remaining one would decide alone.
+pub(super) fn narrow_pairs(
+    view: pixel_diff::RgbaView<'_>,
+    entry: &LayoutStyle,
+    clip: &Rect,
+) -> Option<ColorPairs> {
+    let known = entry.color_pairs.as_ref()?;
+    let front = entry.style.color?;
+    let contrast = |(text, back): &(Color, Color)| text.contrast_ratio(*back);
+    let agree = CONTRAST_THRESHOLDS.iter().all(|t| {
+        let passing = known.pairs.iter().filter(|p| contrast(p) >= *t).count();
+        passing == 0 || passing == known.pairs.len()
+    });
+    if agree || !known.halo.is_empty() || known.opacity.is_some_and(|o| o < 1.0) {
+        return None;
+    }
+    let mut lowest: Option<(Color, Color)> = None;
+    let mut highest: Option<(Color, Color)> = None;
+    for r in &entry.text_boxes {
+        let left = (r.x - clip.x).ceil().max(0.0) as u32;
+        let top = (r.y - clip.y).ceil().max(0.0) as u32;
+        let right = ((r.x + r.width - clip.x).floor() as u32).min(view.width);
+        let bottom = ((r.y + r.height - clip.y).floor() as u32).min(view.height);
+        let pixels = right.saturating_sub(left) as usize * bottom.saturating_sub(top) as usize;
+        let step = (pixels as f64 / SAMPLES_PER_ELEMENT as f64)
+            .sqrt()
+            .ceil()
+            .max(1.0) as usize;
+        for y in (top..bottom).step_by(step) {
+            for x in (left..right).step_by(step) {
+                let at = (y as usize * view.width as usize + x as usize) * 4;
+                let back = Color {
+                    r: view.data[at],
+                    g: view.data[at + 1],
+                    b: view.data[at + 2],
+                    a: 255,
+                };
+                let pair = (front.composite_over(back), back);
+                if pair.0 == pair.1 {
+                    return None;
+                }
+                if lowest.is_none_or(|l| contrast(&pair) < contrast(&l)) {
+                    lowest = Some(pair);
+                }
+                if highest.is_none_or(|h| contrast(&pair) > contrast(&h)) {
+                    highest = Some(pair);
+                }
+            }
+        }
+    }
+    let (lowest, highest) = (lowest?, highest?);
+    let mut pairs = vec![lowest];
+    if highest != lowest {
+        pairs.push(highest);
+    }
+    Some(ColorPairs {
+        pairs,
+        halo: Vec::new(),
+        opacity: known.opacity,
+    })
 }
 
 /// Die Leuchtdichten hinter jedem Kandidaten aus dem zugeschnittenen Foto.
