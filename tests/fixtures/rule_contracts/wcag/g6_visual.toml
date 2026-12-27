@@ -440,6 +440,53 @@ change = "1 targeted mutation(s) of the shared rule (disable, invert, shift thre
 killed_by = "barrierlab:crates/a11y-rules/tests/korpus.rs (xtask/mutate.py --id motion/infinite-animation)"
 
 [[rule]]
+id = "motion/long-animation"
+errored = ["error_dom_too_deep"]
+shared_tests = ["barrierlab:crates/a11y-rules/tests/korpus.rs::korpus_faelle (KORPUS_ID=motion/long-animation)"]
+automation = "automated"
+review_only = true
+method = "shared"
+source = "WCAG 2.2 SC 2.2.2 Pause, Stop, Hide (moving content that starts automatically and lasts more than five seconds)"
+capabilities = ["dom", "computed_style"]
+applicability = "Rendered elements with a running CSS animation that has a finite iteration count."
+expectation = """
+A review at the outermost element whose finite animation runs longer than five
+seconds in total (animation-duration times animation-iteration-count, without
+the delay; one per group of siblings), when the page offers no control to pause
+or stop motion. Three runs of 2 s are 6 s and count, two runs are 4 s and do
+not. An endless animation is motion/infinite-animation, not this id. A control
+labelled to pause or stop is taken as the mechanism; whether it works is for a
+human. Review, not a violation: motion may be essential, and whether it
+distracts is a human decision."""
+positive = ["motion_long_without_control", "reduced_motion_colour_only"]
+negative = ["motion_long_four_seconds", "motion_long_pausable"]
+not_applicable = ["visual_motion_none"]
+
+[rule.variants]
+visibility = { not_relevant = "The duration is read from the computed style of rendered elements only; an element without a layout object carries none." }
+native_vs_aria = { not_relevant = "The duration comes from CSS, not from roles or native elements." }
+alternative_labels = { cases = ["motion_long_pausable"] }
+frames_shadow_dom = { not_relevant = "Animations inside frames run in their own document; the computed-style snapshot of the page is what this rule reads." }
+responsive = { not_relevant = "Animation declarations rarely differ per viewport; the snapshot is taken in both passes alike." }
+dynamic = { not_relevant = "The computed style is read after scripts ran; an animation a script starts by class counts like a static one, as for motion/infinite-animation." }
+thresholds = { cases = ["motion_long_without_control", "motion_long_four_seconds"] }
+
+[rule.test_strength]
+status = "killed"
+
+[[rule.test_strength.mutations]]
+target = "barrierlab:crates/a11y-rules/tests/mutations/darstellung.toml"
+change = "2 targeted mutation(s) of the shared rule"
+killed_by = "barrierlab:crates/a11y-rules/tests/korpus.rs (xtask/mutate.py --id motion/long-animation)"
+
+[[rule.test_strength.mutations]]
+target = "src/accessibility/dom_document/snapshot.rs"
+change = "ignore the iteration count: three runs of 2 s count as 2 s"
+find = "Some(duration * count.parse::<f64>().ok()?)"
+replace = "count.parse::<f64>().ok().map(|_| *duration)"
+killed_by = "lib:finite_animation"
+
+[[rule]]
 id = "orientation/content-hidden"
 errored = ["error_dom_too_deep", "error_stylesheets_unreadable"]
 shared_tests = ["barrierlab:crates/a11y-rules/tests/korpus.rs::korpus_faelle (KORPUS_ID=orientation/content-hidden)"]

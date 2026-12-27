@@ -119,11 +119,7 @@ pub(crate) fn family(rule_id: &str) -> Option<&'static str> {
         "csp"
     } else if starts("tables.") {
         "tables"
-    } else if starts("roles.unnecessary-")
-        || starts("unnecessary-role-extra.")
-        || starts("aria-disabled-redundant.")
-        || id == "select-listbox-role.redundant"
-    {
+    } else if starts("roles.unnecessary-") || starts("aria-disabled-redundant.") {
         "aria-redundant-role"
     } else if starts("naming-prohibited.") || starts("label-role-restrictions.") {
         "aria-naming"

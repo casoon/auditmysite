@@ -166,6 +166,10 @@ rule-motion-infinite-animation = Prüfen, ob sich endlose Bewegung anhalten, sto
     .user-impact = Nutzer mit Aufmerksamkeits- oder kognitiven Einschränkungen sowie Screenreader-Nutzer werden durch dauerhaft laufende Bewegung abgelenkt oder gestört und können sie nicht deaktivieren.
     .technical-impact = Ein <marquee> oder ein Element, dessen Animation sich endlos wiederholt (animation-iteration-count: infinite), ist vorhanden und die Seite hat keinen Schalter oder Button, dessen Beschriftung anbietet, sie anzuhalten, zu stoppen oder auszublenden; als Prüfhinweis gemeldet, weil die Dauer der Bewegung und die Wirkung eines solchen Bedienelements nicht gemessen werden.
 
+rule-motion-long-animation = Prüfen, ob sich Bewegung von mehr als fünf Sekunden anhalten, stoppen oder ausblenden lässt
+    .user-impact = Nutzer mit Aufmerksamkeits- oder kognitiven Einschränkungen werden durch Bewegung, die länger als fünf Sekunden läuft und sich nicht abschalten lässt, vom Text abgelenkt.
+    .technical-impact = Ein Element hat eine CSS-Animation, die von selbst endet, aber erst nach mehr als fünf Sekunden (animation-duration mal animation-iteration-count), und die Seite hat keinen Schalter oder Button, dessen Beschriftung anbietet, sie anzuhalten, zu stoppen oder auszublenden; als Prüfhinweis gemeldet, weil nicht gemessen wird, ob die Bewegung wesentlich ist und ob ein solches Bedienelement wirkt.
+
 rule-manual-no-timing = Prüfen, ob keine Aufgabe von Zeit abhängt (AAA)
     .user-impact = Hängt eine Aufgabe von Zeit ab, können Nutzer, die mehr Zeit brauchen, sie nicht in ihrem eigenen Tempo abschließen.
     .technical-impact = Die Seite hat Formularfelder oder ein <meta http-equiv="refresh">, daher sind Zeitbegrenzungen denkbar; ob eine Aufgabe von Zeit abhängt, ist im Markup nicht erkennbar, die Seite erhält deshalb einen Hinweis zur manuellen Prüfung statt eines Urteils, und offen bleibt, ob Nutzer, die mehr Zeit brauchen, abgebrochen werden.

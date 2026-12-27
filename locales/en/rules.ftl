@@ -166,6 +166,10 @@ rule-motion-infinite-animation = Check that endless motion can be paused, stoppe
     .user-impact = Users with attention or cognitive impairments, and screen reader users, are distracted or disrupted by continuously running motion they cannot turn off.
     .technical-impact = A <marquee> or an element whose animation repeats endlessly (animation-iteration-count: infinite) is present and the page has no switch or button whose label offers to pause, stop or hide it; reported as a review hint, because the duration of the motion and whether such a control works are not measured.
 
+rule-motion-long-animation = Check that motion longer than five seconds can be paused, stopped or hidden
+    .user-impact = Users with attention or cognitive impairments are distracted from the text by motion that keeps running for more than five seconds and that they cannot turn off.
+    .technical-impact = An element has a CSS animation that ends by itself, but only after more than five seconds (animation-duration times animation-iteration-count), and the page has no switch or button whose label offers to pause, stop or hide it; reported as a review hint, because whether the motion is essential and whether such a control works are not measured.
+
 rule-manual-no-timing = Check that no task depends on timing (AAA)
     .user-impact = If a task depends on timing, users who need more time cannot complete it at their own pace.
     .technical-impact = The page has form fields or a <meta http-equiv="refresh">, so time limits are conceivable; whether any task depends on timing cannot be seen in the markup, so the page gets one manual-check note instead of a verdict, and it stays open whether users who need more time are cut off.

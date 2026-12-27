@@ -1,0 +1,10 @@
+{
+  "case": "contrast_dimmed_visible_text",
+  "expectations": [
+    {
+      "rule_id": "focus-visible",
+      "verdict": "needs_review",
+      "occurrences": 1
+    }
+  ]
+}

@@ -211,6 +211,7 @@ static RULE_AREAS: &[(&str, ScoreArea)] = &[
     ("timing/meta-refresh-enhanced", Semantics),
     ("motion/reduced-motion-running", Semantics),
     ("motion/infinite-animation", Semantics),
+    ("motion/long-animation", Semantics),
     ("manual/timing", Semantics),
     ("manual/no-timing", Semantics),
     ("manual/interruptions", Semantics),

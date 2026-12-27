@@ -4,6 +4,10 @@
     {
       "rule_id": "motion/reduced-motion-running",
       "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "motion/long-animation",
+      "verdict": "not_applicable"
     }
   ]
 }
