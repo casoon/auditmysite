@@ -168,7 +168,7 @@ src/
 │   │   ├── assembly.rs  # Sync post-processing: WCAG merge, viewport scores, report aggregation, module runs, audit quality
 │   │   └── throttled.rs # Throttled performance passes (single URL), tab recovery, canonical LhMobile adoption
 │   ├── batch.rs         # Sitemap/batch processing
-│   ├── access_block.rs  # Bot walls/access denials: blocked pages fail instead of being scored
+│   ├── access_block.rs  # Bot walls/access denials and server errors (5xx): such pages fail instead of being scored
 │   ├── module.rs        # AuditModule trait + AuditCatalog registry (topo-sorted)
 │   ├── catalog/         # Module registration/wiring: `AuditCatalog` (mod.rs) and one `AuditModule` adapter per analysis module (performance.rs, seo.rs, security.rs, mobile.rs, html_conform.rs, privacy.rs, tech_stack.rs, best_practices.rs; experimental: ux.rs, page_flow.rs, source_quality.rs, ai_visibility.rs, content_visibility.rs, commerce.rs). The adapters name the pipeline types, so the analysis modules do not import `audit`. `privacy.rs` is enabled by `--privacy-check`; the capture itself runs in `pipeline::run_extra_page_checks`
 │   ├── report.rs        # AuditReport structure (raw data)

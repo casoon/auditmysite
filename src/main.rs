@@ -34,8 +34,17 @@ async fn main() {
     let mut args = Args::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     app::setup_logging(&args);
 
-    // Load config file and apply defaults (CLI args take precedence)
-    let config = auditmysite::cli::Config::load();
+    // Load config file and apply defaults (CLI args take precedence). An audit
+    // does not start with a config file it cannot use; subcommands such as
+    // `browser install` and `doctor` do not depend on it.
+    let config = match auditmysite::cli::Config::load_checked() {
+        Ok(config) => config,
+        Err(e) if args.command.is_none() => app::exit_with_error(&e),
+        Err(e) => {
+            tracing::warn!("{e}");
+            None
+        }
+    };
     if let Some(ref cfg) = config {
         cfg.apply_to_args_with_sources(&mut args, interactive_from_cli);
     }

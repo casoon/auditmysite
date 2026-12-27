@@ -7,10 +7,14 @@
 //! headless shell, www.hornbach.de served a Fastly "Client Challenge" that
 //! ended in a CAPTCHA (355 nodes instead of 12,942) and scored 85 instead of 56.
 //!
-//! A blocked page fails the audit of its URL instead of producing a score.
+//! A blocked page fails the audit of its URL instead of producing a score. So
+//! does a server error (HTTP 5xx): its error page scored 100 and passed, and a
+//! site that is down passed its CI gate.
 
 use chromiumoxide::Page;
 use serde::Deserialize;
+
+use crate::error::AuditError;
 
 /// Status codes that deny the document itself.
 const BLOCKING_STATUS: &[u16] = &[401, 403, 407, 429];
@@ -53,8 +57,40 @@ pub(super) struct PageSignals {
     pub resources: Vec<String>,
 }
 
+/// Why the loaded page is not the site's content.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum NotContent {
+    /// Access denial or bot challenge, with the reason.
+    Blocked(String),
+    /// The server failed to answer the request (HTTP 5xx).
+    ServerError(u16),
+}
+
+impl NotContent {
+    pub(super) fn into_error(self, url: &str) -> AuditError {
+        let url = url.to_string();
+        match self {
+            Self::Blocked(reason) => AuditError::AccessBlocked { url, reason },
+            Self::ServerError(status) => AuditError::NavigationFailed {
+                url,
+                reason: format!(
+                    "the server answered HTTP {status}. That error page is not the site's \
+                     content and was not audited"
+                ),
+            },
+        }
+    }
+}
+
 /// Why the page is not the site's content, or `None` for a regular page.
-pub(super) fn classify(signals: &PageSignals) -> Option<String> {
+pub(super) fn classify(signals: &PageSignals) -> Option<NotContent> {
+    // A bot challenge can come with a 503, so the server error is judged last.
+    blocked_reason(signals)
+        .map(NotContent::Blocked)
+        .or_else(|| classify_status(signals.status))
+}
+
+fn blocked_reason(signals: &PageSignals) -> Option<String> {
     if let Some(reason) = blocking_status(signals.status) {
         return Some(reason);
     }
@@ -74,7 +110,13 @@ pub(super) fn classify(signals: &PageSignals) -> Option<String> {
 }
 
 /// The status part of [`classify`], for callers that only know the status.
-pub(super) fn blocking_status(status: Option<u16>) -> Option<String> {
+pub(super) fn classify_status(status: Option<u16>) -> Option<NotContent> {
+    blocking_status(status).map(NotContent::Blocked).or(status
+        .filter(|s| (500..600).contains(s))
+        .map(NotContent::ServerError))
+}
+
+fn blocking_status(status: Option<u16>) -> Option<String> {
     status
         .filter(|s| BLOCKING_STATUS.contains(s))
         .map(|s| format!("the server answered HTTP {s}"))
@@ -88,7 +130,7 @@ const SIGNALS_JS: &str = include_str!("js/access_signals.js");
 /// evaluation then fails with "Cannot find context with specified id" (seen
 /// on www.douglas.de). Up to three attempts; if all fail the page counts as
 /// regular here, and the pipeline checks the document status again later.
-pub(super) async fn detect(page: &Page) -> Option<String> {
+pub(super) async fn detect(page: &Page) -> Option<NotContent> {
     for attempt in 0..3 {
         if attempt > 0 {
             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
@@ -120,11 +162,37 @@ mod tests {
         }
     }
 
+    fn blocked(signals: &PageSignals) -> Option<String> {
+        match classify(signals) {
+            Some(NotContent::Blocked(reason)) => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// A server error is a failed audit, not a page with a score; a challenge
+    /// served with a 503 stays a bot wall.
+    #[test]
+    fn a_server_error_is_no_page_to_audit() {
+        for status in [500, 502, 503, 504] {
+            let error = page(status, "Error", 12, &[]);
+            assert_eq!(classify(&error), Some(NotContent::ServerError(status)));
+            assert_eq!(
+                classify_status(Some(status)),
+                Some(NotContent::ServerError(status))
+            );
+        }
+        assert!(blocked(&page(503, "Just a moment...", 40, &[])).is_some());
+        let message = NotContent::ServerError(500)
+            .into_error("https://example.com/")
+            .to_string();
+        assert!(message.contains("HTTP 500"), "{message}");
+    }
+
     #[test]
     fn akamai_access_denied_is_blocked_by_status() {
         let douglas = page(403, "Access Denied", 12, &[]);
         assert_eq!(
-            classify(&douglas).as_deref(),
+            blocked(&douglas).as_deref(),
             Some("the server answered HTTP 403")
         );
     }
@@ -137,9 +205,9 @@ mod tests {
             40,
             &["/_fs-ch-1T1wmsGaOgGaSxcX/script.js?reload=true"],
         );
-        assert!(classify(&hornbach).unwrap().contains("Client Challenge"));
+        assert!(blocked(&hornbach).unwrap().contains("Client Challenge"));
         let untitled = page(200, "", 40, &["https://x.de/_fs-ch-1T1wms/errors.js"]);
-        assert!(classify(&untitled).unwrap().contains("/_fs-ch-"));
+        assert!(blocked(&untitled).unwrap().contains("/_fs-ch-"));
     }
 
     #[test]

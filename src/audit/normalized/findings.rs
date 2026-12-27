@@ -185,6 +185,11 @@ pub struct NormalizedFinding {
     /// `finding_titles::tallies_roles`); empty for every other finding and
     /// where the role is unknown.
     pub observed_roles: std::collections::BTreeMap<String, usize>,
+    /// How many of the occurrences are High or Critical themselves:
+    /// `severity` is the highest of them, and a rule may report milder ones
+    /// next to it. In-memory only, for the check of the score cap; `None` where
+    /// it was not counted (non-WCAG findings, a finding read from JSON).
+    pub urgent_occurrences: Option<usize>,
     /// Domain, source, outcome, applicability, cause and scoring
     /// responsibility — the contract every domain shares (#780).
     pub contract: crate::audit::finding_contract::FindingContract,
@@ -306,6 +311,7 @@ impl From<NormalizedFinding> for NormalizedFindingWire {
             origin,
             providers,
             observed_roles,
+            urgent_occurrences: _,
             contract,
         } = f;
         Self {
@@ -421,6 +427,7 @@ impl TryFrom<NormalizedFindingWire> for NormalizedFinding {
             origin: w.origin,
             providers: w.providers,
             observed_roles: w.observed_roles,
+            urgent_occurrences: None,
             contract: w.contract,
         })
     }
@@ -824,6 +831,12 @@ pub(super) fn build_wcag_findings(violations: &[crate::wcag::Violation]) -> Vec<
                 } else {
                     Default::default()
                 },
+                urgent_occurrences: Some(
+                    violations
+                        .iter()
+                        .filter(|v| v.severity >= Severity::High)
+                        .count(),
+                ),
                 contract,
             }
         })

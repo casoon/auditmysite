@@ -1,0 +1,6 @@
+{
+  "case": "visual_reflow_escaped_clip",
+  "expectations": [
+    { "rule_id": "css-overflow-hidden", "selector": "div#note", "verdict": "violation", "occurrences": 1 }
+  ]
+}

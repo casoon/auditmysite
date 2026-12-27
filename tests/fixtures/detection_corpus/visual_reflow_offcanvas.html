@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page with a closed off-canvas panel</title>
+<style>
+  body { margin: 0; color: #111111; background: #ffffff; }
+  /* The page itself cannot scroll sideways. */
+  body { overflow-x: hidden; }
+  #panel { position: absolute; top: 0; right: -300px; width: 280px; visibility: hidden; }
+  #teaser { position: absolute; top: 0; left: 340px; width: 280px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#main" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Skip to main content</a>
+  <p>Shop</p>
+  <nav aria-label="Main"><a href="#main" aria-current="page" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>Garden furniture</h1>
+  <div id="panel"><p>Closed panel text.</p></div>
+  <div id="teaser"><p>Next slide, outside the page.</p></div>
+  <p>Plain text that wraps at any width without a problem.</p>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

@@ -410,11 +410,12 @@ async fn run_batch(
         ));
     };
 
+    // Nothing to audit is no verdict: no report is written, so `--report-mode`
+    // must not turn it into a success either.
     if urls.is_empty() {
-        if !args.quiet {
-            eprintln!("{} No URLs found to audit.", "Warning:".yellow().bold());
-        }
-        return Ok(RunOutcome::verdict_only(Verdict::Warn));
+        return Err(AuditError::ConfigError(format!(
+            "no URLs found to audit ({url_source})"
+        )));
     }
 
     let total_discovered = urls.len();
@@ -442,13 +443,9 @@ async fn run_batch(
             );
         }
         if urls.is_empty() {
-            if !args.quiet {
-                eprintln!(
-                    "{} No URL matches --include-path/--exclude-path.",
-                    "Warning:".yellow().bold()
-                );
-            }
-            return Ok(RunOutcome::verdict_only(Verdict::Warn));
+            return Err(AuditError::ConfigError(format!(
+                "none of the {total_discovered} URLs matches --include-path/--exclude-path"
+            )));
         }
     }
 

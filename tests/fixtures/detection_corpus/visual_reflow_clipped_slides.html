@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slides in a clipping box next to a data table</title>
+<style>
+  body { margin: 0; color: #111111; background: #ffffff; }
+  #slides { overflow: hidden; width: 100%; }
+  #track { display: flex; width: 900px; }
+  #track div { width: 300px; flex: none; }
+  #hidden-panel { position: absolute; top: 0; left: 400px; width: 280px; visibility: hidden; }
+  #prices { width: 700px; border-collapse: collapse; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#main" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Skip to main content</a>
+  <p>Shop</p>
+  <nav aria-label="Main"><a href="#main" aria-current="page" style="display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>News and prices</h1>
+  <div id="slides"><div id="track"><div><p>First offer</p></div><div><p>Second offer</p></div><div><p>Third offer</p></div></div></div>
+  <div id="hidden-panel"><p>Closed panel text.</p></div>
+  <table id="prices">
+    <caption>Prices per model</caption>
+    <tr><th scope="col">Model</th><th scope="col">Price</th></tr>
+    <tr><th scope="row">Larch</th><td>120 euros</td></tr>
+  </table>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

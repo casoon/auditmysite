@@ -159,7 +159,7 @@ Risk level is computed independently from the score. A page scoring 81 can still
 
 ## Configuration file
 
-`auditmysite.toml` is an optional project-level config file placed in the working directory. It supports `[audit]`, `[rules]`, `[interactive]`, `[thresholds]`, and `[budget]` sections.
+`auditmysite.toml` is an optional project-level config file placed in the working directory. It supports `[audit]`, `[rules]`, `[interactive]`, `[output]`, `[modules]`, `[thresholds]`, `[verdict]`, and `[budgets]` sections. An unknown key or invalid value is an error (exit code 3).
 
 ## Browser language
 

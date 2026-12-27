@@ -10,6 +10,7 @@ use auditmysite::audit::{
     Verdict, BASELINE_CONTRACT, FINDING_ID_SCHEME,
 };
 use auditmysite::cli::WcagLevel;
+use auditmysite::screen_reader::{BfsgVerdict, SrAuditIssue, SrAuditQuality};
 use auditmysite::wcag::{Severity, Violation, WcagResults};
 use chrono::{DateTime, Utc};
 
@@ -267,6 +268,51 @@ fn known_findings_do_not_affect_the_verdict_but_new_ones_do() {
         .any(|f| f.rule_id == IMAGES && !f.known));
     // The reasons count the open findings only.
     assert_eq!(page.decision.reasons, ["legal_flags: 1"]);
+}
+
+/// The screen-reader audit raises a legal flag of its own for a confirmed
+/// high-severity issue (#484). The issue is a finding with an id like every
+/// other: known, it does not gate; an unknown one does.
+#[test]
+fn a_known_screen_reader_issue_does_not_gate() {
+    let page = |criteria: &[&str]| {
+        let mut report = report("https://example.com/", &[]);
+        let mut sr = auditmysite::screen_reader::build_sr_audit_report(
+            &report.url,
+            created_at(),
+            &auditmysite::AXTree::new(),
+            "en",
+            None,
+        );
+        sr.summary.audit_quality = SrAuditQuality::Ok;
+        sr.bfsg_compliance.verdict = BfsgVerdict::ViolationsFound;
+        sr.issues = criteria
+            .iter()
+            .map(|criterion| SrAuditIssue {
+                wcag_criterion: Some(criterion.to_string()),
+                severity: "high".to_string(),
+                affected_node_ids: vec!["node-1".to_string()],
+                message: "The control has no name.".to_string(),
+                review: false,
+            })
+            .collect();
+        report.screen_reader_audit = Some(sr);
+        report
+    };
+    let accepted = page(&["4.1.2"]);
+    assert_eq!(normalized(&accepted).decision.verdict, Verdict::Fail);
+
+    let baseline = baseline_of(&[&accepted]);
+    let known = gated(accepted.clone(), &baseline);
+    let gate = &known.baseline.as_ref().unwrap().gate;
+    assert_eq!((gate.legal_flags, gate.severe_legal_flags), (0, 0));
+    assert_eq!(known.decision.verdict, Verdict::Pass);
+    // The baseline gates, it does not hide: the risk still counts the flag.
+    assert_eq!(known.risk.severe_legal_flags, 1);
+
+    let grown = gated(page(&["4.1.2", "3.3.2"]), &baseline);
+    assert_eq!(grown.baseline.as_ref().unwrap().gate.severe_legal_flags, 1);
+    assert_eq!(grown.decision.verdict, Verdict::Fail);
 }
 
 #[test]

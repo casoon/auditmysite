@@ -32,6 +32,13 @@ and verification for each change is in the
 - **SEO:** the AI-crawler and web-archive policies (training, AI search, user-triggered fetch, archive), their bot lists, the policy label and the "Fully blocked" status count a group only when the rules in effect for it disallow `/` (RFC 9309). A `Disallow` of system paths no longer reads as a restriction, `Allow: /` lifts `Disallow: /`, and `Disallow: /*` counts as blocked (#1386). In the PDF crawler table a group whose `Disallow` rules are all lifted by an `Allow` of the same pattern (`Allow: /` over `Disallow: /`), or that has only an empty `Disallow:`, reads "Allowed" instead of "Partially blocked". **Breaking** for library users, narrowly: the last field of `RobotsPresentation::bot_rows` is a `RobotsRowStatus` instead of a `bool`.
 - **SEO:** robots.txt rules follow web-checks 0.13.1: a pattern ending in `$` matches when a later occurrence reaches the end of the path (`/*.php$` blocks `/a.php.php`), and "the longest rule wins" counts the whole rule including `*` and `$` (RFC 9309, Google's robotstxt parser), so `Disallow: /*` beats `Allow: /` (casoon/barrierlab#371).
 - **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
+- **CLI:** an `auditmysite.toml` that does not parse, names an unknown key or holds an invalid value ends the run with exit code 3. Before, the whole file was ignored with a log line, so a typo in `[verdict]` switched a CI gate off. `[budget]`, the name in the docs, is accepted for `[budgets]`.
+- **CLI:** a selection without URLs (empty sitemap or URL file, nothing left after `--include-path`/`--exclude-path`) exits with 3 instead of 1, and no longer with 0 under `--report-mode`.
+- **CLI:** `--timeout` of 10 seconds or less no longer fails every page as a timeout.
+- **Audit:** a page answered with HTTP 5xx fails its audit instead of being scored; the error page of a site that was down could score 100 and pass.
+- **Audit:** a rule reporting one high and several milder occurrences no longer ends the audit with a `semantic_score_cap` contract error.
+- **Accessibility:** the reflow check (1.4.10) no longer reports closed off-canvas menus, slides inside a clipping carousel, or pages with `overflow-x: hidden` as horizontal scrolling. On a page that cannot scroll sideways it reports visible text the edge cuts off.
+- **Baseline:** screen-reader findings recorded in the baseline no longer fail the run through the legal flag.
 
 ## [2.5.2] - 2026-12-20
 
