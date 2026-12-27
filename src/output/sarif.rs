@@ -36,209 +36,34 @@
 //! capability or errored, and modules that failed, were skipped or only ran
 //! partially, are listed in `invocations[].toolExecutionNotifications`.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use a11y_report::sarif::{Artifact, Level, Notification, RuleMetadata, SarifBuilder};
+use a11y_report::{Finding, Location};
+use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::audit::finding_contract::FindingOutcome;
-use crate::audit::normalized::NormalizedReport;
+use crate::audit::normalized::{NormalizedFinding, NormalizedReport, OccurrenceDetail};
 use crate::audit::ExecutionStatus;
 use crate::wcag::{NotRun, Severity};
 
-const SARIF_SCHEMA_URI: &str =
-    "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json";
-const SARIF_VERSION: &str = "2.1.0";
-const TOOL_NAME: &str = "auditmysite";
-const TOOL_INFO_URI: &str = "https://github.com/casoon/auditmysite";
-const TOOL_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Key of the documented fingerprint; bump the suffix when the derivation changes.
 const FINGERPRINT_KEY: &str = "auditmysite/v1";
 /// The key GitHub Code Scanning reads for de-duplication across runs.
 const GITHUB_FINGERPRINT_KEY: &str = "primaryLocationLineHash";
 const PSEUDO_PATH_PREFIX: &str = "audited-pages";
-const LOCATION_STRATEGY: &str = "page-pseudo-path";
-
-#[derive(Debug, Serialize)]
-struct SarifLog {
-    #[serde(rename = "$schema")]
-    schema: &'static str,
-    version: &'static str,
-    runs: Vec<SarifRun>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifRun {
-    tool: SarifTool,
-    invocations: Vec<SarifInvocation>,
-    artifacts: Vec<SarifArtifact>,
-    results: Vec<SarifResult>,
-    properties: SarifRunProperties,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifRunProperties {
-    #[serde(rename = "locationStrategy")]
-    location_strategy: &'static str,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifTool {
-    driver: SarifDriver,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifDriver {
-    name: &'static str,
-    #[serde(rename = "informationUri")]
-    information_uri: &'static str,
-    version: &'static str,
-    rules: Vec<SarifRule>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifRule {
-    id: String,
-    name: String,
-    #[serde(rename = "shortDescription")]
-    short_description: SarifText,
-    #[serde(rename = "fullDescription")]
-    full_description: SarifText,
-    help: SarifText,
-    #[serde(rename = "helpUri", skip_serializing_if = "Option::is_none")]
-    help_uri: Option<String>,
-    #[serde(rename = "defaultConfiguration")]
-    default_configuration: SarifRuleConfiguration,
-    properties: SarifRuleProperties,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifRuleConfiguration {
-    level: &'static str,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifRuleProperties {
-    tags: Vec<String>,
-    #[serde(rename = "wcagCriterion", skip_serializing_if = "Option::is_none")]
-    wcag_criterion: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    precision: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifText {
-    text: String,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifInvocation {
-    #[serde(rename = "executionSuccessful")]
-    execution_successful: bool,
-    #[serde(rename = "toolExecutionNotifications")]
-    tool_execution_notifications: Vec<SarifNotification>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifNotification {
-    level: &'static str,
-    message: SarifText,
-    descriptor: SarifDescriptorRef,
-    #[serde(rename = "associatedRule", skip_serializing_if = "Option::is_none")]
-    associated_rule: Option<SarifDescriptorRef>,
-    locations: Vec<SarifLocation>,
-    properties: SarifNotificationProperties,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifDescriptorRef {
-    id: String,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifNotificationProperties {
-    #[serde(rename = "pageUrl")]
-    page_url: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    viewport: Option<String>,
-    status: String,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifArtifact {
-    location: SarifArtifactLocation,
-    description: SarifText,
-    roles: [&'static str; 1],
-}
-
-#[derive(Debug, Serialize)]
-struct SarifResult {
-    #[serde(rename = "ruleId")]
-    rule_id: String,
-    #[serde(rename = "ruleIndex")]
-    rule_index: usize,
-    level: &'static str,
-    message: SarifText,
-    locations: Vec<SarifLocation>,
-    #[serde(rename = "partialFingerprints")]
-    partial_fingerprints: BTreeMap<&'static str, String>,
-    properties: SarifResultProperties,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifResultProperties {
-    #[serde(rename = "pageUrl")]
-    page_url: String,
-    /// `fail`, or `review` for a heuristic finding that needs a human.
-    outcome: &'static str,
-    severity: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    selector: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifLocation {
-    #[serde(rename = "physicalLocation")]
-    physical_location: SarifPhysicalLocation,
-    #[serde(rename = "logicalLocations", skip_serializing_if = "Vec::is_empty")]
-    logical_locations: Vec<SarifLogicalLocation>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifPhysicalLocation {
-    #[serde(rename = "artifactLocation")]
-    artifact_location: SarifArtifactLocation,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifArtifactLocation {
-    uri: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    index: Option<usize>,
-}
-
-#[derive(Debug, Serialize)]
-struct SarifLogicalLocation {
-    name: String,
-    #[serde(rename = "fullyQualifiedName")]
-    fully_qualified_name: String,
-    kind: &'static str,
-}
-
-fn sarif_level(severity: &Severity) -> &'static str {
-    match severity {
-        Severity::Critical | Severity::High => "error",
-        Severity::Medium => "warning",
-        Severity::Low => "note",
-    }
-}
 
 /// A heuristic finding is never presented as a confirmed defect, so it is
 /// capped at `note`.
-fn result_level(severity: &Severity, outcome: FindingOutcome) -> &'static str {
-    match outcome {
-        FindingOutcome::Fail => sarif_level(severity),
-        FindingOutcome::Review | FindingOutcome::Policy | FindingOutcome::Hint => "note",
+fn result_level(finding: &NormalizedFinding) -> Level {
+    match (finding.contract.outcome, finding.severity) {
+        (FindingOutcome::Fail, Severity::Critical | Severity::High) => Level::Error,
+        (FindingOutcome::Fail, Severity::Medium) => Level::Warning,
+        (FindingOutcome::Fail, Severity::Low)
+        | (FindingOutcome::Review | FindingOutcome::Policy | FindingOutcome::Hint, _) => {
+            Level::Note
+        }
     }
 }
 
@@ -315,39 +140,6 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn fingerprints(hash: &str, occurrence: usize) -> BTreeMap<&'static str, String> {
-    let value = format!("{hash}:{occurrence}");
-    BTreeMap::from([
-        (FINGERPRINT_KEY, value.clone()),
-        (GITHUB_FINGERPRINT_KEY, value),
-    ])
-}
-
-fn location_for(
-    artifact_uri: &str,
-    artifact_index: usize,
-    page_url: &str,
-    selector: Option<&str>,
-) -> SarifLocation {
-    SarifLocation {
-        physical_location: SarifPhysicalLocation {
-            artifact_location: SarifArtifactLocation {
-                uri: artifact_uri.to_string(),
-                index: Some(artifact_index),
-            },
-        },
-        logical_locations: selector
-            .map(|selector| {
-                vec![SarifLogicalLocation {
-                    name: selector.to_string(),
-                    fully_qualified_name: format!("{page_url} {selector}"),
-                    kind: "element",
-                }]
-            })
-            .unwrap_or_default(),
-    }
-}
-
 fn precision(confidence: &str) -> Option<String> {
     match confidence {
         "very_high" | "high" | "medium" | "low" => Some(confidence.replace('_', "-")),
@@ -355,158 +147,152 @@ fn precision(confidence: &str) -> Option<String> {
     }
 }
 
-fn not_run_notifications(
-    report: &NormalizedReport,
-    page_url: &str,
-    artifact_uri: &str,
-    artifact_index: usize,
-    out: &mut Vec<SarifNotification>,
-) {
-    let location = || location_for(artifact_uri, artifact_index, page_url, None);
+fn rule_metadata(finding: &NormalizedFinding) -> RuleMetadata {
+    let help = finding
+        .occurrences
+        .iter()
+        .find_map(|o| o.fix_suggestion.clone())
+        .unwrap_or_else(|| finding.description.clone());
+    let mut rule = RuleMetadata::new()
+        .with_name(&finding.title)
+        .with_short_description(&finding.title)
+        .with_full_description(&finding.description)
+        .with_help(help)
+        .with_default_level(result_level(finding))
+        .with_tags([finding.category().to_string(), finding.dimension.clone()]);
+    if let Some(uri) = &finding.help_url {
+        rule = rule.with_help_uri(uri);
+    }
+    if !finding.wcag_criterion.is_empty() {
+        rule = rule.with_property("wcagCriterion", finding.wcag_criterion.clone());
+    }
+    if let Some(precision) = precision(&finding.confidence) {
+        rule = rule.with_property("precision", precision);
+    }
+    rule
+}
+
+fn not_run_notifications(report: &NormalizedReport, page_url: &str) -> Vec<Notification> {
+    let notification = |level, kind: &str, text: String, status: &str| {
+        Notification::new(level, kind, text)
+            .at(page_location(page_url))
+            .with_property("pageUrl", page_url)
+            .with_property("status", status)
+    };
+    let mut out = Vec::new();
     for run in &report.rule_outcomes {
         let Some(not_run) = run.not_run else { continue };
         let (level, status) = match not_run {
-            NotRun::Errored => ("error", "errored"),
-            NotRun::CapabilityMissing => ("warning", "capability_missing"),
-            NotRun::Disabled => ("note", "disabled"),
+            NotRun::Errored => (Level::Error, "errored"),
+            NotRun::CapabilityMissing => (Level::Warning, "capability_missing"),
+            NotRun::Disabled => (Level::Note, "disabled"),
             // Nothing to check on this page: neither tested nor untested.
             NotRun::NotApplicable => continue,
-            _ => ("warning", "not_run"),
+            _ => (Level::Warning, "not_run"),
         };
         let mut text = format!("Rule {} did not run on {page_url} ({status})", run.rule_id);
         if let Some(reason) = &run.reason {
             text.push_str(&format!(": {reason}"));
         }
-        out.push(SarifNotification {
-            level,
-            message: SarifText { text },
-            descriptor: SarifDescriptorRef {
-                id: "auditmysite.rule_not_run".to_string(),
-            },
-            associated_rule: Some(SarifDescriptorRef {
-                id: run.rule_id.clone(),
-            }),
-            locations: vec![location()],
-            properties: SarifNotificationProperties {
-                page_url: page_url.to_string(),
-                viewport: run.viewport.clone(),
-                status: status.to_string(),
-            },
-        });
+        let mut n = notification(level, "auditmysite.rule_not_run", text, status)
+            .with_rule_id(&run.rule_id);
+        if let Some(viewport) = &run.viewport {
+            n = n.with_property("viewport", viewport.clone());
+        }
+        out.push(n);
     }
     for run in &report.execution.module_runs {
         let (level, status) = match run.status {
-            ExecutionStatus::Failed => ("error", "failed"),
-            ExecutionStatus::Partial => ("warning", "partial"),
-            ExecutionStatus::Skipped => ("note", "skipped"),
+            ExecutionStatus::Failed => (Level::Error, "failed"),
+            ExecutionStatus::Partial => (Level::Warning, "partial"),
+            ExecutionStatus::Skipped => (Level::Note, "skipped"),
             _ => continue,
         };
         let mut text = format!("Module {} was {status} on {page_url}", run.module);
         if let Some(message) = run.message.as_deref().or(run.reason_code.as_deref()) {
             text.push_str(&format!(": {message}"));
         }
-        out.push(SarifNotification {
+        out.push(notification(
             level,
-            message: SarifText { text },
-            descriptor: SarifDescriptorRef {
-                id: "auditmysite.module_not_run".to_string(),
-            },
-            associated_rule: None,
-            locations: vec![location()],
-            properties: SarifNotificationProperties {
-                page_url: page_url.to_string(),
-                viewport: None,
-                status: status.to_string(),
-            },
-        });
+            "auditmysite.module_not_run",
+            text,
+            status,
+        ));
     }
+    out
+}
+
+fn page_location(page_url: &str) -> Location {
+    let mut location = Location::default();
+    location.url = Some(page_url.to_string());
+    location
+}
+
+/// What a result carries beyond the shared finding model, attached to the
+/// finding (`Finding::extra`) for the callbacks of the builder.
+struct ResultFacts {
+    level: Level,
+    fingerprint: String,
+    properties: Map<String, Value>,
+}
+
+fn facts(finding: &Finding) -> &ResultFacts {
+    finding
+        .extra
+        .get()
+        .expect("every finding is built with its facts")
 }
 
 /// Converts normalized findings across one or more pages into a single SARIF
-/// 2.1.0 log, for GitHub Code Scanning and other SARIF consumers. Location,
-/// fingerprint and not-run handling are described in the module docs.
+/// 2.1.0 log, for GitHub Code Scanning and other SARIF consumers. The log
+/// itself is written by `a11y_report::sarif`; location, fingerprint and
+/// not-run handling are described in the module docs.
 pub fn format_sarif(reports: &[&NormalizedReport]) -> anyhow::Result<String> {
     for report in reports {
         report.validate()?;
     }
-    let mut rules: Vec<SarifRule> = Vec::new();
-    let mut rule_index: HashMap<String, usize> = HashMap::new();
-    let mut artifacts: Vec<SarifArtifact> = Vec::new();
-    let mut artifact_index: HashMap<String, usize> = HashMap::new();
-    let mut results = Vec::new();
-    let mut notifications = Vec::new();
-    let mut seen_hashes: HashMap<String, usize> = HashMap::new();
-    let mut seen_pages = BTreeSet::new();
+    let mut rules: HashMap<String, RuleMetadata> = HashMap::new();
+    for finding in reports.iter().flat_map(|r| &r.findings) {
+        rules
+            .entry(finding.rule_id.clone())
+            .or_insert_with(|| rule_metadata(finding));
+    }
+    let mut sarif = SarifBuilder::new("auditmysite")
+        .version(env!("CARGO_PKG_VERSION"))
+        .information_uri("https://github.com/casoon/auditmysite")
+        .run_property("locationStrategy", "page-pseudo-path")
+        .artifact_uri(|location| location.url.as_deref().map(pseudo_path))
+        .rules(|finding| rules[&finding.rule_id].clone())
+        .level(|finding| facts(finding).level)
+        .result_properties(|finding| facts(finding).properties.clone())
+        .fingerprint_with(FINGERPRINT_KEY, |f| facts(f).fingerprint.clone())
+        .fingerprint_with(GITHUB_FINGERPRINT_KEY, |f| facts(f).fingerprint.clone());
 
+    let mut seen_hashes: HashMap<String, usize> = HashMap::new();
+    let mut seen_pages = HashSet::new();
     for report in reports {
         let page_url = normalize_url(&report.url);
-        let artifact_uri = pseudo_path(&report.url);
-        let index = *artifact_index
-            .entry(artifact_uri.clone())
-            .or_insert_with(|| {
-                artifacts.push(SarifArtifact {
-                    location: SarifArtifactLocation {
-                        uri: artifact_uri.clone(),
-                        index: None,
-                    },
-                    description: SarifText {
-                        text: format!("Audited page {page_url}"),
-                    },
-                    roles: ["analysisTarget"],
-                });
-                artifacts.len() - 1
-            });
+        sarif.artifact(
+            Artifact::new(pseudo_path(&page_url))
+                .with_description(format!("Audited page {page_url}"))
+                .with_role("analysisTarget"),
+        );
         // The same page twice in one batch must not report not-run twice.
         if seen_pages.insert(page_url.clone()) {
-            not_run_notifications(report, &page_url, &artifact_uri, index, &mut notifications);
+            for notification in not_run_notifications(report, &page_url) {
+                sarif.notification(notification);
+            }
         }
 
         for finding in &report.findings {
-            let rule_idx = *rule_index
-                .entry(finding.rule_id.clone())
-                .or_insert_with(|| {
-                    let help = finding
-                        .occurrences
-                        .iter()
-                        .find_map(|o| o.fix_suggestion.clone())
-                        .unwrap_or_else(|| finding.description.clone());
-                    rules.push(SarifRule {
-                        id: finding.rule_id.clone(),
-                        name: finding.title.clone(),
-                        short_description: SarifText {
-                            text: finding.title.clone(),
-                        },
-                        full_description: SarifText {
-                            text: finding.description.clone(),
-                        },
-                        help: SarifText { text: help },
-                        help_uri: finding.help_url.clone(),
-                        default_configuration: SarifRuleConfiguration {
-                            level: result_level(&finding.severity, finding.contract.outcome),
-                        },
-                        properties: SarifRuleProperties {
-                            tags: vec![finding.category().to_string(), finding.dimension.clone()],
-                            wcag_criterion: if finding.wcag_criterion.is_empty() {
-                                None
-                            } else {
-                                Some(finding.wcag_criterion.clone())
-                            },
-                            precision: precision(&finding.confidence),
-                        },
-                    });
-                    rules.len() - 1
-                });
-
-            let level = result_level(&finding.severity, finding.contract.outcome);
             let outcome = match finding.contract.outcome {
                 FindingOutcome::Fail => "fail",
                 FindingOutcome::Review => "review",
                 FindingOutcome::Policy => "policy",
                 FindingOutcome::Hint => "hint",
             };
-
             // A finding without occurrences is one result for the whole page.
-            let whole_page = [crate::audit::normalized::OccurrenceDetail {
+            let whole_page = [OccurrenceDetail {
                 message: finding.description.clone(),
                 ..Default::default()
             }];
@@ -515,63 +301,38 @@ pub fn format_sarif(reports: &[&NormalizedReport]) -> anyhow::Result<String> {
             } else {
                 &finding.occurrences[..]
             };
-
             for occurrence in occurrences {
                 let selector = occurrence.selector.as_deref();
-                let text = match selector {
-                    Some(selector) => format!("{} (selector: {selector})", occurrence.message),
-                    None => occurrence.message.clone(),
-                };
                 let hash =
                     fingerprint_hash(&finding.rule_id, &page_url, selector, &occurrence.message);
                 let n = seen_hashes.entry(hash.clone()).or_insert(0);
                 *n += 1;
-                results.push(SarifResult {
-                    rule_id: finding.rule_id.clone(),
-                    rule_index: rule_idx,
-                    level,
-                    message: SarifText { text },
-                    locations: vec![location_for(&artifact_uri, index, &page_url, selector)],
-                    partial_fingerprints: fingerprints(&hash, *n),
-                    properties: SarifResultProperties {
-                        page_url: page_url.clone(),
-                        outcome,
-                        severity: format!("{:?}", finding.severity).to_lowercase(),
-                        selector: selector.map(str::to_string),
-                    },
-                });
+
+                let severity = format!("{:?}", finding.severity).to_lowercase();
+                let mut properties = Map::new();
+                properties.insert("pageUrl".into(), page_url.clone().into());
+                properties.insert("outcome".into(), outcome.into());
+                properties.insert("severity".into(), severity.into());
+                let mut location = page_location(&page_url);
+                let mut text = occurrence.message.clone();
+                if let Some(selector) = selector {
+                    properties.insert("selector".into(), selector.into());
+                    location = location.with_selector(selector);
+                    text = format!("{text} (selector: {selector})");
+                }
+                sarif.finding(
+                    &Finding::fail(&finding.rule_id, text)
+                        .at(location)
+                        .with_extra(ResultFacts {
+                            level: result_level(finding),
+                            fingerprint: format!("{hash}:{n}"),
+                            properties,
+                        }),
+                );
             }
         }
     }
-
-    let execution_successful = !notifications
-        .iter()
-        .any(|n: &SarifNotification| n.level == "error");
-    let log = SarifLog {
-        schema: SARIF_SCHEMA_URI,
-        version: SARIF_VERSION,
-        runs: vec![SarifRun {
-            tool: SarifTool {
-                driver: SarifDriver {
-                    name: TOOL_NAME,
-                    information_uri: TOOL_INFO_URI,
-                    version: TOOL_VERSION,
-                    rules,
-                },
-            },
-            invocations: vec![SarifInvocation {
-                execution_successful,
-                tool_execution_notifications: notifications,
-            }],
-            artifacts,
-            results,
-            properties: SarifRunProperties {
-                location_strategy: LOCATION_STRATEGY,
-            },
-        }],
-    };
-
-    serde_json::to_string_pretty(&log).map_err(|e| anyhow::anyhow!(e))
+    Ok(format!("{:#}", sarif.build()))
 }
 
 #[cfg(test)]
