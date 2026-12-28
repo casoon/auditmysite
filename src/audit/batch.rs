@@ -12,6 +12,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures::stream::{FuturesUnordered, StreamExt};
+use html5ever::{parse_document, tendril::TendrilSink};
+use markup5ever_rcdom::{NodeData, RcDom};
 use reqwest::{redirect::Policy, Client};
 use tracing::{info, warn};
 use url::Url;
@@ -602,12 +604,31 @@ fn contains_noindex(value: &str) -> bool {
         .any(|part| part.eq_ignore_ascii_case("noindex"))
 }
 
+/// Whether a `<meta name="robots">` or `<meta name="googlebot">` carries `noindex`.
 fn contains_noindex_meta(html: &str) -> bool {
-    let lower = html.to_ascii_lowercase();
-    lower.contains("<meta")
-        && lower.contains("name=\"robots\"")
-        && lower.contains("content=")
-        && lower.contains("noindex")
+    let dom = parse_document(RcDom::default(), Default::default()).one(html);
+    let mut nodes = vec![dom.document.clone()];
+    while let Some(node) = nodes.pop() {
+        if let NodeData::Element { name, attrs, .. } = &node.data {
+            let attrs = attrs.borrow();
+            let value = |wanted: &str| {
+                attrs
+                    .iter()
+                    .find(|attr| &*attr.name.local == wanted)
+                    .map_or("", |attr| attr.value.trim())
+            };
+            if &*name.local == "meta"
+                && ["robots", "googlebot"]
+                    .iter()
+                    .any(|robot| value("name").eq_ignore_ascii_case(robot))
+                && contains_noindex(value("content"))
+            {
+                return true;
+            }
+        }
+        nodes.extend(node.children.borrow().iter().cloned());
+    }
+    false
 }
 
 fn collect_internal_link_targets(reports: &[AuditReport]) -> HashSet<String> {

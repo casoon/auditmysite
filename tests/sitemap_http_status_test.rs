@@ -30,6 +30,64 @@ async fn status_counts_cover_every_checked_url() {
     assert_eq!(diagnostics.http_issues.len(), 1);
 }
 
+/// `noindex` is a directive of the robots meta tag or the X-Robots-Tag header.
+/// A page that writes about it, or has it in another tag, is indexable.
+#[tokio::test]
+async fn noindex_counts_only_as_a_robots_directive() {
+    use common::routing_server::{serve_routes, Route, Transport};
+    let page = |path: &str, html: &str| Route::new(path, 200, html);
+    let fixture = serve_routes(
+        vec![
+            page(
+                "/article",
+                "<meta name=\"robots\" content=\"index, follow\"><p>How to use noindex</p>",
+            ),
+            page(
+                "/other-tag",
+                "<meta name=\"robots\" content=\"all\"><meta name=\"description\" content=\"noindex\">",
+            ),
+            page(
+                "/commented",
+                "<!-- <meta name=\"robots\" content=\"noindex\"> --><p>x</p>",
+            ),
+            page("/meta", "<meta name=\"robots\" content=\"noindex, follow\">"),
+            page("/unquoted", "<META content='follow,NOINDEX' name=ROBOTS>"),
+            page("/googlebot", "<meta name=\"googlebot\" content=\"noindex\">"),
+            page("/header", "<p>x</p>").header("X-Robots-Tag", "noindex"),
+        ],
+        Transport::Http,
+    );
+    let sitemap: Vec<String> = [
+        "/article",
+        "/other-tag",
+        "/commented",
+        "/meta",
+        "/unquoted",
+        "/googlebot",
+        "/header",
+    ]
+    .iter()
+    .map(|path| format!("{}{path}", fixture.url))
+    .collect();
+
+    let diagnostics = auditmysite::audit::analyze_sitemap_diagnostics(&sitemap, &[]).await;
+
+    let flagged: Vec<(&str, &str)> = diagnostics
+        .http_issues
+        .iter()
+        .map(|i| (i.url.trim_start_matches(&fixture.url), i.detail.as_str()))
+        .collect();
+    assert_eq!(
+        flagged,
+        [
+            ("/googlebot", "meta robots"),
+            ("/header", "x-robots-tag"),
+            ("/meta", "meta robots"),
+            ("/unquoted", "meta robots"),
+        ]
+    );
+}
+
 /// The link graph needs the links of the audited pages, which the SEO module
 /// reads: without it no page is an orphan or unreachable.
 #[tokio::test]
