@@ -188,8 +188,7 @@ pub async fn analyze_content_weight(
 
     // Generate recommendations
     let carbon = estimate_carbon(transfer_bytes);
-    let recommendations =
-        generate_recommendations(&breakdown, total_bytes, transfer_bytes, &carbon);
+    let recommendations = generate_recommendations(&breakdown, total_bytes, &carbon);
 
     info!(
         "Content weight: {} total, {} transfer, {} requests",
@@ -279,7 +278,6 @@ fn truncate_url(url: &str) -> String {
 fn generate_recommendations(
     breakdown: &ResourceBreakdown,
     total_bytes: u64,
-    transfer_bytes: u64,
     carbon: &CarbonEstimate,
 ) -> Vec<String> {
     let mut recommendations = Vec::new();
@@ -297,12 +295,13 @@ fn generate_recommendations(
         ));
     }
 
-    // Check compression
-    if total_bytes > 0 {
-        let ratio = transfer_bytes as f64 / total_bytes as f64;
-        if ratio > 0.8 {
-            recommendations.push("Enable gzip/brotli compression for text resources.".to_string());
-        }
+    // Check compression: images, fonts and media are compressed by format and
+    // travel at full size, so only the text resources say something.
+    let text = [&breakdown.html, &breakdown.css, &breakdown.javascript];
+    let text_bytes: u64 = text.iter().map(|s| s.bytes).sum();
+    let text_transfer: u64 = text.iter().map(|s| s.transfer_bytes).sum();
+    if text_transfer as f64 > text_bytes as f64 * 0.8 {
+        recommendations.push("Enable gzip/brotli compression for text resources.".to_string());
     }
 
     // Check JavaScript
@@ -415,6 +414,32 @@ mod tests {
             categorize_resource("photo.jpg", "img"),
             ResourceCategory::Image
         ));
+    }
+
+    /// Uncompressed images do not make compressed text look uncompressed; text
+    /// sent uncompressed is still reported.
+    #[test]
+    fn missing_compression_is_judged_by_the_text_resources() {
+        let advised = |css_transfer: u64| {
+            let breakdown = ResourceBreakdown {
+                css: ResourceStats {
+                    bytes: 100_000,
+                    transfer_bytes: css_transfer,
+                    ..Default::default()
+                },
+                images: ResourceStats {
+                    bytes: 1_000_000,
+                    transfer_bytes: 1_000_300,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            generate_recommendations(&breakdown, 1_100_000, &CarbonEstimate::default())
+                .iter()
+                .any(|r| r.contains("gzip"))
+        };
+        assert!(!advised(20_300));
+        assert!(advised(100_300));
     }
 
     #[test]

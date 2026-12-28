@@ -67,7 +67,7 @@ use crate::audit::scoring::AccessibilityScorer;
 use crate::audit::Module;
 use crate::browser::{
     consent::{handle_post_navigation, inject_consent_cookies},
-    BrowserManager,
+    throttle, BrowserManager,
 };
 use crate::error::Result;
 use crate::interaction::stability::{settle, wait_for_page_stability};
@@ -381,6 +381,11 @@ pub async fn audit_page(
         .await
         .ok();
     let _ = page.execute(NetworkEnableParams::default()).await;
+    // Both passes are first visits. The mobile pass reloads what the desktop
+    // pass just loaded, and its transfer sizes are the published ones: from a
+    // warm cache they read 0. Stays off for the later reloads of this page,
+    // which are compared with these passes.
+    throttle::disable_cache(page).await?;
     let desktop_refresh = browser.navigate(page, url).await?;
     let main_document = match navigation_events.as_mut() {
         Some(events) => {

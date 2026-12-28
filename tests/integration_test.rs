@@ -4102,6 +4102,37 @@ async fn performance_of_the_cacheable_page(
 const CSS_BYTES: usize = 20_000;
 const IMAGE_BYTES: usize = 50_000;
 
+/// The published sizes come from the mobile pass, which loads the page a
+/// second time: they are those of a first visit, not of the browser cache.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_is_that_of_a_cold_load() {
+    let weight = performance_of_the_cacheable_page("")
+        .await
+        .content_weight
+        .expect("content weight");
+    assert!(
+        weight.transfer_bytes >= weight.total_bytes && weight.total_bytes > 90_000,
+        "uncompressed resources travel in full: {weight:?}"
+    );
+    assert_eq!(weight.compression_ratio().round() as u32, 1);
+}
+
+/// The desktop pass installs the page's service worker; the mobile pass must
+/// not read its cache as the weight of the page.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_ignores_the_cache_of_a_service_worker() {
+    let weight = performance_of_the_cacheable_page("navigator.serviceWorker.register('/sw.js')")
+        .await
+        .content_weight
+        .expect("content weight");
+    assert!(
+        weight.transfer_bytes >= weight.total_bytes && weight.total_bytes > 90_000,
+        "{weight:?}"
+    );
+}
+
 /// A function nobody called is unused although the script around it ran; a
 /// script that ran in full has nothing unused.
 #[tokio::test]
