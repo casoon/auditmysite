@@ -72,6 +72,22 @@ fn an_unknown_format_is_refused() {
     assert_refused(&["--format", "nope", "https://example.com"]);
 }
 
+/// The flag never did anything: the audit ran in a fresh browser instead of
+/// the one the caller asked for.
+#[test]
+fn remote_debugging_port_is_refused_with_the_alternatives() {
+    let out = assert_refused(&["https://example.com", "--remote-debugging-port", "9222"]);
+    assert_eq!(code(&out), 3);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    for needle in [
+        "--remote-debugging-port",
+        "--browser-path",
+        "--storage-state",
+    ] {
+        assert!(stderr.contains(needle), "{stderr}");
+    }
+}
+
 /// Status lines belong on stderr: with `-f json` stdout is the report alone.
 /// The missing browser ends this run after its first status lines.
 #[test]

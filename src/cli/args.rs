@@ -98,10 +98,11 @@ pub struct Args {
     )]
     pub chrome_path: Option<String>,
 
-    /// Remote debugging port for existing Chrome instance
+    /// Refused: every audit starts its own browser.
     ///
-    /// Connect to Chrome started with: --remote-debugging-port=9222
-    #[arg(long, value_name = "PORT")]
+    /// The flags and the fresh profile it starts with are part of the
+    /// measurement, and it is closed after the run.
+    #[arg(long, value_name = "PORT", hide = true)]
     pub remote_debugging_port: Option<u16>,
 
     /// Maximum number of pages to audit (0 = unlimited)
@@ -940,6 +941,14 @@ impl Args {
                  or build with `cargo build --features experimental`.",
                 names.join(",")
             ));
+        }
+        if self.remote_debugging_port.is_some() {
+            return Err(
+                "--remote-debugging-port is not supported: auditmysite starts its own browser with \
+                 a fresh profile and cannot attach to a running one. Choose the browser with \
+                 --browser-path and a logged-in or consented state with --storage-state."
+                    .to_string(),
+            );
         }
         self.load_storage_state()?;
         self.load_baseline()?;
