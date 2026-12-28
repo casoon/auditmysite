@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
   "runs": [
     {
       "artifacts": [
@@ -220,7 +220,7 @@
             "severity": "high"
           },
           "ruleId": "images/alt-missing",
-          "ruleIndex": 0
+          "ruleIndex": 1
         },
         {
           "level": "error",
@@ -255,7 +255,7 @@
             "severity": "high"
           },
           "ruleId": "images/alt-missing",
-          "ruleIndex": 0
+          "ruleIndex": 1
         },
         {
           "level": "note",
@@ -290,7 +290,7 @@
             "severity": "medium"
           },
           "ruleId": "document/title-missing",
-          "ruleIndex": 1
+          "ruleIndex": 0
         },
         {
           "level": "error",
@@ -325,7 +325,7 @@
             "severity": "high"
           },
           "ruleId": "images/alt-missing",
-          "ruleIndex": 0
+          "ruleIndex": 1
         },
         {
           "level": "error",
@@ -360,7 +360,7 @@
             "severity": "high"
           },
           "ruleId": "images/alt-missing",
-          "ruleIndex": 0
+          "ruleIndex": 1
         },
         {
           "level": "warning",
@@ -395,7 +395,7 @@
             "severity": "medium"
           },
           "ruleId": "document/title-missing",
-          "ruleIndex": 1
+          "ruleIndex": 0
         }
       ],
       "tool": {
@@ -403,31 +403,6 @@
           "informationUri": "https://github.com/casoon/auditmysite",
           "name": "auditmysite",
           "rules": [
-            {
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "fullDescription": {
-                "text": "Image has no alt"
-              },
-              "help": {
-                "text": "Add an alt attribute to the image"
-              },
-              "helpUri": "https://casoon.github.io/auditmysite/rules/images/alt-missing/",
-              "id": "images/alt-missing",
-              "name": "Missing alternative text on images",
-              "properties": {
-                "precision": "very-high",
-                "tags": [
-                  "wcag",
-                  "Accessibility"
-                ],
-                "wcagCriterion": "1.1.1"
-              },
-              "shortDescription": {
-                "text": "Missing alternative text on images"
-              }
-            },
             {
               "defaultConfiguration": {
                 "level": "note"
@@ -451,6 +426,31 @@
               },
               "shortDescription": {
                 "text": "Missing or insufficient page title"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Image has no alt"
+              },
+              "help": {
+                "text": "Add an alt attribute to the image"
+              },
+              "helpUri": "https://casoon.github.io/auditmysite/rules/images/alt-missing/",
+              "id": "images/alt-missing",
+              "name": "Missing alternative text on images",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "wcag",
+                  "Accessibility"
+                ],
+                "wcagCriterion": "1.1.1"
+              },
+              "shortDescription": {
+                "text": "Missing alternative text on images"
               }
             }
           ],
