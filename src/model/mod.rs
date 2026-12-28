@@ -15,6 +15,7 @@ mod wcag_level;
 pub use annex_kind::AnnexKind;
 pub use color_policy::ColorPolicy;
 pub use execution_status::ExecutionStatus;
+pub(crate) use finding_origin::same_site;
 pub use finding_origin::{frame_origin, FindingOrigin, FrameOrigin};
 pub use interactive_mode::InteractiveMode;
 pub use report_level::ReportLevel;
