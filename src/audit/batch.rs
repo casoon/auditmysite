@@ -2,11 +2,12 @@
 //!
 //! Provides efficient batch processing of multiple URLs with:
 //! - Concurrent execution using browser pool
-//! - Sitemap reading (index traversal and limits; the XML by `web_checks::sitemap`)
+//! - Sitemap reading (the documents by `crate::sitemap`)
 //! - URL file processing
 //! - Progress reporting
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,6 +29,7 @@ use super::Module;
 use crate::browser::{BrowserPool, PoolConfig, PAGE_RETURN_BUDGET_SECS};
 use crate::error::{AuditError, Result};
 use crate::seo::{BotClass, RobotsAudit};
+use crate::sitemap::{read_sitemap, walk_sitemaps};
 use crate::util::build_browser_client;
 
 /// Batch audit configuration
@@ -1124,8 +1126,6 @@ fn report_progress(
     }
 }
 
-/// Most sitemap documents one run follows (index plus children).
-const MAX_SUB_SITEMAPS: usize = 1_000;
 /// Most URL entries one run reads across all sitemap documents.
 const MAX_SITEMAP_URLS: usize = 100_000;
 
@@ -1151,7 +1151,7 @@ pub async fn parse_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
                 }
             }
         }
-        Ok(())
+        Ok(ControlFlow::Continue(()))
     })
     .await?;
     info!(
@@ -1205,7 +1205,7 @@ pub(crate) async fn parse_sitemap_entries(sitemap_url: &str) -> Result<Vec<Sitem
                 return Err(url_limit_exceeded(sitemap_url));
             }
         }
-        Ok(())
+        Ok(ControlFlow::Continue(()))
     })
     .await?;
     info!(
@@ -1221,77 +1221,6 @@ fn url_limit_exceeded(sitemap_url: &str) -> AuditError {
         url: sitemap_url.to_string(),
         reason: format!("safety limit exceeded: more than {MAX_SITEMAP_URLS} unique URLs"),
     }
-}
-
-/// Fetches `sitemap_url` and, for a sitemap index, every child sitemap
-/// (breadth first, cycles skipped), and hands the entries of each URL set to
-/// `on_urlset` with the URL of the document. Returns the number of documents fetched.
-async fn walk_sitemaps(
-    sitemap_url: &str,
-    mut on_urlset: impl FnMut(&str, Vec<sitemap::Entry>) -> Result<()>,
-) -> Result<usize> {
-    let client = build_browser_client(15).unwrap_or_default();
-    let mut queue = VecDeque::from([sitemap_url.to_string()]);
-    let mut visited = HashSet::new();
-
-    while let Some(current) = queue.pop_front() {
-        if !visited.insert(current.clone()) {
-            warn!(
-                "Skipping cyclic or duplicate sitemap reference: {}",
-                current
-            );
-            continue;
-        }
-        if visited.len() > MAX_SUB_SITEMAPS {
-            return Err(AuditError::SitemapParseFailed {
-                url: sitemap_url.to_string(),
-                reason: format!(
-                    "safety limit exceeded: more than {MAX_SUB_SITEMAPS} sitemap documents"
-                ),
-            });
-        }
-        info!("Fetching sitemap from: {}", current);
-        let content = client
-            .get(&current)
-            .send()
-            .await
-            .map_err(|error| AuditError::SitemapParseFailed {
-                url: current.clone(),
-                reason: error.to_string(),
-            })?
-            .text()
-            .await
-            .map_err(|error| AuditError::SitemapParseFailed {
-                url: current.clone(),
-                reason: error.to_string(),
-            })?;
-
-        let document = read_sitemap(&current, &content)?;
-        if document.kind == sitemap::Kind::Index {
-            for nested in document.entries.into_iter().map(|entry| entry.loc) {
-                if visited.contains(&nested) {
-                    warn!(
-                        "Detected cyclic sitemap reference: {} -> {}",
-                        current, nested
-                    );
-                } else {
-                    queue.push_back(nested);
-                }
-            }
-            if visited.len() + queue.len() > MAX_SUB_SITEMAPS {
-                return Err(AuditError::SitemapParseFailed {
-                    url: sitemap_url.to_string(),
-                    reason: format!(
-                        "safety limit exceeded: more than {MAX_SUB_SITEMAPS} sitemap documents queued"
-                    ),
-                });
-            }
-            continue;
-        }
-
-        on_urlset(&current, document.entries)?;
-    }
-    Ok(visited.len())
 }
 
 /// Fetch a sitemap URL and return the entry count WITHOUT recursing into sub-sitemaps.
@@ -1311,21 +1240,6 @@ pub async fn count_sitemap_entries_shallow(sitemap_url: &str) -> Option<usize> {
 
     let count = read_sitemap(sitemap_url, &content).ok()?.entries.len();
     (count > 0).then_some(count)
-}
-
-/// Reads one sitemap document. Broken XML is an error rather than the URLs read
-/// up to that point (#1408).
-fn read_sitemap(url: &str, content: &str) -> Result<sitemap::Sitemap> {
-    sitemap::parse(content).map_err(|error| AuditError::SitemapParseFailed {
-        url: url.to_string(),
-        reason: match error {
-            // An error page served with HTTP 200 (#QA-042).
-            sitemap::Error::NotASitemap { .. } => format!(
-                "{error} — the sitemap URL may be returning an error page or the wrong content type"
-            ),
-            _ => error.to_string(),
-        },
-    })
 }
 
 /// Read URLs from a file (one per line)
