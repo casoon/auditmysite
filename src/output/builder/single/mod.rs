@@ -31,7 +31,7 @@ use crate::i18n::I18n;
 use crate::model::ReportLevel;
 use crate::output::report_model::*;
 
-use super::actions::{derive_action_plan, humanize_action_text};
+use super::actions::{action_text, derive_action_plan};
 use super::helpers::{
     build_benchmark_context, build_business_consequence, build_consequence_text,
     build_overall_impact, build_score_note, build_verdict_text, extract_domain,
@@ -427,7 +427,7 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
             top_actions: top_findings
                 .iter()
                 .take(3)
-                .map(|f| humanize_action_text(&i18n, &f.recommendation))
+                .map(|f| action_text(&i18n, &f.finding.rule_id, &f.recommendation))
                 .collect(),
             positive_aspects: positive_aspects
                 .iter()

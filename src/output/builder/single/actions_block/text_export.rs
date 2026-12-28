@@ -35,8 +35,7 @@ const ROLES: [Role; 4] = [
     Role::ProjectManagement,
 ];
 
-/// Action sentences that reach several branches of the user effect, in both
-/// languages, plus one that reaches none.
+/// Action sentences in both languages.
 const ACTIONS: [&str; 6] = [
     "Label interactive elements",
     "Alternativtext für Bilder ergänzen",

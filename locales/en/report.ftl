@@ -446,14 +446,13 @@ action-human-contrast = Improve color contrast for text and UI elements
 action-human-form-label = Label form fields unambiguously
 action-human-heading = Structure heading hierarchy logically
 action-human-keyboard = Ensure keyboard navigation and focus order
-action-human-skip-link = Add skip links for screen-reader users
+action-human-skip-link = Add a skip link to the main content
 action-human-lang-attr = Mark page language correctly in HTML
 action-human-page-title = Provide a meaningful page title
 action-human-link-text = Label links clearly and unambiguously
 action-human-landmark = Mark page structure with landmarks
 
 # User Effects
-effect-user-buttons = Users grasp controls instantly — fewer mis-clicks
 effect-user-links = Clearer navigation — users find targets faster
 effect-user-aria = All controls clearly named — screen-reader use without guessing
 effect-user-images = Images understandable for users without sight

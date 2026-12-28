@@ -242,7 +242,13 @@ pub fn render_single_report_for(
         .flat_map(|c| c.items.iter())
         .take(5)
     {
-        rm_report = rm_report.add_next_step(NextStep::new(&item.action));
+        // With a hint the action is the title of a card and the hint says what
+        // to do.
+        rm_report = rm_report.add_next_step(NextStep::new(if item.hint.is_empty() {
+            item.action.clone()
+        } else {
+            format!("{}: {}", item.action, item.hint)
+        }));
     }
 
     if let Some(baseline) = &normalized.normalized.baseline {
@@ -779,6 +785,23 @@ mod tests {
         assert!(output.contains("High (3)"), "{output}");
         assert!(!output.contains("Top issue rules"), "{output}");
         assert!(!output.contains("more finding(s)"), "{output}");
+    }
+
+    /// The next step for an invalid role says what to do about the role, in
+    /// both languages, also where the recommendation is too long for a title.
+    #[test]
+    fn next_step_for_an_invalid_role_names_the_role() {
+        let report = report_with(&FIVE_RULES[3..4]);
+        let mut german = test_options();
+        german.lang = "de".to_string();
+        let explanation =
+            crate::output::explanations::get_explanation("aria/role-invalid").unwrap();
+        for (options, en) in [(test_options(), true), (german, false)] {
+            let output = render_single_report(&report, &options).unwrap();
+            assert!(output.contains(&explanation.recommendation(en)), "{output}");
+            assert!(!output.contains("landmarks"), "{output}");
+            assert!(!output.contains("Orientierungspunkten"), "{output}");
+        }
     }
 
     /// The batch counts the occurrences of all pages.

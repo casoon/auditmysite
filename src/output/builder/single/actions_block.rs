@@ -5,7 +5,7 @@ use crate::output::report_model::{
     RoadmapItemData, TaskSummary,
 };
 
-use super::super::actions::derive_user_effect_from_action;
+use super::super::actions::user_effect_text;
 
 /// A plain-language "is this fix
 /// worth doing first" verdict combining reach (`occurrence_count`), cost
@@ -103,7 +103,7 @@ pub(super) fn build_actions_block(
             .enumerate()
             .filter(|(idx, i)| *idx < item_cap || listed_rule_ids.contains(&i.rule_id))
             .map(|(_, i)| {
-                let user_effect = derive_user_effect_from_action(i18n, &i.action, i.effort);
+                let user_effect = user_effect_text(i18n, &i.rule_id, i.effort);
                 let risk_effect = i18n.t(match i.priority {
                     Priority::Critical => "actions-block-risk-critical",
                     Priority::High => "actions-block-risk-high",

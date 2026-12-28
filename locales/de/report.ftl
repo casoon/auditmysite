@@ -446,14 +446,13 @@ action-human-contrast = Farbkontraste für Text und UI-Elemente verbessern
 action-human-form-label = Formularfelder eindeutig beschriften
 action-human-heading = Überschriften-Hierarchie logisch strukturieren
 action-human-keyboard = Tastaturnavigation und Fokus-Reihenfolge sicherstellen
-action-human-skip-link = Sprunglinks für Screenreader-Nutzer ergänzen
+action-human-skip-link = Sprunglink zum Hauptinhalt ergänzen
 action-human-lang-attr = Seitensprache korrekt im HTML auszeichnen
 action-human-page-title = Aussagekräftigen Seitentitel vergeben
 action-human-link-text = Links verständlich und eindeutig beschriften
 action-human-landmark = Seitenstruktur mit Orientierungspunkten auszeichnen
 
 # User Effects
-effect-user-buttons = Nutzer verstehen Schaltflächen sofort — weniger Fehlklicks
 effect-user-links = Navigation klarer — Nutzer finden Ziele schneller
 effect-user-aria = Alle Bedienelemente klar benannt — Screenreader-Nutzung ohne Ratespiel
 effect-user-images = Bilder verständlich für Nutzer ohne Sehvermögen

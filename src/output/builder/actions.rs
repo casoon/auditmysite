@@ -20,16 +20,15 @@ pub(super) fn derive_action_plan(i18n: &I18n, finding_groups: &[FindingGroup]) -
     let mut structural = Vec::new();
 
     for group in finding_groups {
-        // HTML conformance recommendations are written per rule family; the
-        // keyword-based humanizer would replace them with a generic action.
-        // Rules of one family share the action text and so collapse below.
+        // HTML conformance recommendations are written per rule family: the
+        // rules of one family share the action text and so collapse below.
         let (mut action, mut hint) = if group.finding.rule_id.starts_with("html_conform.")
             && !group.recommendation.is_empty()
         {
             crate::html_conform::recommendation::recommendation(&group.finding.rule_id, i18n)
         } else {
             (
-                humanize_action_text(i18n, &group.recommendation),
+                action_text(i18n, &group.finding.rule_id, &group.recommendation),
                 String::new(),
             )
         };
@@ -219,120 +218,151 @@ fn derive_business_impact_base(
     }
 }
 
-pub(super) fn humanize_action_text(i18n: &I18n, action: &str) -> String {
-    let lower = action.to_lowercase();
-    // Landmarks are named with aria-label too; the control wording
-    // ("Buttons, Links benennen") put a button action over a landmark
-    // finding on gov.uk.
-    if (lower.contains("aria-label") || lower.contains("aria_label"))
-        && !lower.contains("landmark")
-        && !lower.contains("region")
-    {
-        return i18n.t("action-human-aria-label");
-    }
-    if (lower.contains("alt-text") || lower.contains("alt text") || lower.contains("alt-attribut"))
-        && !lower.contains("kein")
-    {
-        return i18n.t("action-human-alt-text");
-    }
-    if lower.contains("kontrast") || lower.contains("contrast") {
-        return i18n.t("action-human-contrast");
-    }
-    if (lower.contains("label") || lower.contains("beschriftung"))
-        && (lower.contains("formular")
-            || lower.contains("input")
-            || lower.contains("feld")
-            || lower.contains("form")
-            || lower.contains("field"))
-    {
-        return i18n.t("action-human-form-label");
-    }
-    if lower.contains("überschrift") || (lower.contains("heading") && lower.contains("struktur")) {
-        return i18n.t("action-human-heading");
-    }
-    if lower.contains("tastatur")
-        || lower.contains("keyboard")
-        || lower.contains("fokus-reihenfolge")
-        || lower.contains("focus order")
-    {
-        return i18n.t("action-human-keyboard");
-    }
-    if lower.contains("sprunglink") || lower.contains("skip link") || lower.contains("skip-link") {
-        return i18n.t("action-human-skip-link");
-    }
-    if lower.contains("lang-attribut")
-        || lower.contains("lang attribute")
-        || (lower.contains("sprache") && lower.contains("attribut"))
-        || (lower.contains("language") && lower.contains("attribute"))
-    {
-        return i18n.t("action-human-lang-attr");
-    }
-    if lower.contains("seitentitel")
-        || lower.contains("page title")
-        || (lower.contains("title") && lower.contains("tag"))
-    {
-        return i18n.t("action-human-page-title");
-    }
-    if lower.contains("linktext")
-        || (lower.contains("link") && (lower.contains("beschrift") || lower.contains("label")))
-    {
-        return i18n.t("action-human-link-text");
-    }
-    if lower.contains("landmark") || (lower.contains("aria") && lower.contains("role")) {
-        return i18n.t("action-human-landmark");
-    }
-    action.to_string()
+/// A group of rules whose fix is the same action for a reader who does not
+/// need the rule: one card title and one user effect.
+struct ActionTopic {
+    /// Taxonomy rule ids.
+    rule_ids: &'static [&'static str],
+    /// Fluent key of the action.
+    action: &'static str,
+    /// Fluent key of the effect on users.
+    effect: &'static str,
 }
 
-pub(super) fn derive_user_effect_from_action(i18n: &I18n, action: &str, effort: Effort) -> String {
-    let a = action.to_lowercase();
-    if a.contains("buttons")
-        || a.contains("schaltflächen")
-        || a.contains("interactive elements")
-        || a.contains("interaktive elemente")
-    {
-        i18n.t("effect-user-buttons")
-    } else if a.contains("links verständlich")
-        || a.contains("links eindeutig")
-        || a.contains("label links")
-    {
-        i18n.t("effect-user-links")
-    } else if a.contains("aria-label") || a.contains("name interactive") {
-        i18n.t("effect-user-aria")
-    } else if a.contains("bilder")
-        || a.contains("alternativtext")
-        || a.contains("alt-text")
-        || a.contains("alternative text")
-        || a.contains("images")
-    {
-        i18n.t("effect-user-images")
-    } else if a.contains("kontrast") || a.contains("contrast") {
-        i18n.t("effect-user-contrast")
-    } else if (a.contains("formular") || a.contains("form")) && a.contains("label") {
-        i18n.t("effect-user-forms")
-    } else if a.contains("überschrift") || a.contains("heading") {
-        i18n.t("effect-user-heading")
-    } else if a.contains("sprunglink") || a.contains("skip") {
-        i18n.t("effect-user-skip")
-    } else if a.contains("tastatur")
-        || a.contains("keyboard")
-        || a.contains("fokus")
-        || a.contains("focus")
-    {
-        i18n.t("effect-user-keyboard")
-    } else if a.contains("sprache") || a.contains("lang-attribut") || a.contains("language") {
-        i18n.t("effect-user-language")
-    } else if a.contains("seitentitel") || a.contains("page title") || a.contains("title") {
-        i18n.t("effect-user-title")
-    } else if a.contains("landmark") || a.contains("orientierungspunkt") {
-        i18n.t("effect-user-landmark")
-    } else {
-        match effort {
-            Effort::Quick => i18n.t("effect-user-default-quick"),
-            Effort::Medium => i18n.t("effect-user-default-medium"),
-            Effort::Structural => i18n.t("effect-user-default-structural"),
-        }
+/// The rules with a shared action. A rule that is not listed keeps its own
+/// recommendation: nothing is derived from the words of a text, which named
+/// the fix of an invalid role "mark page structure with landmarks".
+const ACTION_TOPICS: &[ActionTopic] = &[
+    ActionTopic {
+        rule_ids: &[
+            "buttons/name-missing",
+            "links/name-missing",
+            "summary/name-missing",
+            "names/required-missing",
+            "names/symbol-only",
+            "names/title-only",
+            "label-in-name/mismatch",
+        ],
+        action: "action-human-aria-label",
+        effect: "effect-user-aria",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "images/alt-missing",
+            "images/role-img-name-missing",
+            "images/area-alt-missing",
+            "images/input-alt-missing",
+            "svg/name-missing",
+        ],
+        action: "action-human-alt-text",
+        effect: "effect-user-images",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "contrast/text-insufficient",
+            "contrast/text-undetermined",
+            "contrast/text-enhanced",
+            "contrast/control-insufficient",
+            "contrast/control-undetermined",
+        ],
+        action: "action-human-contrast",
+        effect: "effect-user-contrast",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "forms/label-missing",
+            "forms/placeholder-as-label",
+            "forms/title-only-label",
+            "forms/group-name-missing",
+            "forms/instructions-missing",
+            "forms/required-unmarked",
+        ],
+        action: "action-human-form-label",
+        effect: "effect-user-forms",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "headings/none",
+            "headings/skip-level",
+            "headings/section-without-heading",
+        ],
+        action: "action-human-heading",
+        effect: "effect-user-heading",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "keyboard-trap",
+            "keyboard/interactive-not-focusable",
+            "keyboard/click-handler-not-focusable",
+            "keyboard/pointer-only",
+            "keyboard/scrollable-region-not-focusable",
+        ],
+        action: "action-human-keyboard",
+        effect: "effect-user-keyboard",
+    },
+    ActionTopic {
+        rule_ids: &["keyboard/skip-link-missing"],
+        action: "action-human-skip-link",
+        effect: "effect-user-skip",
+    },
+    ActionTopic {
+        rule_ids: &["document/lang-missing", "html-has-lang"],
+        action: "action-human-lang-attr",
+        effect: "effect-user-language",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "document-title",
+            "document/title-empty",
+            "document/title-missing",
+        ],
+        action: "action-human-page-title",
+        effect: "effect-user-title",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "links/generic-name",
+            "links/single-character-name",
+            "links/url-name",
+            "links/purpose-link-only",
+        ],
+        action: "action-human-link-text",
+        effect: "effect-user-links",
+    },
+    ActionTopic {
+        rule_ids: &[
+            "landmarks/main-missing",
+            "landmarks/banner-missing",
+            "landmarks/navigation-missing",
+            "landmarks/contentinfo-missing",
+            "landmarks/content-outside",
+        ],
+        action: "action-human-landmark",
+        effect: "effect-user-landmark",
+    },
+];
+
+fn action_topic(rule_id: &str) -> Option<&'static ActionTopic> {
+    ACTION_TOPICS.iter().find(|t| t.rule_ids.contains(&rule_id))
+}
+
+/// The action of a finding: the shared one of its rule's topic, otherwise the
+/// rule's own `recommendation`. A finding without a recommendation has no
+/// action.
+pub(super) fn action_text(i18n: &I18n, rule_id: &str, recommendation: &str) -> String {
+    match action_topic(rule_id) {
+        Some(topic) if !recommendation.trim().is_empty() => i18n.t(topic.action),
+        _ => recommendation.to_string(),
     }
+}
+
+pub(super) fn user_effect_text(i18n: &I18n, rule_id: &str, effort: Effort) -> String {
+    i18n.t(match (action_topic(rule_id), effort) {
+        (Some(topic), _) => topic.effect,
+        (None, Effort::Quick) => "effect-user-default-quick",
+        (None, Effort::Medium) => "effect-user-default-medium",
+        (None, Effort::Structural) => "effect-user-default-structural",
+    })
 }
 
 // ─── Narrative Arc ──────────────────────────────────────────────────────────
@@ -485,6 +515,96 @@ mod tests {
             assert_eq!(impact("Accessibility", "medium"), legal, "{locale}");
             assert_eq!(impact("Accessibility", "high"), legal, "{locale}");
             assert_eq!(impact("HTML Conformance", "medium"), legal, "{locale}");
+        }
+    }
+
+    /// The action the plan shows for a rule, from the rule's own explanation.
+    fn planned_action(i18n: &I18n, rule_id: &str) -> String {
+        let recommendation = crate::output::explanations::get_explanation(rule_id)
+            .expect("the rule has an explanation")
+            .recommendation(i18n.locale() == "en");
+        action_text(i18n, rule_id, &recommendation)
+    }
+
+    /// The words of a recommendation decide nothing: "role" in the fix of an
+    /// invalid role is no landmark, "contrast" in the fix of a missing focus
+    /// indicator is no text contrast, "keyboard" in the fix of a missing main
+    /// region is no keyboard operation.
+    #[test]
+    fn action_follows_the_rule_not_the_words_of_its_recommendation() {
+        for locale in ["de", "en"] {
+            let i18n = I18n::new(locale).expect("locale loads");
+            let own = |rule_id: &str| {
+                crate::output::explanations::get_explanation(rule_id)
+                    .unwrap()
+                    .recommendation(locale == "en")
+            };
+            for rule_id in [
+                "aria/role-invalid",
+                "aria/role-abstract",
+                "aria/tabpanel-missing",
+                "aria/attribute-prohibited",
+                "focus-visible",
+                "focus/indicator-missing",
+                "dialog/name-missing",
+                "tables/name-missing",
+                "links/used-as-button",
+                "popover/target-invalid",
+            ] {
+                assert_eq!(planned_action(&i18n, rule_id), own(rule_id), "{locale}");
+            }
+            for (rule_id, key) in [
+                ("landmarks/main-missing", "action-human-landmark"),
+                ("landmarks/navigation-missing", "action-human-landmark"),
+                ("landmarks/content-outside", "action-human-landmark"),
+                ("svg/name-missing", "action-human-alt-text"),
+                ("forms/title-only-label", "action-human-form-label"),
+                ("headings/none", "action-human-heading"),
+                ("headings/skip-level", "action-human-heading"),
+                ("links/generic-name", "action-human-link-text"),
+                ("document/title-missing", "action-human-page-title"),
+                (
+                    "keyboard/click-handler-not-focusable",
+                    "action-human-keyboard",
+                ),
+                // Assigned correctly before as well.
+                ("buttons/name-missing", "action-human-aria-label"),
+                ("images/alt-missing", "action-human-alt-text"),
+                ("contrast/text-insufficient", "action-human-contrast"),
+                ("document/lang-missing", "action-human-lang-attr"),
+            ] {
+                assert_eq!(
+                    planned_action(&i18n, rule_id),
+                    i18n.t(key),
+                    "{locale} {rule_id}"
+                );
+            }
+        }
+    }
+
+    /// A finding without a recommendation has no action, whatever its rule.
+    #[test]
+    fn no_recommendation_no_action() {
+        let i18n = I18n::new("en").expect("locale loads");
+        assert_eq!(action_text(&i18n, "images/alt-missing", ""), "");
+    }
+
+    #[test]
+    fn action_topics_name_each_taxonomy_rule_once_and_have_texts() {
+        let mut seen = std::collections::HashSet::new();
+        for topic in ACTION_TOPICS {
+            for rule_id in topic.rule_ids {
+                assert!(
+                    crate::taxonomy::RuleLookup::by_id(rule_id).is_some(),
+                    "{rule_id} is not in the taxonomy"
+                );
+                assert!(seen.insert(rule_id), "{rule_id} has two topics");
+            }
+            for key in [topic.action, topic.effect] {
+                for en in [true, false] {
+                    assert_ne!(crate::i18n::text(key, en), key);
+                }
+            }
         }
     }
 }
