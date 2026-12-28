@@ -29,8 +29,6 @@ use auditmysite::cli::Args;
 #[tokio::main]
 async fn main() {
     let matches = Args::command().get_matches();
-    let interactive_from_cli =
-        matches.value_source("interactive") == Some(clap::parser::ValueSource::CommandLine);
     let mut args = Args::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     app::setup_logging(&args);
 
@@ -46,7 +44,7 @@ async fn main() {
         }
     };
     if let Some(ref cfg) = config {
-        cfg.apply_to_args_with_sources(&mut args, interactive_from_cli);
+        cfg.apply_to_parsed_args(&mut args, &matches);
     }
 
     let report_mode = args.report_mode;

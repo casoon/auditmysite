@@ -143,5 +143,10 @@ mode = "full"             # off | basic | full
 journey_budget_ms = 8000
 ```
 
+A flag on the command line wins over the file, and the file wins over the default. `-o report.json`
+counts as a flag for the format, and `--modules` or `--full` replace the whole `[modules]` section. In
+`[modules]`, `performance = false` leaves that module out of the default set; as soon as one key is
+`true`, only the modules set to `true` run.
+
 A file that does not parse, names an unknown key or holds an invalid value ends the run with exit
 code `3`, so a typo in `[verdict]` cannot switch a CI gate off.

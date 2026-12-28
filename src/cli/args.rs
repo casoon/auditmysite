@@ -832,21 +832,21 @@ impl Args {
         if let Some(format) = self.format {
             return format;
         }
-        let from_extension = self
-            .output
-            .as_deref()
-            .and_then(|path| path.extension())
-            .and_then(|ext| ext.to_str())
-            .and_then(|ext| match ext.to_ascii_lowercase().as_str() {
-                "json" => Some(OutputFormat::Json),
-                "pdf" => Some(OutputFormat::Pdf),
-                "sarif" => Some(OutputFormat::Sarif),
-                _ => None,
-            });
-        match from_extension {
+        match self.format_from_output() {
             Some(format) => format,
             None if self.per_page_reports => OutputFormat::Pdf,
             None => OutputFormat::Table,
+        }
+    }
+
+    /// The format the extension of `-o` names.
+    pub(crate) fn format_from_output(&self) -> Option<OutputFormat> {
+        let extension = self.output.as_deref()?.extension()?.to_str()?;
+        match extension.to_ascii_lowercase().as_str() {
+            "json" => Some(OutputFormat::Json),
+            "pdf" => Some(OutputFormat::Pdf),
+            "sarif" => Some(OutputFormat::Sarif),
+            _ => None,
         }
     }
 
