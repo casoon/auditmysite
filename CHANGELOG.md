@@ -39,6 +39,10 @@ and verification for each change is in the
 - **Journeys:** native `<details>` is judged by its content, not by the marker of its `<summary>`: `disclosure_state_without_content` no longer fires when the marker is hidden and does fire on a `<details>` without content (#1402).
 - **Journeys:** a button that opens a modal dialog is no longer reported as `disclosure_content_without_state`; the dialog takes the button out of the accessibility tree, and the trace says so (#1411).
 - **Mobile:** `small_targets` measures what reacts to a tap: a link stretched over its card by `::before`/`::after` counts with that area (#1405), a radio button or checkbox with its label (#1413), and a control inside a visually hidden or collapsed container is not counted (#1398).
+- **Performance:** unused JavaScript counts functions that never ran; it was almost always reported as 0 %.
+- **Performance:** page weight, transfer sizes and the CO2 estimate come from a cold load instead of the browser cache, which could report 0 bytes and grade A+. Every page of a batch loads cold too, so its performance score can drop.
+- **Performance:** images and fonts loaded by a stylesheet no longer count as CSS, and files with a query string (`style.css?ver=1`) are sorted by their real type.
+- **Scores:** `viewport_scores.mobile.site_quality` of a single-page audit reflects a critical finding, as the desktop value already did.
 - **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
 - **Rules:** `display/text-not-visible` no longer reports a figure that is hidden together with its section, such as a closed `<details>` or an inactive tab panel (#1410).
 - **Rules:** `display/toggle-missing` and `display/init-missing` no longer take a `figure[data-viz]` alone, as chart libraries write it, for the display-mode convention: the first needs a moving or interactive visualization or `html[data-display]`, the second a `[data-display-toggle]` (#1412).
