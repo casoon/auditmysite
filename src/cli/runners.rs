@@ -163,11 +163,35 @@ async fn run_single(
     let mut report = audit_result?;
     close_result?;
 
-    // Evaluate performance budgets from config
+    apply_budgets(&mut report, args, config);
+    apply_baseline(&mut report, args)?;
+    // The decision stored by normalization under the run's profile (#781).
+    let normalized = normalize_checked(&report)?.normalized;
+    write_baseline(args, std::slice::from_ref(&normalized))?;
+    let verdict_result = normalized.decision;
+    output_single_report(&report, args)?;
+    print_verdict(&verdict_result, args.quiet);
+    Ok(RunOutcome {
+        verdict: verdict_result.verdict,
+        visual_only_urls: visual_only_urls(std::iter::once((
+            report.url.as_str(),
+            report.accessibility.execution.display_modes.as_ref(),
+        ))),
+    })
+}
+
+/// Evaluates the `[budgets]` of the config file against `report`. A stored
+/// snapshot carries the measurement only, so a replayed report is evaluated
+/// like a fresh one.
+fn apply_budgets(
+    report: &mut auditmysite::AuditReport,
+    args: &Args,
+    config: &Option<auditmysite::cli::Config>,
+) {
     if let Some(ref cfg) = *config {
         if !cfg.budgets.is_empty() {
             report.experience.budget_violations =
-                auditmysite::audit::evaluate_budgets(&report, &cfg.budgets);
+                auditmysite::audit::evaluate_budgets(report, &cfg.budgets);
             if !report.experience.budget_violations.is_empty() && !args.quiet {
                 use auditmysite::audit::BudgetSeverity;
                 let errors = report
@@ -199,21 +223,6 @@ async fn run_single(
             }
         }
     }
-
-    apply_baseline(&mut report, args)?;
-    // The decision stored by normalization under the run's profile (#781).
-    let normalized = normalize_checked(&report)?.normalized;
-    write_baseline(args, std::slice::from_ref(&normalized))?;
-    let verdict_result = normalized.decision;
-    output_single_report(&report, args)?;
-    print_verdict(&verdict_result, args.quiet);
-    Ok(RunOutcome {
-        verdict: verdict_result.verdict,
-        visual_only_urls: visual_only_urls(std::iter::once((
-            report.url.as_str(),
-            report.accessibility.execution.display_modes.as_ref(),
-        ))),
-    })
 }
 
 /// Gates `report` against `--baseline` (#930): its known findings stay out of
@@ -266,6 +275,7 @@ pub(crate) fn emit_replayed(
         .as_ref()
         .map(|c| c.effective_verdict_config().profile())
         .unwrap_or_default();
+    apply_budgets(&mut report, args, config);
     apply_baseline(&mut report, args)?;
     let normalized = normalize_checked(&report)?.normalized;
     write_baseline(args, std::slice::from_ref(&normalized))?;
@@ -761,5 +771,84 @@ fn print_verdict(vr: &auditmysite::VerdictResult, quiet: bool) {
         eprintln!("\n{}", label);
     } else {
         eprintln!("\n{} — {}", label, vr.reasons.join(", ").dimmed());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use auditmysite::audit::PerformanceResults;
+    use auditmysite::performance::{PerformanceGrade, PerformanceScore, VitalMetric, WebVitals};
+    use clap::Parser;
+
+    /// Rule ids of the findings a stored report with an LCP of 4000 ms is
+    /// written out with under `config`.
+    fn replayed_rules(config: &str) -> Vec<String> {
+        let vitals = WebVitals {
+            lcp: Some(VitalMetric {
+                value: 4000.0,
+                rating: "poor".to_string(),
+                target: 2500.0,
+                measurement: Default::default(),
+                spread: None,
+            }),
+            ..Default::default()
+        };
+        let score = PerformanceScore {
+            overall: 80,
+            grade: PerformanceGrade::Gold,
+            lcp_score: Some(20),
+            fcp_score: Some(20),
+            cls_score: Some(20),
+            interactivity_score: Some(20),
+            si_score: Some(20),
+            metrics_available: 5,
+            size_penalty: None,
+            js_penalty: None,
+            request_penalty: None,
+            dom_penalty: None,
+            is_capped: None,
+            partial: false,
+        };
+        let report = auditmysite::AuditReport::new(
+            "https://example.com".to_string(),
+            auditmysite::WcagLevel::AA,
+            auditmysite::wcag::WcagResults::new(),
+            100,
+        )
+        .with_performance(PerformanceResults::new(vitals, score));
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("report.json");
+        let args = Args::parse_from([
+            "auditmysite",
+            "https://example.com",
+            "-q",
+            "-o",
+            out.to_str().unwrap(),
+        ]);
+        emit_replayed(report, &args, &Some(toml::from_str(config).unwrap())).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(out).unwrap()).unwrap();
+        json["pages"][0]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["rule_id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    /// The stored snapshot holds the measurement, not the budgets: a cache hit
+    /// is judged against the `[budgets]` of the current run.
+    #[test]
+    fn a_cached_report_is_judged_against_the_current_budgets() {
+        let budget = |rules: Vec<String>| {
+            rules
+                .into_iter()
+                .filter(|r| r.starts_with("performance.budget"))
+                .count()
+        };
+        assert_eq!(budget(replayed_rules("[budgets]\nmax_lcp_ms = 2500")), 1);
+        assert_eq!(budget(replayed_rules("[budgets]\nmax_lcp_ms = 5000")), 0);
+        assert_eq!(budget(replayed_rules("")), 0);
     }
 }
