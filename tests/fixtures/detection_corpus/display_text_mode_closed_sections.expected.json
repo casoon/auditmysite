@@ -1,0 +1,36 @@
+{
+  "case": "display_text_mode_closed_sections",
+  "expectations": [
+    {
+      "rule_id": "display/text-not-visible",
+      "selector": "figure#collapsed",
+      "verdict": "violation",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "display/text-not-visible",
+      "selector": "figure#removed",
+      "verdict": "violation",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "display/text-not-visible",
+      "selector": "figure#in-details",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "display/text-not-visible",
+      "selector": "figure#in-panel",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "display/text-not-visible",
+      "selector": "figure#shown",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "display/init-missing",
+      "verdict": "pass"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus indicators</title>
+<style>
+.card { position: relative; padding: 1rem; border: 1px solid #ccc; box-shadow: 0 1px 2px #0003; }
+a, button { color: #003; background: none; border: 0; }
+.none:focus, .pseudo:focus, .around a:focus, .child:focus, .colour:focus { outline: none; }
+.pseudo::after { content: ""; position: absolute; inset: 0; }
+.pseudo:focus-visible::after { outline: 3px solid #b8650f; outline-offset: 4px; }
+.around:has(a:focus-visible) { outline: 3px solid #b8650f; outline-offset: 4px; }
+.tinted:focus-within { background: #ffd; }
+.child:focus-visible span { box-shadow: 0 0 0 3px #b8650f; }
+.colour:focus-visible { background: #ff0; }
+.over { position: relative; display: inline-block; padding: 1rem; }
+.over input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.ring:has(:focus-visible) { outline: 3px solid #005fcc; }
+.still { outline: 1px solid #ccc; }
+.sibling input:focus-visible + span { outline: 3px solid #005fcc; }
+.bare { opacity: 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Focus indicators</h1>
+<p><a id="default" href="#x">Browser ring</a></p>
+<div class="card"><a id="pseudo" class="pseudo" href="#x">Ring on ::after</a></div>
+<div class="card around"><a id="ancestor" href="#x">Ring on an ancestor</a></div>
+<div class="card"><a id="none" class="none" href="#x">No ring in a card with a permanent shadow</a></div>
+<div class="card tinted"><a id="tinted" class="none" href="#x">Only the colour of an ancestor changes</a></div>
+<p><button id="child" class="child" type="button"><span>Ring on a child</span></button></p>
+<p><a id="colour" class="colour" href="#x">Background changes</a></p>
+<p><label class="over ring"><input id="label-ring" type="checkbox"><span>Ring on the label</span></label></p>
+<p><label class="over still"><input id="label-none" type="checkbox"><span>Permanent line, no ring</span></label></p>
+<p><label class="over sibling"><input id="label-sibling" type="checkbox"><span>Ring on the sibling</span></label></p>
+<p><input id="no-label" class="bare" type="checkbox" aria-label="Invisible"></p>
+</main>
+</body>
+</html>

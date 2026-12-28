@@ -68,6 +68,14 @@ enum Verdict {
     /// Klick `expanded=false`. Ob er damit zugeklappt hat oder nie aufgeklappt
     /// war, ist ohne Ausgangswert nicht zu entscheiden — im Korpus 9 von 381.
     WrongDirection,
+    /// Ein modaler Dialog ist erschienen und hat den Auslöser aus dem Baum
+    /// genommen (`showModal()` macht den Rest der Seite inert). Der Fokus steht
+    /// im Dialog; ihn beurteilt die Dialog-Journey (#1411).
+    ModalDialogOpened,
+    /// Der Auslöser steht in der späteren Aufnahme nicht mehr im Baum, ohne
+    /// dass ein modaler Dialog ihn verdrängt hat: sein Zustand ist nicht
+    /// beobachtbar, das ist kein ausgebliebener Wechsel.
+    TriggerNotInTree,
     /// Eine der beiden Aufnahmen fehlt — nicht beurteilbar, kein Bestehen.
     NotObservable,
 }
@@ -82,6 +90,8 @@ impl Verdict {
             Verdict::ContentOnly => "diff:content_only",
             Verdict::NoChange => "diff:no_change",
             Verdict::WrongDirection => "diff:state_wrong_direction",
+            Verdict::ModalDialogOpened => "diff:modal_dialog_opened",
+            Verdict::TriggerNotInTree => "diff:trigger_not_in_tree",
             Verdict::NotObservable => "diff:not_observable",
         }
     }
@@ -118,7 +128,10 @@ fn outcome(
         ),
         Verdict::NoChange => (Some(missed_state_kind(want_open)), false),
         // Nichts belegt: kein Befund, der Grund steht im Trace.
-        Verdict::WrongDirection | Verdict::NotObservable => (None, false),
+        Verdict::WrongDirection
+        | Verdict::ModalDialogOpened
+        | Verdict::TriggerNotInTree
+        | Verdict::NotObservable => (None, false),
     }
 }
 
@@ -126,7 +139,8 @@ fn outcome(
 ///
 /// `aria-controls` (im Baum die Beziehung `controls`), sonst beim `<summary>`
 /// — Rolle `DisclosureTriangle`, in `<details name>` `DisclosureTriangleGrouped`
-/// — das umgebende `<details>`. Mehr gibt der Baum nicht verlässlich her; ohne
+/// — das umgebende `<details>`. Dazwischen liegt in Chrome der ignorierte Slot
+/// des UA-Schattenbaums, der nur das `<summary>` enthält (#1402). Mehr gibt der Baum nicht verlässlich her; ohne
 /// Bereich bleibt die Inhaltsaussage seitenweit, und ein nachgeladenes Bild am
 /// Seitenende zählt mit.
 fn controlled_region(snapshot: &AXSnapshot, trigger: i64) -> Option<i64> {
@@ -148,10 +162,33 @@ fn controlled_region(snapshot: &AXSnapshot, trigger: i64) -> Option<i64> {
         .as_deref()
         .is_some_and(|role| NATIVE_DISCLOSURE_ROLES.contains(&role))
     {
-        let parent = node.parent_id.as_deref()?;
-        return snapshot.tree.get_node(parent)?.backend_dom_node_id;
+        let mut parent = snapshot.tree.get_node(node.parent_id.as_deref()?)?;
+        while parent.ignored {
+            parent = snapshot.tree.get_node(parent.parent_id.as_deref()?)?;
+        }
+        return parent.backend_dom_node_id;
     }
     None
+}
+
+/// Ob der Auslöser im Baum steht und vorgelesen werden kann.
+fn exposed(snapshot: &AXSnapshot, backend_id: i64) -> bool {
+    snapshot
+        .tree
+        .node_by_backend_id(backend_id)
+        .is_some_and(|node| !node.ignored)
+}
+
+/// Ob zwischen den Aufnahmen ein modaler Dialog erschienen ist.
+fn modal_dialog_appeared(before: &AXSnapshot, after: &AXSnapshot) -> bool {
+    after.tree.iter().any(|node| {
+        !node.ignored
+            && matches!(node.role.as_deref(), Some("dialog" | "alertdialog"))
+            && node.get_property_bool("modal") == Some(true)
+            && !node
+                .backend_dom_node_id
+                .is_some_and(|id| exposed(before, id))
+    })
 }
 
 /// Ob der Knoten `node_id` in `tree` unterhalb des Bereichs `region` liegt
@@ -173,26 +210,28 @@ fn within_region(tree: &AXTree, node_id: &str, region: i64) -> bool {
 }
 
 /// Ob Inhalt wahrnehmbar geworden (`want` = aufklappen) bzw. verschwunden ist
-/// — im gesteuerten Bereich, falls bekannt, sonst seitenweit.
+/// — im gesteuerten Bereich, falls bekannt, sonst seitenweit. Was sich im
+/// Auslöser selbst ändert (Marker, Beschriftung), ist im Bereich kein Inhalt.
 fn content_changed(
     diff: &AXTreeDiff,
     before: &AXSnapshot,
     after: &AXSnapshot,
+    trigger: i64,
     region: Option<i64>,
     want: bool,
 ) -> bool {
+    let is_content = |tree: &AXTree, id: &str, region: i64| {
+        within_region(tree, id, region) && !within_region(tree, id, trigger)
+    };
     match (region, want) {
         (None, true) => diff.has_additions(),
         (None, false) => diff.has_removals(),
         // `added` trägt Kennungen aus dem späteren, `removed` aus dem früheren Baum.
-        (Some(r), true) => diff
-            .added
-            .iter()
-            .any(|id| within_region(&after.tree, id, r)),
+        (Some(r), true) => diff.added.iter().any(|id| is_content(&after.tree, id, r)),
         (Some(r), false) => diff
             .removed
             .iter()
-            .any(|id| within_region(&before.tree, id, r)),
+            .any(|id| is_content(&before.tree, id, r)),
     }
 }
 
@@ -208,11 +247,18 @@ fn verdict_between(
     let (Some(before), Some(after)) = (before, after) else {
         return Verdict::NotObservable;
     };
+    if exposed(before, trigger) && !exposed(after, trigger) {
+        return if modal_dialog_appeared(before, after) {
+            Verdict::ModalDialogOpened
+        } else {
+            Verdict::TriggerNotInTree
+        };
+    }
     let diff = AXTreeDiff::between(before, after);
     let state = diff
         .property_change_for(trigger, "expanded")
         .map(|c| c.after == want.to_string());
-    let content = content_changed(&diff, before, after, region, want);
+    let content = content_changed(&diff, before, after, trigger, region, want);
 
     match (state, content) {
         (Some(true), true) => Verdict::StateAndContent,
@@ -881,6 +927,97 @@ mod tests {
                 "{role}"
             );
         }
+    }
+
+    fn ignored(node: AXNode) -> AXNode {
+        AXNode {
+            ignored: true,
+            role: Some("none".to_string()),
+            ..node
+        }
+    }
+
+    /// `<details>` mit `<summary>`, wie Chrome es liefert: beide Teile stehen
+    /// in einem eigenen, ignorierten Slot des UA-Schattenbaums. `marker` ist
+    /// die Backend-ID des Markers, die beim Umschalten wechselt.
+    fn details(expanded: bool, marker: Option<i64>, content: bool) -> Vec<AXNode> {
+        let mut nodes = vec![
+            AXNode {
+                role: Some("group".to_string()),
+                ..node("details", 60, None)
+            },
+            ignored(child("slot-summary", 61, "details")),
+            ignored(child("slot-content", 62, "details")),
+            AXNode {
+                parent_id: Some("slot-summary".to_string()),
+                role: Some("DisclosureTriangle".to_string()),
+                ..node("summary", 42, Some(expanded))
+            },
+        ];
+        nodes.extend(marker.map(|id| child(&format!("marker-{id}"), id, "summary")));
+        if content && expanded {
+            nodes.push(child("nav", 70, "slot-content"));
+        }
+        nodes
+    }
+
+    /// #1402: der Bereich ist das `<details>`, nicht der Slot des
+    /// `<summary>`; der wechselnde Marker ist kein Inhalt.
+    #[test]
+    fn details_mit_slots_wird_am_inhalt_beurteilt() {
+        for marker in [false, true] {
+            for content in [true, false] {
+                let closed = snap(details(false, marker.then_some(80), content));
+                let open = snap(details(true, marker.then_some(81), content));
+                let region = controlled_region(&closed, 42);
+                assert_eq!(region, Some(60));
+                let expected = if content {
+                    Verdict::StateAndContent
+                } else {
+                    Verdict::StateOnly
+                };
+                for (before, after, want) in [(&closed, &open, true), (&open, &closed, false)] {
+                    assert_eq!(
+                        verdict_between(Some(before), Some(after), 42, region, want),
+                        expected,
+                        "marker {marker}, content {content}, want {want}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// #1411: ein modaler Dialog nimmt den Auslöser aus dem Baum. Das ist kein
+    /// ausgebliebener Zustandswechsel, und ohne Dialog ein eigener Ausgang.
+    #[test]
+    fn verschwundener_ausloeser_ist_kein_fehlender_zustand() {
+        let before = || vec![node("a", 42, Some(false))];
+        let mut dialog = node("dialog", 50, None);
+        dialog.role = Some("dialog".to_string());
+        let mut modal = dialog.clone();
+        modal.properties.push(AXProperty {
+            name: "modal".to_string(),
+            value: AXValue::Bool(true),
+        });
+        let hidden = ignored(node("a", 42, None));
+
+        for trigger in [vec![], vec![hidden]] {
+            let with = |extra: &AXNode| {
+                let mut nodes = trigger.clone();
+                nodes.push(extra.clone());
+                nodes
+            };
+            assert_eq!(
+                verdict(before(), with(&modal), true),
+                Verdict::ModalDialogOpened
+            );
+            assert_eq!(
+                verdict(before(), with(&dialog), true),
+                Verdict::TriggerNotInTree
+            );
+        }
+        assert_eq!(outcome(Verdict::ModalDialogOpened, true), (None, false));
+        assert_eq!(outcome(Verdict::TriggerNotInTree, true), (None, false));
     }
 
     /// Ohne `aria-controls` und ohne `<details>` gibt es keinen Bereich.

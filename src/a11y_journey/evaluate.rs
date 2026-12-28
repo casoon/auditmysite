@@ -20,9 +20,13 @@ use crate::taxonomy::Severity;
 
 /// Evaluate a tab-walk trace and its per-step focus snapshots.
 ///
+/// Each element is judged once, on the step that first reached it; the steps
+/// that end the walk come back to one already judged (#1401).
+///
 /// Pure function: deterministic given the inputs. No browser calls.
 pub fn tab_walk(trace: &JourneyTrace, snapshots: &[FocusSnapshot]) -> Vec<InteractiveFinding> {
     let mut findings = Vec::new();
+    let mut judged: std::collections::HashSet<&str> = std::collections::HashSet::new();
 
     // Walk steps + snapshots in lockstep. `trace.steps[i]` corresponds to
     // `snapshots[i]` by construction in `tab_walk::record`.
@@ -35,6 +39,9 @@ pub fn tab_walk(trace: &JourneyTrace, snapshots: &[FocusSnapshot]) -> Vec<Intera
         let Some(selector) = &step.focus else {
             continue;
         };
+        if !judged.insert(selector) {
+            continue;
+        }
 
         if snap.aria_hidden_chain {
             findings.push(InteractiveFinding::new(

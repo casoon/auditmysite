@@ -17,11 +17,17 @@ pub(super) fn build_security_details(
     normalized.raw_security.map(|sec| {
         let security_score =
             normalized_module_score(&normalized.normalized, "Security").unwrap_or(sec.score);
+        // A policy delivered by `<meta>` alone is a policy all the same (#1395).
+        let csp = sec.headers.content_security_policy.clone().or_else(|| {
+            sec.headers.has_csp().then(|| {
+                format!(
+                    "<meta> {}",
+                    sec.headers.content_security_policy_meta.join(", ")
+                )
+            })
+        });
         let header_checks: Vec<(&str, &Option<String>)> = vec![
-            (
-                "Content-Security-Policy",
-                &sec.headers.content_security_policy,
-            ),
+            ("Content-Security-Policy", &csp),
             (
                 "Strict-Transport-Security",
                 &sec.headers.strict_transport_security,

@@ -2,7 +2,7 @@
 //!
 //! Provides efficient batch processing of multiple URLs with:
 //! - Concurrent execution using browser pool
-//! - Sitemap XML parsing
+//! - Sitemap reading (index traversal and limits; the XML by `web_checks::sitemap`)
 //! - URL file processing
 //! - Progress reporting
 
@@ -15,6 +15,7 @@ use futures::stream::{FuturesUnordered, StreamExt};
 use reqwest::{redirect::Policy, Client};
 use tracing::{info, warn};
 use url::Url;
+use web_checks::sitemap;
 
 use super::pipeline::{audit_page, PipelineConfig};
 use super::report::{
@@ -1114,11 +1115,8 @@ const MAX_SITEMAP_URLS: usize = 100_000;
 pub async fn parse_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
     let mut all_urls = Vec::new();
     let mut seen_urls = HashSet::new();
-    let documents = walk_sitemaps(sitemap_url, |current, content| {
-        for url in extract_loc_urls(content).map_err(|reason| AuditError::SitemapParseFailed {
-            url: current.to_string(),
-            reason,
-        })? {
+    let documents = walk_sitemaps(sitemap_url, |_, listed| {
+        for url in listed.into_iter().map(|entry| entry.loc) {
             if seen_urls.insert(url.clone()) {
                 all_urls.push(url);
                 if all_urls.len() > MAX_SITEMAP_URLS {
@@ -1141,7 +1139,7 @@ pub async fn parse_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
 /// (`auditmysite profile`, #1291).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct SitemapEntry {
-    /// `<loc>` as written.
+    /// `<loc>` with its entities decoded.
     pub loc: String,
     /// `<lastmod>` as written.
     pub lastmod: Option<String>,
@@ -1155,22 +1153,27 @@ pub(crate) struct SitemapEntry {
     pub news: bool,
 }
 
+impl SitemapEntry {
+    fn new(sitemap: &str, entry: sitemap::Entry) -> Self {
+        Self {
+            loc: entry.loc,
+            lastmod: entry.lastmod,
+            sitemap: sitemap.to_string(),
+            images: entry.images,
+            videos: entry.videos,
+            news: entry.news > 0,
+        }
+    }
+}
+
 /// Every `<url>` entry of a sitemap and its child sitemaps, in document order
 /// and with duplicates kept (the caller counts them). Same traversal and
 /// limits as [`parse_sitemap`].
 pub(crate) async fn parse_sitemap_entries(sitemap_url: &str) -> Result<Vec<SitemapEntry>> {
     let mut entries: Vec<SitemapEntry> = Vec::new();
-    let documents = walk_sitemaps(sitemap_url, |current, content| {
-        for entry in
-            extract_url_entries(content).map_err(|reason| AuditError::SitemapParseFailed {
-                url: current.to_string(),
-                reason,
-            })?
-        {
-            entries.push(SitemapEntry {
-                sitemap: current.to_string(),
-                ..entry
-            });
+    let documents = walk_sitemaps(sitemap_url, |current, listed| {
+        for entry in listed {
+            entries.push(SitemapEntry::new(current, entry));
             if entries.len() > MAX_SITEMAP_URLS {
                 return Err(url_limit_exceeded(sitemap_url));
             }
@@ -1194,11 +1197,11 @@ fn url_limit_exceeded(sitemap_url: &str) -> AuditError {
 }
 
 /// Fetches `sitemap_url` and, for a sitemap index, every child sitemap
-/// (breadth first, cycles skipped), and hands each URL set to `on_urlset`
-/// with its own URL. Returns the number of documents fetched.
+/// (breadth first, cycles skipped), and hands the entries of each URL set to
+/// `on_urlset` with the URL of the document. Returns the number of documents fetched.
 async fn walk_sitemaps(
     sitemap_url: &str,
-    mut on_urlset: impl FnMut(&str, &str) -> Result<()>,
+    mut on_urlset: impl FnMut(&str, Vec<sitemap::Entry>) -> Result<()>,
 ) -> Result<usize> {
     let client = build_browser_client(15).unwrap_or_default();
     let mut queue = VecDeque::from([sitemap_url.to_string()]);
@@ -1236,13 +1239,9 @@ async fn walk_sitemaps(
                 reason: error.to_string(),
             })?;
 
-        if content.contains("<sitemapindex") {
-            for nested in
-                extract_sitemap_urls(&content).map_err(|reason| AuditError::SitemapParseFailed {
-                    url: current.clone(),
-                    reason,
-                })?
-            {
+        let document = read_sitemap(&current, &content)?;
+        if document.kind == sitemap::Kind::Index {
+            for nested in document.entries.into_iter().map(|entry| entry.loc) {
                 if visited.contains(&nested) {
                     warn!(
                         "Detected cyclic sitemap reference: {} -> {}",
@@ -1263,7 +1262,7 @@ async fn walk_sitemaps(
             continue;
         }
 
-        on_urlset(&current, &content)?;
+        on_urlset(&current, document.entries)?;
     }
     Ok(visited.len())
 }
@@ -1283,169 +1282,23 @@ pub async fn count_sitemap_entries_shallow(sitemap_url: &str) -> Option<usize> {
         .await
         .ok()?;
 
-    let count = extract_all_loc_values(&content).len();
-    if count > 0 {
-        Some(count)
-    } else {
-        None
-    }
+    let count = read_sitemap(sitemap_url, &content).ok()?.entries.len();
+    (count > 0).then_some(count)
 }
 
-/// Extract all <loc> URLs from sitemap XML content.
-/// Handles both `<url><loc>` (regular sitemaps) and `<sitemap><loc>` (sitemap indexes).
-/// Robust against inline elements, CDATA sections, and varying whitespace.
-///
-/// Only called once the caller has already confirmed `<sitemapindex` is present, so
-/// an empty result here means the index itself has no `<loc>` entries — genuinely
-/// malformed, not just an edge case — and is reported as an error rather than
-/// silently returning no sub-sitemaps (#QA-042).
-fn extract_sitemap_urls(content: &str) -> std::result::Result<Vec<String>, String> {
-    let urls = extract_all_loc_values(content);
-    if urls.is_empty() {
-        return Err("sitemap index contains no <loc> entries for nested sitemaps".to_string());
-    }
-    Ok(urls)
-}
-
-/// Extract <url><loc> URLs from a sitemap.
-///
-/// A zero-URL result is ambiguous on its own: it's the expected shape for a
-/// genuinely empty (but valid) sitemap, but it's also what an HTML error page or
-/// wrong content-type served with HTTP 200 produces, since `extract_all_loc_values`
-/// is a plain substring scan with no content-type awareness (#QA-042). Distinguish
-/// the two with a cheap "does this look like sitemap XML at all" check, so a broken
-/// sitemap URL surfaces as a distinct parse failure instead of a silent "0 URLs".
-fn extract_loc_urls(content: &str) -> std::result::Result<Vec<String>, String> {
-    let urls = extract_all_loc_values(content);
-    if urls.is_empty() && !looks_like_sitemap_xml(content) {
-        return Err(
-            "response does not look like sitemap XML (no <urlset>/<loc> markers found) — \
-             the sitemap URL may be returning an error page or the wrong content type"
-                .to_string(),
-        );
-    }
-    Ok(urls)
-}
-
-/// Cheap heuristic: does this content look like it's at least trying to be sitemap
-/// XML? Only checked against the head of the document — the actual `<loc>` scan
-/// already covers the full content.
-fn looks_like_sitemap_xml(content: &str) -> bool {
-    // `get` (not slicing) since a byte-500 cut could land mid-character.
-    let head = content.get(..content.len().min(500)).unwrap_or(content);
-    head.contains("<?xml") || head.contains("<urlset") || head.contains("<sitemapindex")
-}
-
-/// Extract all <loc>...</loc> values from XML content.
-/// Works regardless of line structure — handles inline, multiline, and CDATA.
-fn extract_all_loc_values(content: &str) -> Vec<String> {
-    let mut urls = Vec::new();
-    let mut search_from = 0;
-
-    while let Some(start_tag) = content[search_from..].find("<loc>") {
-        let abs_start = search_from + start_tag + 5; // skip "<loc>"
-
-        if let Some(end_tag) = content[abs_start..].find("</loc>") {
-            let abs_end = abs_start + end_tag;
-            let mut url = content[abs_start..abs_end].trim().to_string();
-
-            // Handle CDATA: <loc><![CDATA[https://...]]></loc>
-            if url.starts_with("<![CDATA[") && url.ends_with("]]>") {
-                url = url[9..url.len() - 3].to_string();
-            }
-
-            if !url.is_empty() {
-                urls.push(url);
-            }
-
-            search_from = abs_end + 6; // skip "</loc>"
-        } else {
-            break;
-        }
-    }
-
-    urls
-}
-
-/// The `<url>` entries of a URL set. A document without `<url>` elements but
-/// with `<loc>` values (not the protocol's shape, but read by
-/// [`parse_sitemap`]) yields its URLs without metadata, so both readers see
-/// the same URLs; a document that is no sitemap is an error as there.
-fn extract_url_entries(content: &str) -> std::result::Result<Vec<SitemapEntry>, String> {
-    let blocks = url_blocks(content);
-    if blocks.is_empty() {
-        return Ok(extract_loc_urls(content)?
-            .into_iter()
-            .map(|loc| SitemapEntry {
-                loc,
-                ..SitemapEntry::default()
-            })
-            .collect());
-    }
-    Ok(blocks
-        .into_iter()
-        .filter_map(|block| {
-            let loc = extract_all_loc_values(block).into_iter().next()?;
-            Some(SitemapEntry {
-                loc,
-                lastmod: element_text(block, "lastmod"),
-                sitemap: String::new(),
-                images: count_extension_elements(block, "image"),
-                videos: count_extension_elements(block, "video"),
-                news: count_extension_elements(block, "news") > 0,
-            })
-        })
-        .collect())
-}
-
-/// The contents of the `<url>` elements (`<url>` or `<url …>` up to
-/// `</url>`); `<urlset>` is not one.
-fn url_blocks(content: &str) -> Vec<&str> {
-    let mut blocks = Vec::new();
-    let mut from = 0;
-    while let Some(i) = content[from..].find("<url") {
-        let after = from + i + 4;
-        match content.as_bytes().get(after) {
-            Some(b'>' | b' ' | b'\t' | b'\n' | b'\r') => {
-                let Some(end) = content[after..].find("</url>") else {
-                    break;
-                };
-                blocks.push(&content[after..after + end]);
-                from = after + end + 6;
-            }
-            _ => from = after,
-        }
-    }
-    blocks
-}
-
-/// The trimmed text of the first `<name>…</name>`, `None` when absent or empty.
-fn element_text(block: &str, name: &str) -> Option<String> {
-    let open = format!("<{name}>");
-    let start = block.find(&open)? + open.len();
-    let end = block[start..].find(&format!("</{name}>"))?;
-    let text = block[start..start + end].trim();
-    (!text.is_empty()).then(|| text.to_string())
-}
-
-/// Opening tags `<prefix:local …>` with any namespace prefix, as the image,
-/// video and news extensions write their entries (`<image:image>`).
-fn count_extension_elements(block: &str, local: &str) -> u32 {
-    let mut count = 0;
-    let mut rest = block;
-    while let Some(i) = rest.find('<') {
-        rest = &rest[i + 1..];
-        let name_end = rest
-            .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
-            .unwrap_or(rest.len());
-        let name = &rest[..name_end];
-        if let Some((prefix, l)) = name.split_once(':') {
-            if !prefix.is_empty() && l == local {
-                count += 1;
-            }
-        }
-    }
-    count
+/// Reads one sitemap document. Broken XML is an error rather than the URLs read
+/// up to that point (#1408).
+fn read_sitemap(url: &str, content: &str) -> Result<sitemap::Sitemap> {
+    sitemap::parse(content).map_err(|error| AuditError::SitemapParseFailed {
+        url: url.to_string(),
+        reason: match error {
+            // An error page served with HTTP 200 (#QA-042).
+            sitemap::Error::NotASitemap { .. } => format!(
+                "{error} — the sitemap URL may be returning an error page or the wrong content type"
+            ),
+            _ => error.to_string(),
+        },
+    })
 }
 
 /// Read URLs from a file (one per line)
@@ -1513,9 +1366,24 @@ mod tests {
         assert!(!is_pool_timeout(&result(AuditError::PoolExhausted)));
     }
 
+    fn sitemap_locs(content: &str) -> Vec<String> {
+        read_sitemap("https://x.test/sitemap.xml", content)
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|entry| entry.loc)
+            .collect()
+    }
+
+    fn sitemap_error(content: &str) -> String {
+        read_sitemap("https://x.test/sitemap.xml", content)
+            .unwrap_err()
+            .to_string()
+    }
+
     #[test]
-    fn url_entries_carry_lastmod_and_extension_counts() {
-        let sitemap = r#"<?xml version="1.0"?>
+    fn sitemap_entries_carry_lastmod_and_extension_counts() {
+        let content = r#"<?xml version="1.0"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
         xmlns:v="http://www.google.com/schemas/sitemap-video/1.1">
@@ -1530,19 +1398,27 @@ mod tests {
   </url>
   <url><lastmod>2026-01-01</lastmod></url>
 </urlset>"#;
-        let entries = extract_url_entries(sitemap).unwrap();
+        let map = read_sitemap("https://x.test/sitemap.xml", content).unwrap();
+        let entries: Vec<_> = map
+            .entries
+            .into_iter()
+            .map(|entry| SitemapEntry::new("https://x.test/sitemap.xml", entry))
+            .collect();
+        let sitemap = "https://x.test/sitemap.xml".to_string();
         assert_eq!(
             entries,
             vec![
                 SitemapEntry {
                     loc: "https://x.test/a/".to_string(),
                     lastmod: Some("2026-11-02".to_string()),
+                    sitemap: sitemap.clone(),
                     images: 2,
                     videos: 1,
-                    ..SitemapEntry::default()
+                    news: false,
                 },
                 SitemapEntry {
                     loc: "https://x.test/b/".to_string(),
+                    sitemap,
                     news: true,
                     ..SitemapEntry::default()
                 },
@@ -1550,104 +1426,60 @@ mod tests {
         );
     }
 
+    /// #1408: what the former string scan got wrong.
     #[test]
-    fn url_entries_fall_back_to_bare_locs_and_reject_non_sitemaps() {
-        let bare = extract_url_entries("<urlset><loc>https://x.test/</loc></urlset>").unwrap();
-        assert_eq!(bare.len(), 1);
-        assert_eq!(bare[0].loc, "https://x.test/");
-        assert!(extract_url_entries("<html><body>Not found</body></html>").is_err());
+    fn sitemap_locs_are_decoded_and_may_carry_a_namespace_prefix() {
+        assert_eq!(
+            sitemap_locs("<urlset><url><loc>https://x.test/?a=1&amp;b=2</loc></url></urlset>"),
+            ["https://x.test/?a=1&b=2"]
+        );
+        assert_eq!(
+            sitemap_locs(
+                r#"<sm:urlset xmlns:sm="http://www.sitemaps.org/schemas/sitemap/0.9"><sm:url><sm:loc>https://x.test/a</sm:loc></sm:url></sm:urlset>"#
+            ),
+            ["https://x.test/a"]
+        );
     }
 
     #[test]
-    fn test_extract_all_loc_values() {
-        let urls = extract_all_loc_values("  <loc>https://example.com/page</loc>  ");
-        assert_eq!(urls, vec!["https://example.com/page"]);
-
-        let urls = extract_all_loc_values("<loc>https://test.com</loc>");
-        assert_eq!(urls, vec!["https://test.com"]);
-
-        let urls = extract_all_loc_values("no loc here");
-        assert!(urls.is_empty());
+    fn broken_sitemap_xml_is_reported_instead_of_a_partial_list() {
+        let unescaped = sitemap_error(
+            "<urlset><url><loc>https://x.test/</loc></url><url><loc>https://x.test/?a=1&b=2</loc></url></urlset>",
+        );
+        assert!(unescaped.contains("malformed XML"), "{unescaped}");
+        let cut_off = sitemap_error("<urlset><url><loc>https://x.test/</loc></url><url><loc>");
+        assert!(cut_off.contains("truncated XML"), "{cut_off}");
     }
 
     #[test]
-    fn test_extract_loc_urls() {
-        let sitemap = r#"<?xml version="1.0"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://example.com/page1</loc>
-  </url>
-  <url>
-    <loc>https://example.com/page2</loc>
-  </url>
-</urlset>"#;
-
-        let urls = extract_loc_urls(sitemap).unwrap();
-        assert_eq!(urls.len(), 2);
-        assert!(urls.contains(&"https://example.com/page1".to_string()));
-        assert!(urls.contains(&"https://example.com/page2".to_string()));
+    fn an_empty_url_set_is_no_error_but_an_empty_index_is() {
+        assert!(sitemap_locs(
+            r#"<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>"#
+        )
+        .is_empty());
+        sitemap_error(r#"<?xml version="1.0"?><sitemapindex></sitemapindex>"#);
     }
 
     #[test]
-    fn test_extract_sitemap_urls() {
-        let index = r#"<?xml version="1.0"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>https://example.com/sitemap1.xml</loc>
-  </sitemap>
-  <sitemap>
-    <loc>https://example.com/sitemap2.xml</loc>
-  </sitemap>
-</sitemapindex>"#;
-
-        let urls = extract_sitemap_urls(index).unwrap();
-        assert_eq!(urls.len(), 2);
+    fn an_html_error_page_is_no_sitemap() {
+        // Served with HTTP 200 it must not count as "0 URLs" (#QA-042).
+        let error =
+            sitemap_error("<!DOCTYPE html><html><body><h1>404 Not Found</h1></body></html>");
+        assert!(error.contains("error page"), "{error}");
     }
 
     #[test]
-    fn test_inline_url_loc() {
-        // All on one line
-        let sitemap = r#"<urlset><url><loc>https://example.com/a</loc></url><url><loc>https://example.com/b</loc></url></urlset>"#;
-        let urls = extract_loc_urls(sitemap).unwrap();
-        assert_eq!(urls.len(), 2);
-    }
-
-    #[test]
-    fn test_cdata_loc() {
-        let sitemap = r#"<urlset>
-  <url>
-    <loc><![CDATA[https://example.com/cdata]]></loc>
-  </url>
-</urlset>"#;
-        let urls = extract_loc_urls(sitemap).unwrap();
-        assert_eq!(urls.len(), 1);
-        assert_eq!(urls[0], "https://example.com/cdata");
-    }
-
-    #[test]
-    fn test_genuinely_empty_sitemap_is_not_an_error() {
-        // Valid XML, zero <url> entries — must stay Ok(vec![]), not an error (#QA-042).
-        let sitemap = r#"<?xml version="1.0"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>"#;
-        let urls = extract_loc_urls(sitemap).unwrap();
-        assert!(urls.is_empty());
-    }
-
-    #[test]
-    fn test_html_error_page_is_a_distinct_parse_failure() {
-        // An HTML error page served with HTTP 200 instead of XML must not be
-        // silently treated as "0 URLs" (#QA-042).
-        let html = "<!DOCTYPE html><html><body><h1>404 Not Found</h1></body></html>";
-        let result = extract_loc_urls(html);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_malformed_sitemap_index_is_a_distinct_parse_failure() {
-        // <sitemapindex> present but no <loc> entries inside it.
-        let index = r#"<?xml version="1.0"?><sitemapindex></sitemapindex>"#;
-        let result = extract_sitemap_urls(index);
-        assert!(result.is_err());
+    fn a_sitemap_index_is_told_from_a_url_set() {
+        let index =
+            "<sitemapindex><sitemap><loc>https://x.test/1.xml</loc></sitemap></sitemapindex>";
+        let map = read_sitemap("https://x.test/sitemap.xml", index).unwrap();
+        assert_eq!(map.kind, sitemap::Kind::Index);
+        assert_eq!(sitemap_locs(index), ["https://x.test/1.xml"]);
+        // Read although the protocol asks for <url> around it.
+        assert_eq!(
+            sitemap_locs("<urlset><loc>https://x.test/</loc></urlset>"),
+            ["https://x.test/"]
+        );
     }
 
     #[test]

@@ -28,7 +28,7 @@ page-health-gif-images =
         [one] image
        *[other] images
     } found — consider replacing with MP4/WebM (80–95% smaller)
-page-health-font-display-missing = { $count } @font-face rules without font-display: swap/fallback/optional — FOIT risk
+page-health-font-display-missing = { $count } @font-face rules of loaded fonts without font-display: swap/fallback/optional — FOIT risk
 page-health-fonts-not-preloaded =
     { $count } of { $total } web { $total ->
         [one] font
@@ -45,7 +45,7 @@ page-health-deprecated-apis =
     } detected in inline scripts
 page-health-http1-only = Page is served over HTTP/1.1 — HTTP/2 enables multiplexing and header compression
 page-health-missing-compression = Page content is transferred without compression (no gzip/brotli)
-page-health-inefficient-cache = Cache-Control without an effective caching lifetime: { $value }
+page-health-inefficient-cache = The HTML document can neither be reused from a cache nor revalidated: Cache-Control: { $value }
 page-health-inefficient-resource-cache =
     { $inefficient } of { $total } static { $total ->
         [one] resource

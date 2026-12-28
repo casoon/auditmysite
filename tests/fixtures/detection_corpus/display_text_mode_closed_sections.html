@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-display="text">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charts in closed sections in text mode</title>
+<style>
+  body { color: #111111; background: #ffffff; }
+  .t { display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; padding: 0 8px; }
+  html[data-display="text"] svg { display: none; }
+  /* Nothing in the flow is left, the figure collapses to zero height. */
+  html[data-display="text"] #collapsed > * { position: absolute; }
+  html[data-display="text"] #collapsed [data-viz-text] { opacity: 0; }
+  html[data-display="text"] #removed { display: none; }
+  [role="tabpanel"][data-inactive] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <a class="t" href="#main">Skip to main content</a>
+  <button class="t" type="button" data-display-toggle>Switch display mode</button>
+  <nav aria-label="Main"><a class="t" href="#main" aria-current="page">Overview</a></nav>
+</header>
+<main id="main">
+  <h1>Charts in closed sections in text mode</h1>
+  <!-- Closed or inactive: chart and text are hidden together, in every mode (#1410). -->
+  <details>
+    <summary class="t">More about the ocean</summary>
+  <figure id="in-details" data-viz="diagram">
+    <svg data-viz-static width="300" height="80" aria-hidden="true"><rect width="300" height="80" fill="#4575b4"></rect></svg>
+    <div data-viz-text><p>The curve rises from left to right.</p></div>
+    <figcaption>Ocean heat content</figcaption>
+  </figure>
+  </details>
+  <div data-inactive role="tabpanel" aria-label="Ice">
+  <figure id="in-panel" data-viz="diagram">
+    <svg data-viz-static width="300" height="80" aria-hidden="true"><rect width="300" height="80" fill="#4575b4"></rect></svg>
+    <div data-viz-text><p>Sea ice shrank by a tenth.</p></div>
+    <figcaption>Sea ice extent</figcaption>
+  </figure>
+  </div>
+  <!-- Hidden by text mode itself: the statement is lost. -->
+  <figure id="collapsed" data-viz="diagram">
+    <svg data-viz-static width="300" height="80" aria-hidden="true"><rect width="300" height="80" fill="#4575b4"></rect></svg>
+    <div data-viz-text><p>Ozone peaked on Thursday.</p></div>
+    <figcaption>Ozone this week</figcaption>
+  </figure>
+  <figure id="removed" data-viz="diagram">
+    <svg data-viz-static width="300" height="80" aria-hidden="true"><rect width="300" height="80" fill="#4575b4"></rect></svg>
+    <div data-viz-text><p>Fine dust stayed below the limit.</p></div>
+    <figcaption>Fine dust this week</figcaption>
+  </figure>
+  <figure id="shown" data-viz="diagram">
+    <svg data-viz-static width="300" height="80" aria-hidden="true"><rect width="300" height="80" fill="#4575b4"></rect></svg>
+    <div data-viz-text><p>Pollen counts were low.</p></div>
+    <figcaption>Pollen this week</figcaption>
+  </figure>
+</main>
+<footer><p>Footer text</p></footer>
+</body>
+</html>

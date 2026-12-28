@@ -2390,6 +2390,98 @@ async fn natives_details_erreicht_die_disclosure_journey() {
     shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// What Chrome's tree says about a disclosure: the content of `<details>` sits in
+/// its own slot next to the `<summary>` (#1402), and a modal dialog takes its
+/// trigger out of the tree (#1411).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn disclosure_journey_reads_details_slots_and_modal_dialogs() {
+    let nav = "<nav aria-label='Main'><a href='/a/'>Regions</a> <a href='/b/'>Places</a></nav>";
+    let opener = "<button type='button' id='open' aria-expanded='false'>Search</button>";
+    let script = |open: &str| {
+        format!("<script>document.getElementById('open').onclick = e => {{ {open} }}</script>")
+    };
+    let without_content = Some("StateTransition");
+    let cases = [
+        (
+            format!("<details><summary style='list-style:none'>Menu</summary>{nav}</details>"),
+            "diff:state+content",
+            None,
+        ),
+        (
+            format!("<details><summary>Menu</summary>{nav}</details>"),
+            "diff:state+content",
+            None,
+        ),
+        (
+            "<details><summary>Menu</summary></details>".to_string(),
+            "diff:state_only",
+            without_content,
+        ),
+        (
+            "<details><summary style='list-style:none'>Menu</summary></details>".to_string(),
+            "diff:state_only",
+            without_content,
+        ),
+        (
+            format!(
+                "{opener}<dialog id='d' aria-label='Search'><button>Close</button></dialog>{}",
+                script("d.showModal(); e.target.setAttribute('aria-expanded', 'true')")
+            ),
+            "diff:modal_dialog_opened",
+            None,
+        ),
+        (
+            format!(
+                "{opener}<div id='d' hidden><p>Results</p></div>{}",
+                script("d.hidden = false")
+            ),
+            "diff:content_only",
+            Some("StateTransition"),
+        ),
+        (
+            format!("{opener}{}", script("e.target.remove()")),
+            "diff:trigger_not_in_tree",
+            None,
+        ),
+    ];
+    let manager = ci_browser().await;
+    for (body, expected, finding) in cases {
+        let fixture = common::fixture_server::serve_html(format!(
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Disclosure</title>\
+             </head><body><main><h1>Disclosure</h1>{body}</main></body></html>"
+        ));
+        let page = manager.new_page().await.unwrap();
+        manager.navigate(&page, &fixture.url).await.unwrap();
+        let tree = auditmysite::accessibility::extract_ax_tree(&page)
+            .await
+            .unwrap();
+        let analysis = auditmysite::patterns::analyze(&tree);
+        let candidate = analysis
+            .journey_candidates
+            .iter()
+            .find(|c| c.required_journey == auditmysite::patterns::JourneyKind::DisclosureToggle)
+            .unwrap_or_else(|| panic!("no candidate: {body}"));
+        let (trace, findings) =
+            auditmysite::a11y_journey::disclosure_journey::test(&page, candidate, 0)
+                .await
+                .unwrap();
+        let result = trace
+            .steps
+            .iter()
+            .find(|s| s.action == "check_expanded")
+            .and_then(|s| s.result.as_deref());
+        assert_eq!(result, Some(expected), "{body}: {trace:?}");
+        assert_eq!(
+            findings.first().map(|f| f.category.as_str()),
+            finding,
+            "{body}: {findings:?}"
+        );
+        page.close().await.unwrap();
+        fixture.stop();
+    }
+}
+
 /// Batch pages run side by side in one browser. Each must be visible and
 /// focused like a single-URL run, or requestAnimationFrame never fires and
 /// focus-based checks measure something else.
@@ -3726,6 +3818,150 @@ async fn meta_names_are_matched_without_regard_to_case() {
         .unwrap();
     assert!(mobile.viewport.has_viewport);
     assert!(mobile.viewport.uses_device_width);
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
+/// A focus indicator is what the focus changes, wherever it is drawn: on a
+/// pseudo-element or an ancestor (#1392), or on the label of a transparent
+/// input (#1401). What is there without focus as well is none.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn focus_indicators_are_judged_by_what_the_focus_changes() {
+    use auditmysite::accessibility::FocusIndicatorStatus::{Ambiguous, Detected, NotDetected};
+    let fixture = common::fixture_server::serve_html(
+        include_str!("fixtures/focus_indicators.html").to_string(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    manager.navigate(&page, &fixture.url).await.unwrap();
+    let record = auditmysite::a11y_journey::tab_walk::record(&page, 20)
+        .await
+        .unwrap();
+
+    let expected = [
+        ("#default", Detected),
+        ("#pseudo", Detected),
+        ("#ancestor", Detected),
+        ("#none", NotDetected),
+        ("#tinted", Ambiguous),
+        ("#child", Detected),
+        ("#colour", Detected),
+        ("#label-ring", Detected),
+        ("#label-none", NotDetected),
+        ("#label-sibling", Detected),
+    ];
+    for (selector, status) in expected {
+        let snap = record
+            .snapshots
+            .iter()
+            .find(|s| s.selector.as_deref() == Some(selector))
+            .unwrap_or_else(|| panic!("{selector} not reached"));
+        assert_eq!(snap.focus_indicator, Some(status), "{selector}");
+        assert!(!snap.hidden_by_style, "{selector}");
+    }
+    let findings: Vec<_> =
+        auditmysite::a11y_journey::evaluate::tab_walk(&record.trace, &record.snapshots)
+            .into_iter()
+            .map(|f| (f.category, f.values.selector.unwrap()))
+            .collect();
+    let finding = |category: &str, selector: &str| (category.to_string(), selector.to_string());
+    assert_eq!(
+        findings,
+        [
+            finding("FocusIndicator", "#none"),
+            finding("FocusIndicator", "#label-none"),
+            finding("HiddenFocusable", "#no-label"),
+        ]
+    );
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
+/// The policy of `<meta http-equiv>` counts in the security module (#1395), and
+/// its hashes, which the conformance check does not evaluate, cost nothing
+/// there (#1396).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn hash_based_meta_csp_is_a_policy_and_no_conformance_failure() {
+    let fixture = common::fixture_server::serve_html(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Meta CSP</title>\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; \
+         object-src 'none'; base-uri 'self'; script-src 'self' \
+         'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='\">\
+         <script>document.documentElement.dataset.ready = '1'</script>\
+         </head><body><main><h1>Meta CSP</h1></main></body></html>"
+            .into(),
+    );
+    let config = default_config().with_modules(
+        ModuleSet::none()
+            .with(Module::Security)
+            .with(Module::HtmlConform),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let (report, _) = audit_page(&page, &fixture.url, &config, &manager)
+        .await
+        .unwrap();
+
+    let security = report.security.as_ref().expect("security");
+    assert!(security.headers.content_security_policy.is_none());
+    assert_eq!(security.headers.content_security_policy_meta.len(), 1);
+    let csp: Vec<&str> = security
+        .issues
+        .iter()
+        .filter(|i| i.header == "Content-Security-Policy")
+        .map(|i| i.issue_type.as_str())
+        .collect();
+    assert_eq!(csp, ["missing_frame-ancestors"]);
+
+    assert_eq!(
+        report.html_conform.as_ref().expect("conformance").score,
+        100
+    );
+    let normalized = auditmysite::audit::normalize(&report).normalized;
+    let note = normalized
+        .findings
+        .iter()
+        .find(|f| f.rule_id == "html_conform.csp.meta-enforcement")
+        .expect("the note stays visible");
+    assert_eq!(
+        note.contract.outcome,
+        auditmysite::audit::finding_contract::FindingOutcome::Review
+    );
+    assert!(!note.contract.scoring.charges());
+
+    page.close().await.unwrap();
+    fixture.stop();
+}
+
+/// A touch target is as large as what reacts to the tap: a pseudo-element
+/// stretched over the card (#1398) or the label of a radio button (#1413)
+/// counts, a decorative or small one does not. A control clipped away
+/// completely cannot be tapped at all (#1405).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn touch_targets_are_measured_by_their_tappable_area() {
+    use auditmysite::audit::collection::CollectionLog;
+    let fixture = common::fixture_server::serve_html(
+        include_str!("fixtures/mobile_touch_targets.html").to_string(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    manager.navigate(&page, &fixture.url).await.unwrap();
+
+    let mobile = auditmysite::analyze_mobile_friendliness(&page, &CollectionLog::new())
+        .await
+        .unwrap();
+    // escaped, plain, icon, deco, small-label, no-label
+    assert_eq!(
+        mobile.touch_targets.small_targets, 6,
+        "{:?}",
+        mobile.touch_targets
+    );
 
     page.close().await.unwrap();
     fixture.stop();

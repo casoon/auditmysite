@@ -159,9 +159,9 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
         (
             "src/accessibility/dom_document/passes.rs",
             (
-                4,
+                6,
                 Exempt(
-                    "DOM capture of the accessibility pass; a failure aborts the page audit with AXTreeExtractionFailed instead of producing a value, except the paint-order pass, whose failure leaves `visual/fixed-obscures-content` not_run (capability_missing)",
+                    "DOM capture of the accessibility pass; a failure aborts the page audit with AXTreeExtractionFailed instead of producing a value, except the paint-order pass, whose failure leaves `visual/fixed-obscures-content` not_run (capability_missing), and the backdrop sampling (document size, text hidden for the screenshot and shown again), whose failure leaves the text `contrast/text-undetermined`",
                 ),
             ),
         ),

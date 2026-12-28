@@ -426,6 +426,9 @@ pub async fn audit_page(
     if let Some(not_content) = crate::audit::access_block::detect(page).await {
         return Err(not_content.into_error(url));
     }
+    if let Some(sec) = &mut security {
+        crate::security::apply_meta_csp(sec, page, &security_collection).await;
+    }
     let consent_privacy = Some(build_consent_privacy_snapshot(
         consent_cookies_before,
         collect_consent_cookie_signals(page).await,

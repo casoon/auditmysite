@@ -55,7 +55,8 @@ pub struct HtmlConformAnalysis {
 pub struct HtmlConformFinding {
     /// Stable rule identifier from the checker (e.g. "schema.html5", "parser.html5").
     pub rule_id: String,
-    /// Lowercased severity: "error" / "warning" / "info".
+    /// Lowercased severity: "error" / "warning" / "info". "info" is a note on
+    /// something the checker did not evaluate, see [`Self::is_defect`].
     pub severity: String,
     /// Human-readable, canonical-English explanation authored by the checker.
     pub message: String,
@@ -76,6 +77,21 @@ pub struct HtmlConformFinding {
     #[serde(skip)]
     pub detail: Option<message::SchemaDetail>,
 }
+
+impl HtmlConformFinding {
+    /// Whether the checker found something wrong. An "info" finding says that
+    /// something was not evaluated (the hashes of a CSP, say): neither a
+    /// failure nor a deduction (#1396).
+    pub fn is_defect(&self) -> bool {
+        self.severity != "info"
+    }
+}
+
+/// The checker's assertion against `role="list"` on `ul`/`ol`. It reads the
+/// markup alone and also reports lists with `list-style: none`, where the role
+/// restores the list for VoiceOver. `lists/role-redundant` judges the same
+/// pair with the computed style, so this one is dropped (#1407).
+const UNNECESSARY_LIST_ROLE: &str = "assertion.roles.unnecessary-list";
 
 /// Runs `html_conform::check` against the live page's rendered HTML.
 ///
@@ -152,6 +168,7 @@ fn findings_from(report: a11y_report::Report) -> Vec<HtmlConformFinding> {
     report
         .findings
         .into_iter()
+        .filter(|f| f.rule_id != UNNECESSARY_LIST_ROLE)
         .map(|f| {
             // `to_report` maps checker Error/Warning/Info to Fail/Review/Untested.
             let severity = match f.outcome {
@@ -178,7 +195,6 @@ fn findings_from(report: a11y_report::Report) -> Vec<HtmlConformFinding> {
 /// Severity weights for one *distinct* defect (see [`score_findings`]).
 const ERROR_WEIGHT: u32 = 10;
 const WARNING_WEIGHT: u32 = 4;
-const INFO_WEIGHT: u32 = 1;
 
 /// Collapses a finding into the defect it reports, so the same defect found
 /// in N places counts as one.
@@ -229,9 +245,14 @@ fn defect_cost(weight: u32, occurrences: u32) -> u32 {
 }
 
 /// How many distinct defects `findings` represents — the finding count with
-/// per-occurrence repetition collapsed away.
+/// per-occurrence repetition collapsed away and without the notes on what
+/// was not evaluated.
 fn distinct_defect_count(findings: &[HtmlConformFinding]) -> u32 {
-    let unique: std::collections::HashSet<String> = findings.iter().map(defect_key).collect();
+    let unique: std::collections::HashSet<String> = findings
+        .iter()
+        .filter(|finding| finding.is_defect())
+        .map(defect_key)
+        .collect();
     unique.len() as u32
 }
 
@@ -254,11 +275,10 @@ fn score_findings(findings: &[HtmlConformFinding]) -> u32 {
     use std::collections::HashMap;
 
     let mut per_defect: HashMap<String, (u32, u32)> = HashMap::new();
-    for finding in findings {
+    for finding in findings.iter().filter(|finding| finding.is_defect()) {
         let weight = match finding.severity.as_str() {
             "error" => ERROR_WEIGHT,
-            "warning" => WARNING_WEIGHT,
-            _ => INFO_WEIGHT,
+            _ => WARNING_WEIGHT,
         };
         let entry = per_defect.entry(defect_key(finding)).or_insert((weight, 0));
         entry.1 += 1;
@@ -460,7 +480,36 @@ mod tests {
         let warning = vec![finding("r", "warning", "m")];
         let info = vec![finding("r", "info", "m")];
         assert!(score_findings(&error) < score_findings(&warning));
-        assert!(score_findings(&warning) < score_findings(&info));
+        assert_eq!(score_findings(&info), 100);
+        assert_eq!(distinct_defect_count(&info), 0);
+    }
+
+    fn checked(html: &str) -> Vec<HtmlConformFinding> {
+        findings_from(html_conform::check(html).unwrap().to_report())
+    }
+
+    /// #1396: whether a hash matches is not evaluated; that is a note, not a
+    /// failure.
+    #[test]
+    fn hash_based_meta_csp_costs_nothing() {
+        let findings = checked(
+            r#"<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>CSP</title>
+<meta http-equiv="content-security-policy" content="default-src 'self'; script-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='">
+<script>document.documentElement.dataset.ready='1'</script></head><body><h1>CSP</h1></body></html>"#,
+        );
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].severity, "info");
+        assert_eq!(score_findings(&findings), 100);
+    }
+
+    /// #1407: `lists/role-redundant` judges `role="list"` by the computed style.
+    #[test]
+    fn role_list_is_left_to_the_accessibility_rule() {
+        let findings = checked(
+            r#"<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>List</title></head>
+<body><h1>List</h1><ul role="list"><li>One</li></ul></body></html>"#,
+        );
+        assert!(findings.is_empty(), "{findings:?}");
     }
 
     #[test]

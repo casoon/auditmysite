@@ -315,7 +315,7 @@ pub(super) fn derive_security_lever(
     i18n: &I18n,
     sec: &crate::security::SecurityAnalysis,
 ) -> String {
-    let missing_headers = sec.headers.content_security_policy.is_none() as usize
+    let missing_headers = !sec.headers.has_csp() as usize
         + sec.headers.strict_transport_security.is_none() as usize
         + sec.headers.permissions_policy.is_none() as usize
         + sec.headers.referrer_policy.is_none() as usize;
@@ -404,7 +404,7 @@ pub(super) fn derive_security_recommendations(
         recommendations.push(i18n.t("recommendation-security-https"));
     }
 
-    if sec.headers.content_security_policy.is_none() {
+    if !sec.headers.has_csp() {
         recommendations.push(i18n.t("recommendation-security-csp"));
     }
 

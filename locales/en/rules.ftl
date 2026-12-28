@@ -973,7 +973,7 @@ rule-display-toggle-missing = No display-mode toggle
 
 rule-display-init-missing = Display mode set too late
     .user-impact = The page can briefly render in the wrong mode, for example with animation, before the chosen calm mode applies.
-    .technical-impact = On a page that uses the display-mode convention (figure[data-viz] or [data-display-toggle]), html[data-display] is never set, or was not yet set when the page body was parsed, so the page first renders in the wrong mode, for example with animation, before the chosen calm mode applies.
+    .technical-impact = On a page with a [data-display-toggle], html[data-display] is never set, or it was not yet set when the page body was parsed, so the page first renders in the wrong mode, for example with animation, before the chosen calm mode applies.
     .description = The chosen display is not applied before the page is first shown.
     .explanation-user-impact = The page can briefly show animation or graphics even though a calm display was chosen.
     .typical-cause = data-display is set in a deferred or module script instead of a small blocking script in <head>.

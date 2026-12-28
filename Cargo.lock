@@ -14,33 +14,33 @@ dependencies = [
 
 [[package]]
 name = "a11y-dom"
-version = "0.32.0"
+version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "add1647de39bd503e84ab59944a493ae73c13a03d391ef3a9d40d453cc16c88f"
+checksum = "95171ad83d755165c46bfee16502c81c39b82f00aeb083f12e79fa613ded8472"
 
 [[package]]
 name = "a11y-perception"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b9b7297fb3d35bee9f3acaea758b00a51713be48928fcc7b8a00e3c80874d37"
+checksum = "4b9063308e5029c2d8e6c7c4f13c83e1217dc676677a00d5f7379e2996c40635"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-report"
-version = "0.32.0"
+version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5c4121d7d6acd6aa162aaa46d286541b1443d32ac1c00fd8ed08263ba7b7436"
+checksum = "13e555a61c017a51ca247a5caf9411d5d432fe5e430233384dcb6ada9e7c4321"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-rules"
-version = "0.32.0"
+version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8f5834bc7d950abdaf542a87061a845a0dc2450e53ffcde1937228a494f30e9"
+checksum = "c6e0b5584621d886b55e03421610d1093402edc1a6f1990467bb1ab17815d71e"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -50,9 +50,9 @@ dependencies = [
 
 [[package]]
 name = "accname"
-version = "0.32.0"
+version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4c1ce18b830d09a33953a7c2487cd8cb5f035eb36d9a44d01ce3a27b261b329"
+checksum = "78e839b7046d0f5a469f43df4ac10a5060983b5029d9a9fb5b36399e2044195f"
 dependencies = [
  "a11y-dom",
 ]
@@ -1960,9 +1960,9 @@ dependencies = [
 
 [[package]]
 name = "html-conform"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "215cc5171cc5ad51509637d0ffb29d9bc821fe2ff1bf28b30eccb0bf7204c0c7"
+checksum = "ae33a0b48b27180ac84559b72f0e72ebfd0114ce83ea457febf0ce73b886e152"
 dependencies = [
  "a11y-report",
  "csp-parse",
@@ -3547,6 +3547,15 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
+version = "0.41.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
@@ -3849,9 +3858,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relax-ng"
-version = "0.2.8"
+version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eab1bc821ae5a727033551878184ff9a5482e64e2004529feb0ef1342f323237"
+checksum = "ff9da71f9bbffd2124c7dfb88894d4fb73caf8691d38d81b94333baacd3bed9f"
 dependencies = [
  "regex",
  "roxmltree",
@@ -5984,6 +5993,7 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9211ce234890ee96c819a80c2eede9bd021ef9184d967064eef5c6d26d4e2eb0"
 dependencies = [
+ "quick-xml 0.41.0",
  "serde",
  "serde_json",
 ]
