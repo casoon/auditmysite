@@ -11,12 +11,12 @@ use tracing::info;
 
 use auditmysite::audit::normalize_checked;
 use auditmysite::audit::{
-    analyze_crawl_links, analyze_sitemap_diagnostics_with_progress, cached_report, crawl_site,
-    parse_sitemap, read_url_file, run_concurrent_batch, run_single_audit, BatchConfig, CacheMiss,
-    CrawlResult, PipelineConfig, Verdict,
+    analyze_crawl_links, analyze_sitemap_diagnostics_with_progress, cached_report,
+    crawl_site_matching, parse_sitemap, read_url_file, run_concurrent_batch, run_single_audit,
+    BatchConfig, CacheMiss, CrawlResult, PipelineConfig, Verdict,
 };
 use auditmysite::browser::{BrowserManager, BrowserOptions};
-use auditmysite::cli::url_filter::{select_urls, spread_sample, stratified_sample};
+use auditmysite::cli::url_filter::{is_selected, select_urls, spread_sample, stratified_sample};
 use auditmysite::cli::{Args, OutputFormat, RequestMode, SampleStrategy};
 use auditmysite::error::{AuditError, Result};
 
@@ -382,7 +382,10 @@ async fn run_batch(
         if !args.quiet {
             eprintln!("{} {}", "Crawling site:".cyan().bold(), seed_url);
         }
-        let crawl = crawl_site(seed_url, args.max_pages, args.crawl_depth).await?;
+        let crawl = crawl_site_matching(seed_url, args.max_pages, args.crawl_depth, |url| {
+            is_selected(url, &args.include_path, &args.exclude_path)
+        })
+        .await?;
         if !args.quiet {
             eprintln!(
                 "{} {} pages discovered at depth <= {}",

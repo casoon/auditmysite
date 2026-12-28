@@ -54,7 +54,8 @@ One URL per line.
 auditmysite https://example.com --crawl --crawl-depth 2 --max-pages 50
 ```
 
-Discovers same-domain pages from a seed URL (breadth first, default depth 2). Crawling sends one
+Discovers same-domain pages from a seed URL (breadth first, default depth 2). When the seed URL
+redirects to another host, the crawl follows that host. Crawling sends one
 extra HEAD/GET per discovered link, including external links up to 100 unique targets, so use it
 deliberately rather than in every CI run.
 
