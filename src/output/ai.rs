@@ -7,6 +7,7 @@
 use serde::Serialize;
 
 use crate::audit::{normalize_checked, AuditReport, ReportContractError};
+use crate::output::explanations::resolve_explanation;
 
 /// Impact sort order — lower number = higher priority.
 fn impact_order(impact: &str) -> u8 {
@@ -29,6 +30,8 @@ pub struct AiTask {
     pub tags: Vec<String>,
     pub title: String,
     pub issue: String,
+    /// The rule's own fix for this element, otherwise the `recommendation` of
+    /// its `fix_guidance[]` entry in the JSON report.
     pub fix: String,
     pub selector: String,
     pub node_id: String,
@@ -149,9 +152,17 @@ pub fn format_ai_json_with_annotations(
                 *c += 1;
                 *c
             };
+            let taxonomy_id = crate::audit::normalized::violation_rule_id(v);
+            let fix = v
+                .fix_suggestion
+                .clone()
+                .or_else(|| {
+                    resolve_explanation(v.rule_id.as_deref(), &taxonomy_id, &v.rule)
+                        .map(|e| e.recommendation(true))
+                })
+                .unwrap_or_default();
             let (finding_id, task_annotations) = match annotations {
                 Some(resolved) => {
-                    let taxonomy_id = crate::audit::normalized::violation_rule_id(v);
                     let finding_id =
                         a11y_report::FindingId::new(&taxonomy_id, std::iter::empty()).to_string();
                     let pattern_id = a11y_report::RootCauseId::new(
@@ -179,7 +190,7 @@ pub fn format_ai_json_with_annotations(
                 tags: v.tags.clone(),
                 title: v.rule_name.clone(),
                 issue: v.message.clone(),
-                fix: v.fix_suggestion.clone().unwrap_or_default(),
+                fix,
                 selector: v.selector.clone().unwrap_or_default(),
                 node_id: v.node_id.clone(),
                 help_url,
@@ -357,5 +368,59 @@ mod tests {
             output.contains("https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html")
         );
         assert!(output.contains("\"wcag2a\""));
+    }
+
+    /// Shared rules carry no fix text of their own: their tasks take the
+    /// recommendation of the rule, the same text as `fix_guidance[]` in the
+    /// JSON report. A task with its own fix keeps it.
+    #[test]
+    fn a_task_without_its_own_fix_carries_the_rules_recommendation() {
+        let shared = |rule_id: &str, criterion: &str, node: &str| {
+            Violation::new(
+                criterion,
+                "Rule",
+                WcagLevel::A,
+                Severity::High,
+                "Message",
+                node,
+            )
+            .with_selector("main > *")
+            .with_rule_id(rule_id)
+        };
+        let report = make_report_with_violations(vec![
+            shared("images/alt-missing", "1.1.1", "1"),
+            shared("aria/role-invalid", "4.1.2", "2"),
+            shared("buttons/name-missing", "4.1.2", "3"),
+            shared("images/alt-missing", "1.1.1", "4").with_fix("Describe the hero image"),
+        ]);
+        let ai: serde_json::Value =
+            serde_json::from_str(&format_ai_json(&report).unwrap()).unwrap();
+        let json: serde_json::Value = serde_json::from_str(
+            &crate::output::json::format_json_normalized(
+                &normalize_checked(&report).unwrap(),
+                &report,
+                true,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let guidance = json["pages"][0]["detail"]["fix_guidance"]
+            .as_array()
+            .unwrap();
+        let tasks = ai["tasks"].as_array().unwrap();
+        assert_eq!(tasks.len(), 4);
+        for task in tasks {
+            let fix = task["fix"].as_str().unwrap();
+            if task["node_id"] == "4" {
+                assert_eq!(fix, "Describe the hero image");
+                continue;
+            }
+            let entry = guidance
+                .iter()
+                .find(|g| g["rule_id"] == task["rule_id"])
+                .unwrap();
+            assert!(!fix.is_empty(), "{task}");
+            assert_eq!(entry["recommendation"], fix, "{task}");
+        }
     }
 }
