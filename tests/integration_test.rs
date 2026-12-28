@@ -2328,6 +2328,29 @@ async fn tabs_journey_presses_the_key_of_the_declared_orientation() {
     .await;
 }
 
+/// The browser's own validation message names the error and moves the focus to
+/// the field. A form is silent when that message is off, suppressed or cannot
+/// be shown, and the page says nothing itself.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn form_error_journey_accepts_the_browsers_own_message() {
+    use auditmysite::audit::normalized::InteractiveFindingKind::FormErrorSilentFailure;
+    assert_journey_findings(
+        "native_form_validation.html",
+        auditmysite::patterns::JourneyKind::FormErrorSubmit,
+        &[
+            ("Send native", &[]),
+            ("Send report", &[]),
+            ("Send marked", &[]),
+            ("Send silent", &[FormErrorSilentFailure]),
+            ("Send checked", &[FormErrorSilentFailure]),
+            ("Send suppressed", &[FormErrorSilentFailure]),
+            ("Send hidden", &[FormErrorSilentFailure]),
+        ],
+    )
+    .await;
+}
+
 /// Die Skip-Link-Journey prüft, ob der Fokus am Sprungziel ankommt — nicht nur,
 /// ob er `body` verlassen hat.
 ///

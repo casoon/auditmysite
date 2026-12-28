@@ -742,6 +742,11 @@ shadow roots and replaces `Element.prototype.attachShadow` to catch later ones.
 Observed is not announced: the browser having cause to announce is not proof a
 screen reader read it out.
 
+The browser's own validation message is not part of the DOM either.
+`form_error` recognises it by what comes with it: an `invalid` event nobody cancelled,
+not fired by `checkValidity()`, with the focus on that field
+(`js/native_validation_watch.js`).
+
 Journeys on this footing: `disclosure`, `modal`, `menu`, `tabs`,
 `spa_navigation`, `form_error`, `add_to_cart`. `tab_walk` and `link_inventory`
 are not diff cases.
