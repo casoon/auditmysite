@@ -155,4 +155,5 @@ report-builder-terminal-baseline-title = Baseline
 report-builder-terminal-score-basis-title = Score basis
 report-builder-terminal-score-basis = Scores cover { $audited } of { $total } URLs; { $failed } could not be audited
 report-builder-terminal-top-rules = Top recurring rules
+report-builder-terminal-rule-counts = Top issue rules
 report-builder-terminal-fix-audit-error = Fix audit error for { $url }: { $error }

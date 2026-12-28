@@ -19,7 +19,7 @@ use crate::audit::{
 use crate::i18n::I18n;
 use crate::model::{ColorPolicy, ReportLevel};
 use crate::output::builder::{build_batch_presentation, build_view_model};
-use crate::output::report_model::ReportConfig;
+use crate::output::report_model::{FindingGroup, ReportConfig};
 use crate::taxonomy::Severity;
 
 impl From<ColorPolicy> for ColorMode {
@@ -105,6 +105,33 @@ fn details_hint(i18n: &I18n) -> String {
     i18n.t("report-builder-terminal-details-hint")
 }
 
+/// Occurrences from which the table lists its most frequent rules.
+const TOP_RULES_MIN_OCCURRENCES: usize = 20;
+
+/// Adds the most frequent rules with their occurrences ("42x contrast/…") and
+/// turns Runemark's own list off: it counts the findings in the report, and
+/// the table holds a sample with one finding per rule, so every rule read "1x".
+fn with_top_rules(mut report: Report, findings: &[FindingGroup], i18n: &I18n) -> Report {
+    report.top_issues_threshold = None;
+    let count = |f: &FindingGroup| f.finding.occurrence_count;
+    if findings.iter().map(count).sum::<usize>() < TOP_RULES_MIN_OCCURRENCES {
+        return report;
+    }
+    let mut rules: Vec<(usize, &str)> = findings
+        .iter()
+        .map(|f| (count(f), f.finding.rule_id.as_str()))
+        .collect();
+    rules.sort_by_key(|(count, rule)| (std::cmp::Reverse(*count), *rule));
+    report.add_scope_note(runemark::report::ScopeNote::new(
+        i18n.t("report-builder-terminal-rule-counts"),
+        rules
+            .into_iter()
+            .take(5)
+            .map(|(count, rule)| format!("{count}x {rule}"))
+            .collect(),
+    ))
+}
+
 fn render_options() -> RenderOptions {
     match detected_width() {
         Some(width) => RenderOptions::new().with_width(width),
@@ -188,7 +215,9 @@ pub fn render_single_report_for(
         ));
 
     for tier in &vm.findings.by_severity {
-        let mut group = RmFindingGroup::new(&tier.label).with_total_count(tier.total_occurrences);
+        // Findings, one per rule: the unit of the entries below the heading and
+        // of the "more finding(s)" line. Occurrences are the Violations metric.
+        let mut group = RmFindingGroup::new(&tier.label).with_total_count(tier.findings.len());
         for f in tier.findings.iter().take(3) {
             let mut finding =
                 Finding::new(severity_tone(f.finding.severity), &f.customer_description)
@@ -203,6 +232,8 @@ pub fn render_single_report_for(
         }
         rm_report = rm_report.add_group(group);
     }
+
+    rm_report = with_top_rules(rm_report, &vm.findings.all_findings, &i18n);
 
     for item in vm
         .actions
@@ -480,6 +511,7 @@ pub fn render_batch_report(
     if !group.findings.is_empty() {
         rm_report = rm_report.add_group(group);
     }
+    rm_report = with_top_rules(rm_report, &presentation.top_issues, &i18n);
 
     for err in batch_report.errors.iter().take(5) {
         rm_report = rm_report.add_next_step(NextStep::new(i18n.t_args(
@@ -682,28 +714,92 @@ mod tests {
         assert!(broken_out.starts_with("[FAIL]"), "{broken_out}");
     }
 
-    /// The overflow line must not point at a `--details` flag that does not exist.
-    #[test]
-    fn overflow_hint_names_real_output_formats() {
+    /// A page with the given number of occurrences per rule, all High.
+    fn report_with(rules: &[(&str, &str, usize)]) -> AuditReport {
         use crate::wcag::Violation;
         let mut results = WcagResults::new();
-        for i in 0..5 {
-            results.add_violation(Violation::new(
-                "1.1.1",
-                "Non-text Content",
-                crate::model::WcagLevel::A,
-                crate::taxonomy::Severity::High,
-                format!("Image {i} without alternative text"),
-                format!("img-{i}"),
-            ));
+        for (rule_id, criterion, occurrences) in rules {
+            for i in 0..*occurrences {
+                results.add_violation(
+                    Violation::new(
+                        *criterion,
+                        "Rule",
+                        crate::model::WcagLevel::A,
+                        crate::taxonomy::Severity::High,
+                        "Message",
+                        format!("{i}"),
+                    )
+                    .with_rule_id(*rule_id)
+                    .with_selector(format!("#e{i}")),
+                );
+            }
         }
-        let report = AuditReport::new(
+        AuditReport::new(
             "https://example.com".to_string(),
             crate::model::WcagLevel::AA,
             results,
             42,
+        )
+    }
+
+    const FIVE_RULES: [(&str, &str, usize); 5] = [
+        ("images/alt-missing", "1.1.1", 12),
+        ("buttons/name-missing", "4.1.2", 5),
+        ("links/name-missing", "4.1.2", 7),
+        ("aria/role-invalid", "4.1.2", 1),
+        ("document/lang-missing", "3.1.1", 1),
+    ];
+
+    /// The heading and the overflow line of a group count findings, the unit
+    /// of the entries between them; the occurrences are in the Violations
+    /// metric and, per rule, in the list of the most frequent rules.
+    #[test]
+    fn groups_count_findings_and_top_rules_count_occurrences() {
+        let output = render_single_report(&report_with(&FIVE_RULES), &test_options()).unwrap();
+        assert!(output.contains("High (5)"), "{output}");
+        assert!(output.contains("... 2 more finding(s)"), "{output}");
+        assert!(output.contains("26"), "{output}");
+        let rules = output
+            .lines()
+            .find(|line| line.contains("Top issue rules:"))
+            .unwrap_or_else(|| panic!("no top rules:\n{output}"));
+        assert_eq!(
+            rules.trim(),
+            "Top issue rules: 12x images/alt-missing, 7x links/name-missing, \
+             5x buttons/name-missing, 1x aria/role-invalid, 1x document/lang-missing"
         );
-        let output = render_single_report(&report, &test_options()).unwrap();
+        assert_eq!(output.matches("Top issue rules").count(), 1, "{output}");
+    }
+
+    /// A few occurrences need no list, and three findings leave none over.
+    #[test]
+    fn a_short_report_has_no_top_rules_and_no_overflow_line() {
+        let output =
+            render_single_report(&report_with(&FIVE_RULES[1..4]), &test_options()).unwrap();
+        assert!(output.contains("High (3)"), "{output}");
+        assert!(!output.contains("Top issue rules"), "{output}");
+        assert!(!output.contains("more finding(s)"), "{output}");
+    }
+
+    /// The batch counts the occurrences of all pages.
+    #[test]
+    fn batch_top_rules_count_the_occurrences_of_all_pages() {
+        let mut second = report_with(&FIVE_RULES[..3]);
+        second.url = "https://example.com/two".to_string();
+        let batch = BatchReport::from_reports(vec![report_with(&FIVE_RULES), second], vec![], 1);
+        let output = render_batch_report(&batch, &test_options()).unwrap();
+        assert!(
+            output.contains("Top issue rules: 24x images/alt-missing, 14x links/name-missing"),
+            "{output}"
+        );
+        assert!(output.contains("Top recurring rules (5)"), "{output}");
+        assert!(output.contains("... 2 more finding(s)"), "{output}");
+    }
+
+    /// The overflow line must not point at a `--details` flag that does not exist.
+    #[test]
+    fn overflow_hint_names_real_output_formats() {
+        let output = render_single_report(&report_with(&FIVE_RULES), &test_options()).unwrap();
         assert!(output.contains("more finding(s)"), "{output}");
         assert!(
             output.contains(&details_hint(&terminal_i18n(&test_options()))),

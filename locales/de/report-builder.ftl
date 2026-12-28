@@ -156,4 +156,5 @@ report-builder-terminal-baseline-title = Baseline
 report-builder-terminal-score-basis-title = Score-Grundlage
 report-builder-terminal-score-basis = Die Scores decken { $audited } von { $total } URLs ab; { $failed } konnten nicht geprüft werden
 report-builder-terminal-top-rules = Häufigste wiederkehrende Regeln
+report-builder-terminal-rule-counts = Regeln mit den meisten Vorkommen
 report-builder-terminal-fix-audit-error = Prüffehler beheben für { $url }: { $error }
