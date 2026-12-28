@@ -130,7 +130,11 @@ pub(super) fn render_batch_consistency(
         }
         rows
     };
-    builder = builder.add_component(ChecklistPanel::new(head_rows).with_title(&head_title));
+    // Without the SEO module no heading or canonical was read: no panel, not a
+    // consistent one.
+    if h.total_pages > 0 {
+        builder = builder.add_component(ChecklistPanel::new(head_rows).with_title(&head_title));
+    }
 
     let c = &consistency.canonical;
     let canon_title = i18n.t_args(
@@ -180,7 +184,9 @@ pub(super) fn render_batch_consistency(
         }
         rows
     };
-    builder = builder.add_component(ChecklistPanel::new(canon_rows).with_title(&canon_title));
+    if c.total_pages > 0 {
+        builder = builder.add_component(ChecklistPanel::new(canon_rows).with_title(&canon_title));
+    }
 
     builder = render_security_header_consistency(builder, pres, i18n);
 

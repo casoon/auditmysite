@@ -390,9 +390,13 @@ pub async fn analyze_sitemap_diagnostics_with_progress(
         linked_set.extend(start.links.iter().cloned());
     }
 
+    // The SEO module reads the links: without it no page's links are known, so
+    // no page is an orphan or unreachable.
+    let links_measured = reports.iter().any(|r| r.discoverability.seo.is_some());
+
     let mut orphan_sitemap_urls: Vec<String> = sitemap_set
         .iter()
-        .filter(|url| audited_set.contains(*url) && !linked_set.contains(*url))
+        .filter(|url| links_measured && audited_set.contains(*url) && !linked_set.contains(*url))
         .cloned()
         .collect();
     orphan_sitemap_urls.sort();
@@ -415,12 +419,14 @@ pub async fn analyze_sitemap_diagnostics_with_progress(
         .map(|robots| find_robots_sitemap_conflicts(sitemap_urls, robots))
         .unwrap_or_default();
 
-    let crawl_depths = homepage
-        .as_ref()
-        .map(|start| build_crawl_depth_diagnostics(start, sitemap_urls, reports));
-    let crawl_depths_unavailable = crawl_depths
-        .is_none()
-        .then(|| "homepage_unavailable".to_string());
+    let (crawl_depths, crawl_depths_unavailable) = match &homepage {
+        _ if !links_measured => (None, Some("links_not_measured".to_string())),
+        None => (None, Some("homepage_unavailable".to_string())),
+        Some(start) => (
+            Some(build_crawl_depth_diagnostics(start, sitemap_urls, reports)),
+            None,
+        ),
+    };
 
     SitemapDiagnostics {
         status_counts,

@@ -1133,7 +1133,8 @@ pub struct SitemapDiagnostics {
     pub crawl_depths: Option<CrawlDepthDiagnostics>,
     /// Why `crawl_depths` is absent when it is: `"homepage_unavailable"`
     /// when the homepage could not be fetched — the depths are then not
-    /// determined rather than measured from some other page.
+    /// determined rather than measured from some other page;
+    /// `"links_not_measured"` when the run had no SEO module to read links.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crawl_depths_unavailable: Option<String>,
 }
