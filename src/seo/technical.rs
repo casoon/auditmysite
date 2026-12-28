@@ -267,10 +267,14 @@ pub(crate) static COOKIE_INVENTORY: crate::contracts::collection::CollectorSpec 
         crate::contracts::collection::CollectionMethod::Cdp,
     );
 /// Same-origin link targets, checked with HEAD (GET fallback).
-pub(crate) static BROKEN_LINKS: crate::contracts::collection::CollectorSpec = technical_collector(
-    "seo.broken_links",
-    crate::contracts::collection::CollectionMethod::Http,
-);
+pub(crate) static BROKEN_LINKS: crate::contracts::collection::CollectorSpec =
+    crate::contracts::collection::CollectorSpec {
+        method_version: 2,
+        ..technical_collector(
+            "seo.broken_links",
+            crate::contracts::collection::CollectionMethod::Http,
+        )
+    };
 /// `navigator.serviceWorker.getRegistrations()`.
 pub(crate) static SERVICE_WORKERS: crate::contracts::collection::CollectorSpec =
     technical_collector(
@@ -962,9 +966,10 @@ pub fn is_optional_hint(issue_type: &str) -> bool {
     issue_type == "pwa_missing_manifest"
 }
 
-/// Same-origin link targets that answer with an error status. A target
-/// whose request did not complete is no broken link; it makes the check
-/// partial (#777).
+/// Same-origin link targets that answer 404, 410 or with a server error. A
+/// target that refuses the checker (login, bot protection, rate limit) is not
+/// judged. A target whose request did not complete is no broken link; it
+/// makes the check partial (#777).
 async fn check_broken_internal_links(
     source_url: &str,
     targets: &[String],
@@ -1033,7 +1038,7 @@ async fn check_broken_internal_links_within(
         .into_iter()
         .filter_map(|(target, status)| match status {
             LinkStatus::Broken(reason) => Some(format!("{target} ({reason})")),
-            LinkStatus::Ok | LinkStatus::Unanswered => None,
+            LinkStatus::Ok | LinkStatus::Refused | LinkStatus::Unanswered => None,
         })
         .collect();
     if unanswered == 0 {
@@ -1051,6 +1056,9 @@ async fn check_broken_internal_links_within(
 enum LinkStatus {
     Ok,
     Broken(String),
+    /// The server answered, but not whether the target exists: 401, 403, 405,
+    /// 429 and every other client error except 404 and 410.
+    Refused,
     /// Neither HEAD nor GET completed: nothing is known about the target.
     Unanswered,
 }
@@ -1062,17 +1070,21 @@ async fn check_link_status(client: &Client, target: &str) -> LinkStatus {
         .send()
         .await
     {
-        Ok(response)
-            if response.status() == StatusCode::METHOD_NOT_ALLOWED
-                || response.status() == StatusCode::NOT_IMPLEMENTED =>
-        {
-            check_link_status_with_get(client, target).await
+        Ok(response) if response.status() != StatusCode::NOT_IMPLEMENTED => {
+            match judge_link_status(response.status()) {
+                LinkStatus::Refused => check_link_status_with_get(client, target).await,
+                judged => judged,
+            }
         }
-        Ok(response) if response.status().as_u16() >= 400 => {
-            LinkStatus::Broken(format!("HTTP {}", response.status().as_u16()))
-        }
-        Ok(_) => LinkStatus::Ok,
-        Err(_) => check_link_status_with_get(client, target).await,
+        _ => check_link_status_with_get(client, target).await,
+    }
+}
+
+fn judge_link_status(status: StatusCode) -> LinkStatus {
+    match status.as_u16() {
+        404 | 410 | 500.. => LinkStatus::Broken(format!("HTTP {}", status.as_u16())),
+        400..=499 => LinkStatus::Refused,
+        _ => LinkStatus::Ok,
     }
 }
 
@@ -1083,10 +1095,7 @@ async fn check_link_status_with_get(client: &Client, target: &str) -> LinkStatus
         .send()
         .await
     {
-        Ok(response) if response.status().as_u16() >= 400 => {
-            LinkStatus::Broken(format!("HTTP {}", response.status().as_u16()))
-        }
-        Ok(_) => LinkStatus::Ok,
+        Ok(response) => judge_link_status(response.status()),
         Err(_) => LinkStatus::Unanswered,
     }
 }
@@ -1721,6 +1730,62 @@ pub(crate) mod counter_cases {
         ));
         assert_eq!(empty.state(), CollectionState::Empty);
         broken_links_budget();
+        refused_links();
+    }
+
+    /// Only an answer that says so breaks a link: 404, 410 or a server error.
+    /// A refused `HEAD` is asked again with `GET`; a target that refuses that
+    /// as well (login, bot protection, rate limit) is not broken.
+    fn refused_links() {
+        use std::io::{BufRead, BufReader, Write};
+        // Path: `/<HEAD status>/<GET status>`.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let source = format!("http://{}/", listener.local_addr().expect("addr"));
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.expect("connection");
+                let mut head = BufReader::new(stream.try_clone().expect("clone"))
+                    .lines()
+                    .map_while(std::result::Result::ok)
+                    .take_while(|line| !line.is_empty());
+                let request = head.next().unwrap_or_default();
+                head.for_each(drop);
+                let mut parts = request.split(['/', ' ']).filter(|p| !p.is_empty());
+                let get = parts.next() == Some("GET");
+                let status = parts.nth(usize::from(get)).unwrap_or("500").to_string();
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+            }
+        });
+        let check = |paths: &[&str]| {
+            let targets: Vec<String> = paths.iter().map(|p| format!("{source}{p}")).collect();
+            let checked = block_on(check_broken_internal_links(&source, &targets));
+            assert_eq!(checked.state(), CollectionState::Measured);
+            let mut broken = checked.into_value().expect("measured");
+            broken.sort();
+            broken
+        };
+        assert_eq!(
+            check(&[
+                "200/200", "401/401", "403/200", "403/403", "405/200", "405/405", "429/200",
+                "429/429", "501/200",
+            ]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            check(&["403/404", "404/200", "405/500", "410/410", "501/501", "503/503"]),
+            [
+                "403/404 (HTTP 404)",
+                "404/200 (HTTP 404)",
+                "405/500 (HTTP 500)",
+                "410/410 (HTTP 410)",
+                "501/501 (HTTP 501)",
+                "503/503 (HTTP 503)",
+            ]
+            .map(|entry| format!("{source}{entry}"))
+        );
     }
 
     /// A host that accepts connections and never answers ends the check at
