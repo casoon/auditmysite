@@ -46,7 +46,8 @@ were discovered and audited, the strategy and the templates covered.
 auditmysite --url-file urls.txt
 ```
 
-One URL per line.
+One URL per line, with `http://` or `https://`. Blank lines and lines starting with `#` are skipped;
+any other line is an error that names it.
 
 ## Crawl
 

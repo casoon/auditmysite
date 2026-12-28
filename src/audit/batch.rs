@@ -1303,29 +1303,54 @@ fn read_sitemap(url: &str, content: &str) -> Result<sitemap::Sitemap> {
 
 /// Read URLs from a file (one per line)
 ///
+/// Blank lines and lines starting with `#` are skipped. Any other line that is
+/// no http(s) URL is an error.
+///
 /// # Arguments
 /// * `path` - Path to the URL file
 ///
 /// # Returns
 /// * `Ok(Vec<String>)` - List of URLs
-/// * `Err(AuditError)` - If file reading fails
+/// * `Err(AuditError)` - If file reading fails or a line is no http(s) URL
 pub fn read_url_file(path: &str) -> Result<Vec<String>> {
-    let content = std::fs::read_to_string(path).map_err(|e| AuditError::FileError {
+    let file_error = |reason: String| AuditError::FileError {
         path: path.into(),
-        reason: e.to_string(),
-    })?;
+        reason,
+    };
+    let content = std::fs::read_to_string(path).map_err(|e| file_error(e.to_string()))?;
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
 
-    let urls: Vec<String> = content
-        .lines()
-        .map(|l| l.trim())
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .filter(|l| l.starts_with("http://") || l.starts_with("https://"))
-        .map(String::from)
-        .collect();
+    let mut urls = Vec::new();
+    let mut rejected = Vec::new();
+    for (index, line) in content.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if Url::parse(line).is_ok_and(|url| matches!(url.scheme(), "http" | "https")) {
+            urls.push(line.to_string());
+        } else {
+            rejected.push(format!("line {}: '{line}'", index + 1));
+        }
+    }
+    if !rejected.is_empty() {
+        let more = match rejected.len().saturating_sub(MAX_REJECTED_LINES) {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        rejected.truncate(MAX_REJECTED_LINES);
+        return Err(file_error(format!(
+            "not an http:// or https:// URL: {}{more}",
+            rejected.join(", ")
+        )));
+    }
 
     info!("Read {} URLs from file: {}", urls.len(), path);
     Ok(urls)
 }
+
+/// Most invalid lines the error of [`read_url_file`] quotes.
+const MAX_REJECTED_LINES: usize = 5;
 
 #[cfg(test)]
 mod tests {
