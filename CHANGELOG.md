@@ -57,6 +57,10 @@ and verification for each change is in the
 - **CLI:** an `auditmysite.toml` that does not parse, names an unknown key or holds an invalid value ends the run with exit code 3. Before, the whole file was ignored with a log line, so a typo in `[verdict]` switched a CI gate off. `[budget]`, the name in the docs, is accepted for `[budgets]`.
 - **CLI:** a selection without URLs (empty sitemap or URL file, nothing left after `--include-path`/`--exclude-path`) exits with 3 instead of 1, and no longer with 0 under `--report-mode`.
 - **CLI:** `--timeout` of 10 seconds or less no longer fails every page as a timeout.
+- **CLI:** `-f json`, `ai`, `summary` and `sarif` print only the report to stdout for a single URL; status, budget and sidecar lines go to stderr.
+- **CLI:** `--per-page-reports` no longer overwrites pages whose paths give the same file name (`/web-design`, `/web/design`) and no longer stops at a very long path; such pages get a short hash in the name.
+- **CLI:** `--remote-debugging-port` ends with exit code 3 instead of being ignored; use `--browser-path` or `--storage-state`.
+- **Config:** an explicit flag wins over `auditmysite.toml` (`--level`, `--modules`, the format named by `-o report.json`), and `performance = false` and the other `[modules]` switches turn a module off.
 - **Audit:** a page answered with HTTP 5xx fails its audit instead of being scored; the error page of a site that was down could score 100 and pass.
 - **Audit:** a rule reporting one high and several milder occurrences no longer ends the audit with a `semantic_score_cap` contract error.
 - **Accessibility:** the reflow check (1.4.10) no longer reports closed off-canvas menus, slides inside a clipping carousel, or pages with `overflow-x: hidden` as horizontal scrolling. On a page that cannot scroll sideways it reports visible text the edge cuts off.
