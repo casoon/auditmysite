@@ -82,6 +82,8 @@ Scans the list or sitemap but writes one single-page report per URL instead of t
 batch report. `-o` is the target directory.
 
 Each page gets its own file, named from host and path (`<site>-<path>-<date>-single-report.<ext>`).
+Pages whose paths give the same name (`/web-design` and `/web/design`), and pages whose path is too
+long for a file name, get a short hash of the URL behind the path.
 With `-f json`, `index.json` and `findings.jsonl` are written next to the page files; see
 [Technician mode](../technician-mode/), which builds on this.
 

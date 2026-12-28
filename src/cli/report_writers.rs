@@ -32,6 +32,7 @@ use crate::output_paths::output_bytes;
 use crate::output_paths::{
     default_screen_reader_json_output_path, default_single_json_output_path,
     default_single_pdf_output_path, output_text, per_page_output_directory, per_page_output_path,
+    PageSubjects,
 };
 #[cfg(feature = "pdf")]
 use crate::output_paths::{extra_level_pdf_path, pdf_levels};
@@ -453,14 +454,16 @@ pub(crate) fn output_batch_as_single_reports(
     let annotations = resolve_batch_annotations(batch_report, args)?;
     let mut index_entries = HashMap::new();
     let mut rows = Vec::new();
+    let subjects = PageSubjects::new(attempted_urls);
     for report in &batch_report.reports {
+        let subject = subjects.subject(&report.url);
         let mut single_args = args.clone();
         single_args.url = Some(report.url.clone());
         single_args.sitemap = None;
         single_args.url_file = None;
         let path = per_page_output_path(
             &base_dir,
-            &report.url,
+            &subject,
             single_args.effective_format(),
             single_args.report_level,
         );
@@ -475,12 +478,8 @@ pub(crate) fn output_batch_as_single_reports(
             )
         {
             single_args.also_json = false;
-            let json_path = per_page_output_path(
-                &base_dir,
-                &report.url,
-                OutputFormat::Json,
-                args.report_level,
-            );
+            let json_path =
+                per_page_output_path(&base_dir, &subject, OutputFormat::Json, args.report_level);
             let json = single_report_json(
                 report,
                 &normalize_checked(report)?,
@@ -544,6 +543,7 @@ mod tests {
     use auditmysite::{WcagLevel, WcagResults};
 
     use super::*;
+    use crate::output_paths::page_subject_from_url;
 
     fn page(url: &str) -> AuditReport {
         AuditReport::new(url.to_string(), WcagLevel::AA, WcagResults::new(), 100)
@@ -615,9 +615,55 @@ mod tests {
         output_batch_as_single_reports(&batch, &args, &[url.to_string()]).unwrap();
         let base = dir.path().join("pages");
         for format in [OutputFormat::Summary, OutputFormat::Json] {
-            let path = per_page_output_path(&base, url, format, args.report_level);
+            let path = per_page_output_path(
+                &base,
+                &page_subject_from_url(url),
+                format,
+                args.report_level,
+            );
             assert!(path.exists(), "{}", path.display());
         }
+    }
+
+    /// Pages whose paths share a slug, or whose slug is too long for a file
+    /// name, each get a report of their own; a page without a collision keeps
+    /// its name.
+    #[test]
+    fn per_page_reports_never_share_a_file_or_exceed_the_name_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let long = "a".repeat(300);
+        let urls = [
+            "https://example.com/web-design".to_string(),
+            "https://example.com/web/design".to_string(),
+            format!("https://example.com/{long}/1"),
+            format!("https://example.com/{long}/2"),
+            "https://example.com/contact".to_string(),
+        ];
+        let batch = BatchReport::from_reports(urls.iter().map(|u| page(u)).collect(), vec![], 100);
+        let mut args = args("json", &dir.path().join("pages"), false);
+        args.per_page_reports = true;
+        output_batch_as_single_reports(&batch, &args, &urls).unwrap();
+
+        let base = dir.path().join("pages");
+        let index: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(base.join("index.json")).unwrap()).unwrap();
+        for entry in index["pages"].as_array().unwrap() {
+            let file = base.join(entry["file"].as_str().unwrap());
+            let report = std::fs::read_to_string(&file).unwrap();
+            let url = entry["url"].as_str().unwrap();
+            assert!(
+                report.contains(&format!("\"url\": \"{url}\"")),
+                "{} is not the report of {url}",
+                file.display()
+            );
+        }
+        let contact = per_page_output_path(
+            &base,
+            "example-com-contact",
+            OutputFormat::Json,
+            args.report_level,
+        );
+        assert!(contact.exists(), "{}", contact.display());
     }
 
     #[test]

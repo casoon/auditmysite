@@ -4,6 +4,7 @@
 //! content to disk or stdout. Extracted from main.rs to keep that file
 //! focused on bootstrap and dispatch.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -58,13 +59,10 @@ pub(crate) fn output_bytes(content: &[u8], path: &Path, label: &str, quiet: bool
 }
 
 fn atomic_write(path: &Path, content: &[u8]) -> std::io::Result<()> {
-    let directory = output_directory(path);
-    let name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("report");
-    let temporary_path = directory.join(format!(
-        ".{name}.{}.{}.partial",
+    // Without the target's name: appended to it, the suffix would push a name
+    // the file system still accepts over its length limit.
+    let temporary_path = output_directory(path).join(format!(
+        ".auditmysite.{}.{}.partial",
         std::process::id(),
         chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
     ));
@@ -174,17 +172,15 @@ pub(crate) fn extra_level_pdf_path(
     with_display_suffix(&renamed, &level.to_string())
 }
 
-/// Concrete output path for one page inside a per-page batch run.
+/// Concrete output path for one page inside a per-page batch run; `subject`
+/// is the page's name from [`PageSubjects`].
 pub(crate) fn per_page_output_path(
     base_dir: &Path,
-    url: &str,
+    subject: &str,
     format: OutputFormat,
     report_level: ReportLevel,
 ) -> PathBuf {
     let date = Local::now().format("%Y-%m-%d");
-    // Host and path: every page of one site shares the host, and with the
-    // host alone each page overwrote the previous one's file.
-    let subject = page_subject_from_url(url);
     let filename = match format {
         OutputFormat::Pdf => PathBuf::from(format!(
             "{subject}-{date}-single-report{}.pdf",
@@ -239,9 +235,54 @@ pub(crate) fn default_batch_pdf_output_path(args: &Args) -> PathBuf {
     PathBuf::from(format!("{subject}-{date}-{kind}-report.pdf"))
 }
 
+/// Longest file-name subject of a page: the 255 bytes a file name may have
+/// minus the longest ending appended to it,
+/// `-YYYY-MM-DD-single-report-executive-screen-reader-audit.json`.
+const MAX_SUBJECT_LEN: usize = 255 - 60;
+
+/// File-name subjects of the pages of one per-page batch run: the slug of
+/// [`page_subject_from_url`], and a hash of the URL behind it for every page
+/// that shares its slug with another (`/web-design`, `/web/design`) or whose
+/// slug is too long for a file name.
+pub(crate) struct PageSubjects {
+    shared: HashSet<String>,
+}
+
+impl PageSubjects {
+    pub(crate) fn new(urls: &[String]) -> Self {
+        let mut slugs = HashSet::new();
+        let shared = urls
+            .iter()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .map(|url| page_subject_from_url(url))
+            .filter(|slug| !slugs.insert(slug.clone()))
+            .collect();
+        Self { shared }
+    }
+
+    pub(crate) fn subject(&self, url: &str) -> String {
+        let slug = page_subject_from_url(url);
+        if slug.len() <= MAX_SUBJECT_LEN && !self.shared.contains(&slug) {
+            return slug;
+        }
+        let suffix = format!("-{:08x}", short_hash(url));
+        // The slug is ASCII, so every byte is a character boundary.
+        let kept = slug.len().min(MAX_SUBJECT_LEN - suffix.len());
+        format!("{}{suffix}", slug[..kept].trim_end_matches('-'))
+    }
+}
+
+/// FNV-1a: stable across builds, unlike `DefaultHasher`.
+fn short_hash(text: &str) -> u32 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+    }) as u32
+}
+
 /// File-name subject for one page of a site: host and path as a slug
 /// (`casoon-de-blog-post`), plus a short hash of the query string when there
-/// is one, so two pages never share a file name.
+/// is one. Two paths can share a slug; [`PageSubjects`] tells them apart.
 pub(crate) fn page_subject_from_url(url: &str) -> String {
     let host = report_subject_from_url(url);
     let Ok(parsed) = url::Url::parse(url) else {
@@ -254,11 +295,7 @@ pub(crate) fn page_subject_from_url(url: &str) -> String {
         format!("{host}-{path}")
     };
     if let Some(query) = parsed.query().filter(|q| !q.is_empty()) {
-        // FNV-1a: stable across builds, unlike `DefaultHasher`.
-        let hash = query.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
-        });
-        subject.push_str(&format!("-q{:08x}", hash as u32));
+        subject.push_str(&format!("-q{:08x}", short_hash(query)));
     }
     subject
 }
@@ -422,6 +459,61 @@ mod tests {
             default_screen_reader_json_output_path(pdf),
             PathBuf::from("reports/casoon-2026-01-01-single-report-screen-reader-audit.json")
         );
+    }
+
+    #[test]
+    fn a_page_name_gets_a_hash_only_when_shared_or_too_long() {
+        let urls = [
+            "https://example.com/web-design",
+            "https://example.com/web/design",
+            "https://example.com/contact",
+            "https://example.com/contact",
+        ]
+        .map(String::from);
+        let subjects = PageSubjects::new(&urls);
+        // Listed twice, but one page: no collision.
+        assert_eq!(subjects.subject(&urls[2]), "example-com-contact");
+        assert_eq!(
+            subjects.subject(&urls[0]),
+            "example-com-web-design-62385e07"
+        );
+        assert_eq!(
+            subjects.subject(&urls[1]),
+            "example-com-web-design-24f13125"
+        );
+
+        // The name does not depend on the order of the URLs.
+        let mut reversed = urls.clone();
+        reversed.reverse();
+        let reversed = PageSubjects::new(&reversed);
+        assert_eq!(reversed.subject(&urls[0]), subjects.subject(&urls[0]));
+
+        let page = |path_len: usize| {
+            let url = format!("https://example.com/{}", "a".repeat(path_len));
+            subjects.subject(&url)
+        };
+        let longest_plain = MAX_SUBJECT_LEN - "example-com-".len();
+        assert_eq!(
+            page(longest_plain),
+            format!("example-com-{}", "a".repeat(longest_plain))
+        );
+        for path_len in [longest_plain + 1, 2000] {
+            assert_eq!(page(path_len).len(), MAX_SUBJECT_LEN);
+        }
+        assert_ne!(page(2000), page(2001));
+    }
+
+    /// The longest ending a page name gets fits into a file name.
+    #[test]
+    fn the_longest_page_file_name_fits() {
+        let path = per_page_output_path(
+            Path::new("out"),
+            &"a".repeat(MAX_SUBJECT_LEN),
+            OutputFormat::Pdf,
+            ReportLevel::Executive,
+        );
+        let sidecar = default_screen_reader_json_output_path(&path);
+        assert_eq!(sidecar.file_name().unwrap().len(), 255);
     }
 
     #[test]
