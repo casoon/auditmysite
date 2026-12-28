@@ -38,6 +38,9 @@ and verification for each change is in the
 - **Journeys:** `heading_level_skip` reads the headings in document order; a heading nested deeper than a later one was put after it, which produced a skip that is not on the page (#1393).
 - **Journeys:** native `<details>` is judged by its content, not by the marker of its `<summary>`: `disclosure_state_without_content` no longer fires when the marker is hidden and does fire on a `<details>` without content (#1402).
 - **Journeys:** a button that opens a modal dialog is no longer reported as `disclosure_content_without_state`; the dialog takes the button out of the accessibility tree, and the trace says so (#1411).
+- **Journeys:** a non-modal dialog is reported as a focus trap only when neither Tab, Shift+Tab nor Escape leads out of it.
+- **Journeys:** tab lists with `aria-orientation="vertical"` are tested with ArrowDown instead of ArrowRight.
+- **Journeys:** forms stopped by the browser's own validation message are no longer reported as failing silently.
 - **Mobile:** `small_targets` measures what reacts to a tap: a link stretched over its card by `::before`/`::after` counts with that area (#1405), a radio button or checkbox with its label (#1413), and a control inside a visually hidden or collapsed container is not counted (#1398).
 - **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
 - **Rules:** `display/text-not-visible` no longer reports a figure that is hidden together with its section, such as a closed `<details>` or an inactive tab panel (#1410).
