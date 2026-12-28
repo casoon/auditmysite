@@ -2203,6 +2203,111 @@ async fn korrekter_modaler_dialog_erzeugt_keine_befunde() {
     );
 }
 
+/// Runs one journey on a fresh load of `fixture`, started from the control
+/// whose name is `trigger`.
+async fn run_named_journey(
+    manager: &BrowserManager,
+    url: &str,
+    trigger: &str,
+    kind: auditmysite::patterns::JourneyKind,
+) -> (
+    auditmysite::audit::normalized::JourneyTrace,
+    Vec<auditmysite::audit::normalized::InteractiveFindingKind>,
+) {
+    use auditmysite::a11y_journey::{form_error, modal_journey, tabs_journey};
+    use auditmysite::patterns::{JourneyCandidate, JourneyKind, PatternKind};
+
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, url)
+        .await
+        .expect("Navigation failed");
+    let tree = auditmysite::accessibility::extract_ax_tree(&page)
+        .await
+        .expect("AXTree extraction failed");
+    let candidate = JourneyCandidate {
+        pattern_kind: PatternKind::Modal,
+        trigger_backend_id: Some(
+            tree.iter()
+                .find(|n| {
+                    matches!(n.role.as_deref(), Some("button" | "tab"))
+                        && n.name.as_deref() == Some(trigger)
+                })
+                .and_then(|n| n.backend_dom_node_id)
+                .unwrap_or_else(|| panic!("no control named {trigger:?}")),
+        ),
+        controlled_backend_id: None,
+        confidence: 0.9,
+        required_journey: kind,
+    };
+    let (trace, findings) = match kind {
+        JourneyKind::ModalOpen => modal_journey::test(&page, &candidate, 0).await,
+        JourneyKind::TabsNavigate => tabs_journey::test(&page, &candidate, 0).await,
+        JourneyKind::FormErrorSubmit => form_error::test(&page, &candidate, 0).await,
+        other => panic!("{other:?} is not driven here"),
+    }
+    .expect("journey failed");
+    page.close().await.ok();
+    (trace, findings.into_iter().map(|f| f.kind).collect())
+}
+
+/// Runs every case and reports all deviations at once.
+async fn assert_journey_findings(
+    fixture: &str,
+    kind: auditmysite::patterns::JourneyKind,
+    cases: &[(
+        &str,
+        &[auditmysite::audit::normalized::InteractiveFindingKind],
+    )],
+) {
+    let (url, shutdown) = serve_fixture(fixture);
+    let manager = ci_browser().await;
+    let mut wrong = Vec::new();
+    for (trigger, expected) in cases {
+        let (trace, found) = run_named_journey(&manager, &url, trigger, kind).await;
+        if found != *expected {
+            wrong.push(format!(
+                "{trigger}: expected {expected:?}, found {found:?}\n{trace:#?}"
+            ));
+        }
+    }
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// WCAG 2.1.2 is about focus that cannot leave by keyboard. A non-modal dialog
+/// is a trap only when neither Tab, Shift+Tab nor Escape leads out; the APG
+/// lets it contain its tab sequence. A modal dialog has to hold the focus.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn dialog_journey_reports_a_trap_only_when_focus_cannot_leave() {
+    use auditmysite::audit::normalized::InteractiveFindingKind::{
+        FocusTrapBackgroundNotHidden, FocusTrapEscapeNotClosing, FocusTrapEscaped,
+    };
+    assert_journey_findings(
+        "dialog_focus_containment.html",
+        auditmysite::patterns::JourneyKind::ModalOpen,
+        &[
+            ("Open free", &[]),
+            ("Open contained", &[]),
+            ("Open one-way", &[]),
+            ("Open date", &[]),
+            ("Open last", &[]),
+            (
+                "Open trap",
+                &[FocusTrapEscapeNotClosing, FocusTrapBackgroundNotHidden],
+            ),
+            (
+                "Open single",
+                &[FocusTrapEscapeNotClosing, FocusTrapBackgroundNotHidden],
+            ),
+            ("Open stuck", &[FocusTrapEscapeNotClosing]),
+            ("Open leaky", &[FocusTrapEscaped]),
+        ],
+    )
+    .await;
+}
+
 /// Die Skip-Link-Journey prüft, ob der Fokus am Sprungziel ankommt — nicht nur,
 /// ob er `body` verlassen hat.
 ///

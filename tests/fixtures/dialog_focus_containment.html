@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialog focus containment</title></head>
+<body>
+<main>
+  <h1>Dialog focus containment</h1>
+
+  <!-- Non-modal, four controls, no focus handling: Tab walks through the
+       controls and leaves. Escape is not wired; nobody is held. -->
+  <button type="button" aria-haspopup="dialog" data-opens="free">Open free</button>
+  <div id="free" role="dialog" aria-label="Free" hidden>
+    <button type="button">One</button>
+    <a href="#two">Two</a>
+    <input aria-label="Three">
+    <button type="button">Four</button>
+  </div>
+
+  <!-- Non-modal that contains its tab sequence and closes on Escape: the APG
+       allows it, and Escape is a standard way out (WCAG 2.1.2). -->
+  <button type="button" aria-haspopup="dialog" data-opens="contained">Open contained</button>
+  <div id="contained" role="dialog" aria-label="Contained" data-wrap="both" data-escape hidden>
+    <button type="button">One</button>
+    <a href="#two">Two</a>
+    <input aria-label="Three">
+    <button type="button">Four</button>
+  </div>
+
+  <!-- Wraps on Tab only: Shift+Tab leaves. -->
+  <button type="button" aria-haspopup="dialog" data-opens="oneway">Open one-way</button>
+  <div id="oneway" role="dialog" aria-label="One-way" data-wrap="forward" hidden>
+    <button type="button">One</button>
+    <button type="button">Two</button>
+  </div>
+
+  <!-- Keyboard trap: neither Tab nor Shift+Tab leaves, Escape does nothing. -->
+  <button type="button" aria-haspopup="dialog" data-opens="trap">Open trap</button>
+  <div id="trap" role="dialog" aria-label="Trap" data-wrap="both" hidden>
+    <button type="button">One</button>
+    <a href="#two">Two</a>
+    <input aria-label="Three">
+    <button type="button">Four</button>
+  </div>
+
+  <!-- The same trap around a single control. -->
+  <button type="button" aria-haspopup="dialog" data-opens="single">Open single</button>
+  <div id="single" role="dialog" aria-label="Single" data-wrap="both" hidden>
+    <button type="button">Close</button>
+  </div>
+
+  <!-- A date field has several tab stops of its own: focus stays on the same
+       element for some Tabs and then leaves. -->
+  <button type="button" aria-haspopup="dialog" data-opens="date">Open date</button>
+  <div id="date" role="dialog" aria-label="Date" hidden>
+    <input type="date" aria-label="From">
+    <input type="date" aria-label="To">
+  </div>
+
+  <!-- Modal and holds the focus as it should, but Escape does nothing. -->
+  <button type="button" aria-haspopup="dialog" data-opens="stuck">Open stuck</button>
+  <div id="stuck" role="dialog" aria-modal="true" aria-label="Stuck" data-wrap="both" hidden>
+    <button type="button">One</button>
+    <button type="button">Two</button>
+  </div>
+
+  <!-- Says it is modal, does not hold the focus. Escape works from inside. -->
+  <button type="button" aria-haspopup="dialog" data-opens="leaky">Open leaky</button>
+  <div id="leaky" role="dialog" aria-modal="true" aria-label="Leaky" data-escape hidden>
+    <button type="button">One</button>
+    <button type="button">Two</button>
+  </div>
+
+  <!-- Last in the document: Tab leaves the page content altogether. -->
+  <button type="button" aria-haspopup="dialog" data-opens="last">Open last</button>
+  <div id="last" role="dialog" aria-label="Last" hidden>
+    <button type="button">Close</button>
+  </div>
+</main>
+<script>
+document.querySelectorAll('[data-opens]').forEach(function (trigger) {
+  var dialog = document.getElementById(trigger.dataset.opens);
+  var stops = dialog.querySelectorAll('button, a, input');
+  var first = stops[0];
+  var last = stops[stops.length - 1];
+  trigger.addEventListener('click', function () {
+    dialog.hidden = false;
+    first.focus();
+  });
+  dialog.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && dialog.hasAttribute('data-escape')) {
+      dialog.hidden = true;
+      trigger.focus();
+    }
+    if (e.key !== 'Tab' || !dialog.dataset.wrap) return;
+    if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    } else if (e.shiftKey && document.activeElement === first && dialog.dataset.wrap === 'both') {
+      e.preventDefault();
+      last.focus();
+    }
+  });
+});
+</script>
+</body>
+</html>
