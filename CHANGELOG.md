@@ -28,6 +28,11 @@ and verification for each change is in the
 ### Fixed
 
 - **Batch:** departments and sub-organizations in JSON-LD that share a phone number or address are no longer reported as one entity with conflicting names, and a conflict names each value once (#1399).
+- **Batch:** `--crawl` follows a start page that redirects to another host, gives up on a page after 15 seconds, and `-m` counts only pages that pass the path filters.
+- **Batch:** `--url-file` reads the first URL after a byte order mark and ends with an error naming the line for anything that is not an http(s) URL. Before, such lines were skipped silently.
+- **Batch:** a run without the SEO module no longer reports missing H1s, missing canonicals or orphan pages.
+- **Batch:** the sitemap diagnosis reads `noindex` from the robots and googlebot meta tags, not from any mention of the word on the page, and the check for noindex pages in the sitemap follows a sitemap index.
+- **Cache:** `--reuse-cache` no longer returns a result measured with another request mode, image setting or stability budget, and keeps budget findings.
 - **Batch:** sitemaps are read by an XML parser: `&amp;` in a URL is decoded, namespace prefixes are accepted, and malformed or truncated XML is an error instead of a partial URL list (#1408).
 - **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
 - **Contrast:** text over a gradient is judged by the part of the gradient it lies on instead of by all its colours; only text that crosses from a passing to a failing part stays `contrast/text-undetermined`. A gradient clipped to the text (`background-clip: text`) is no longer taken for the surface behind it: opaque text is measured against what lies behind, and transparent text with the colours of the gradient (#1420).
