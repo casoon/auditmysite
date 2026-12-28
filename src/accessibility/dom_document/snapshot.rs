@@ -76,6 +76,11 @@ pub(super) struct LayoutStyle {
     pub(super) finite_animation_s: Option<f64>,
     /// Siehe [`Rendering::color_pairs`]; aus [`color_pairs`].
     pub(super) color_pairs: Option<ColorPairs>,
+    /// The boxes of the element's own text, where the pixels behind it say
+    /// which part of a gradient it lies on (`narrow_pairs`). Empty when a
+    /// background is clipped to the text: it paints the glyphs, so the
+    /// screenshot without the text ink still shows them.
+    pub(super) text_boxes: Vec<Rect>,
     /// `position: fixed` oder `sticky` (für `visual_boxes`).
     pub(super) fixed_or_sticky: bool,
     /// `overflow-x` oder `-y` ist `hidden`, `clip` — nicht `auto`/`scroll`
@@ -122,6 +127,7 @@ pub(super) const SNAPSHOT_STYLES: &[&str] = &[
     "pointer-events",
     "text-shadow",
     "fill",
+    "background-clip",
 ];
 
 /// Die Werte eines Layout-Objekts in der Reihenfolge von [`SNAPSHOT_STYLES`].
@@ -269,6 +275,39 @@ fn composite(top: Color, below: Color) -> Color {
     }
 }
 
+/// Whether an element's background is clipped to its text
+/// (`background-clip: text`): then it fills the glyphs and is no surface
+/// behind them (#1420).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TextClip {
+    No,
+    All,
+    /// Some layers on the text, some on the box: both lie behind the glyphs.
+    Mixed,
+}
+
+fn text_clip(values: &SnapshotValues) -> TextClip {
+    let clips = values.get("background-clip").unwrap_or_default();
+    let on_text = clips.split(',').filter(|c| c.trim() == "text").count();
+    if on_text == 0 {
+        TextClip::No
+    } else if on_text == clips.split(',').count() {
+        TextClip::All
+    } else {
+        TextClip::Mixed
+    }
+}
+
+/// Whether `i` or an ancestor has a background clipped to the text.
+fn fills_text(i: usize, values: &[Option<SnapshotValues>], parents: &[i64]) -> bool {
+    let up = |k: &usize| parents.get(*k).and_then(|p| usize::try_from(*p).ok());
+    std::iter::successors(Some(i), up).any(|k| {
+        values[k]
+            .as_ref()
+            .is_some_and(|v| text_clip(v) != TextClip::No)
+    })
+}
+
 /// Die Farbe, die hinter dem Inhalt des Knotens `i` liegt: die eigene
 /// Hintergrundfarbe, durchscheinend über die der Vorfahren gelegt, zuunterst
 /// die weiße Leinwand. `None`, sobald auf dem Weg ein Hintergrundbild oder ein
@@ -295,6 +334,8 @@ fn backdrop(
         // Ohne eigenen Kasten (`display: contents`, das Dokument) scheint
         // durch, was darunter liegt.
         None => below,
+        Some(v) if text_clip(v) == TextClip::All => below,
+        Some(v) if text_clip(v) == TextClip::Mixed => None,
         Some(v) if v.get("background-image").is_some_and(|img| img != "none") => None,
         Some(v) => match v.get("background-color").and_then(parse_color) {
             Some(c) if c.a == 255 => Some(c),
@@ -312,29 +353,75 @@ fn backdrop(
 /// [`style_cascade::compose_color_pairs`] wie in barrierlab-cli. `None`,
 /// wenn nichts davon im Spiel ist oder ein Hintergrundbild kein reiner
 /// Verlauf ist -- dann gelten Hintergrundfarbe oder Abtastung.
+///
+/// A background clipped to the text (`background-clip: text`) is no layer
+/// behind it. Where the text itself is transparent, it is the colour of the
+/// glyphs: each stop of the gradient and each middle between two stops is
+/// paired with what lies behind (#1420), as `style-cascade` does.
 pub(super) fn color_pairs(
     i: usize,
     values: &[Option<SnapshotValues>],
     text: Option<&SnapshotValues>,
     parents: &[i64],
 ) -> Option<ColorPairs> {
-    let mut layers = Vec::new();
+    let undetermined = Some(ColorPairs::default());
+    let paint = text
+        .and_then(|t| t.get("-webkit-text-fill-color").or_else(|| t.get("color")))
+        .and_then(parse_color);
+    // A translucent text lets the fill through, a transparent one is the fill.
+    let shows_fill = paint.is_some_and(|c| c.a < 255);
+    let mut layers: Vec<style_cascade::PaintLayer> = Vec::new();
+    // The one element whose background fills the text.
+    let mut filling: Option<&SnapshotValues> = None;
+    // Whether the text from `i` outwards is still part of the same line flow:
+    // only that text takes the fill of an ancestor.
+    let mut in_line = true;
     let mut at = Some(i);
     while let Some(k) = at {
         if let Some(v) = &values[k] {
-            let gradient = match v.get("background-image") {
-                Some(img) if img != "none" => Some(style_cascade::gradient_stops(img, false)?),
-                _ => None,
-            };
             let opacity = v
                 .get("opacity")
                 .and_then(|o| o.trim().parse::<f64>().ok())
                 .map_or(1.0, |o| o.clamp(0.0, 1.0));
-            layers.push(style_cascade::PaintLayer {
-                background_color: v.get("background-color").and_then(parse_color),
-                gradient,
-                opacity,
-            });
+            match text_clip(v) {
+                TextClip::Mixed => return undetermined,
+                TextClip::All => {
+                    let painted_between = layers.iter().any(|l| {
+                        l.gradient.is_some() || l.background_color.is_some_and(|c| c.a > 0)
+                    });
+                    if shows_fill && (filling.is_some() || !in_line || painted_between) {
+                        return undetermined;
+                    }
+                    filling = Some(v);
+                    layers.push(style_cascade::PaintLayer {
+                        background_color: None,
+                        gradient: None,
+                        opacity,
+                    });
+                }
+                TextClip::No => {
+                    let gradient = match v.get("background-image") {
+                        Some(img) if img != "none" => {
+                            match style_cascade::gradient_stops(img, false) {
+                                Some(stops) => Some(stops),
+                                // The sample of the pixels would show the
+                                // filled glyphs, not what lies behind them.
+                                None if filling.is_some() && !layers.iter().any(is_opaque) => {
+                                    return undetermined
+                                }
+                                None => return None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    layers.push(style_cascade::PaintLayer {
+                        background_color: v.get("background-color").and_then(parse_color),
+                        gradient,
+                        opacity,
+                    });
+                }
+            }
+            in_line &= v.get("display") == Some("inline") && v.get("position") == Some("static");
         }
         at = parents.get(k).and_then(|p| usize::try_from(*p).ok());
     }
@@ -344,7 +431,61 @@ pub(super) fn color_pairs(
         (Some(shadow), Some(c)) => style_cascade::shadow_colors(shadow, c, false),
         (Some(shadow), None) => (shadow.trim() == "none").then(Vec::new),
     };
-    style_cascade::compose_color_pairs(color, &layers, Some(WHITE), halo)
+    let Some(filling) = filling.filter(|_| shows_fill) else {
+        return style_cascade::compose_color_pairs(color, &layers, Some(WHITE), halo);
+    };
+    let fill = paint.filter(|c| c.a == 0).and_then(|_| text_fill(filling));
+    let Some(fill) = fill else {
+        return undetermined;
+    };
+    let mut all = ColorPairs::default();
+    for color in fill {
+        let composed =
+            style_cascade::compose_color_pairs(Some(color), &layers, Some(WHITE), halo.clone());
+        match composed {
+            Some(p) if p.pairs.is_empty() => return undetermined,
+            Some(p) => {
+                all.pairs.extend(p.pairs);
+                all.halo = p.halo;
+                all.opacity = p.opacity;
+            }
+            // Plain colours behind the text.
+            None => {
+                let ground = layers
+                    .iter()
+                    .rev()
+                    .filter_map(|l| l.background_color)
+                    .fold(WHITE, |below, c| composite(c, below));
+                all.pairs.push((color, ground));
+            }
+        }
+    }
+    Some(all)
+}
+
+fn is_opaque(layer: &style_cascade::PaintLayer) -> bool {
+    layer.background_color.is_some_and(|c| c.a == 255)
+}
+
+/// The colours of glyphs filled by the background of `values`: every stop of
+/// its gradient and the middles between them, or its plain colour. `None` for
+/// an image or a colour that lets something through.
+fn text_fill(values: &SnapshotValues) -> Option<Vec<Color>> {
+    let stops = match values.get("background-image") {
+        Some(img) if img != "none" => style_cascade::gradient_stops(img, false)?,
+        _ => vec![values.get("background-color").and_then(parse_color)?],
+    };
+    if stops.iter().any(|c| c.a != 255) {
+        return None;
+    }
+    let middle = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
+    let middles = stops.windows(2).map(|w| Color {
+        r: middle(w[0].r, w[1].r),
+        g: middle(w[0].g, w[1].g),
+        b: middle(w[0].b, w[1].b),
+        a: 255,
+    });
+    Some(stops.iter().copied().chain(middles).collect())
 }
 
 /// Ob sich zwei Rechtecke mit Fläche überschneiden; bloßes Berühren zählt
@@ -947,6 +1088,7 @@ impl LayoutStyles {
             let mut pending = vec![false; backend.len()];
             let mut first_text: Vec<Option<usize>> = vec![None; backend.len()];
             let mut own_text = vec![false; backend.len()];
+            let mut text_boxes: Vec<Vec<Rect>> = vec![Vec::new(); backend.len()];
             for (i, id) in backend.iter().enumerate() {
                 let Some(parent) = parents.get(i).and_then(|p| usize::try_from(*p).ok()) else {
                     continue;
@@ -964,6 +1106,7 @@ impl LayoutStyles {
                 let blank = text.is_some_and(|t| t.trim().is_empty());
                 if text.is_some_and(|t| !t.trim().is_empty()) {
                     own_text[parent] = true;
+                    text_boxes[parent].extend(bounds[i]);
                 }
                 if blank {
                     pending[parent] = true;
@@ -1059,6 +1202,11 @@ impl LayoutStyles {
                         layout,
                         finite_animation_s: element_values[i].as_ref().map(finite_animation_s),
                         color_pairs: pairs,
+                        text_boxes: if fills_text(i, &element_values, parents) {
+                            Vec::new()
+                        } else {
+                            std::mem::take(&mut text_boxes[i])
+                        },
                         fixed_or_sticky: element_values[i]
                             .as_ref()
                             .is_some_and(|v| matches!(v.get("position"), Some("fixed" | "sticky"))),

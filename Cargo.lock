@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "a11y-corpus"
 version = "0.0.0"
-source = "git+https://github.com/casoon/barrierlab?rev=fcb04e6e44b435f17024bff2b600dc0fea9612e6#fcb04e6e44b435f17024bff2b600dc0fea9612e6"
+source = "git+https://github.com/casoon/barrierlab?rev=72897bf0aab4d6666c614fe2b49502dc1cc253be#72897bf0aab4d6666c614fe2b49502dc1cc253be"
 dependencies = [
  "include_dir",
  "serde",
