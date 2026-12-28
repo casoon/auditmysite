@@ -57,6 +57,7 @@ pub use types::{
 
 // Legacy API (still used by main.rs and manager.rs)
 pub use detection::{detect_chrome, find_chrome, ChromeInfo};
+pub(crate) use manager::document_url;
 pub use manager::{
     validate_accept_language, BrowserManager, BrowserOptions, MetaRefresh, MetaRefreshOutcome,
     SessionPolicy, DEFAULT_ACCEPT_LANGUAGE,
