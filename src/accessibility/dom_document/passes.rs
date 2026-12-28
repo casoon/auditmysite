@@ -448,8 +448,17 @@ const STYLESHEETS_JS: &str = include_str!("../js/stylesheets.js");
 
 /// Holt und parst die Stylesheets der Seite für die geteilten Regeln über
 /// Stylesheets (`a11y_rules::run_stylesheets`).
+///
+/// `Stylesheet::source` names the sheet for the reader. The positions in it
+/// count in the text the browser wrote and are dropped from the evidence
+/// (`wcag::shared::sheet_evidence`, #1419).
 pub async fn fetch_stylesheets(page: &Page) -> Result<Vec<stylesheet_parse::Stylesheet>> {
-    let texts: Vec<String> = page
+    #[derive(serde::Deserialize)]
+    struct Sheet {
+        source: String,
+        css: String,
+    }
+    let sheets: Vec<Sheet> = page
         .evaluate(STYLESHEETS_JS)
         .await
         .map_err(|e| AuditError::AXTreeExtractionFailed {
@@ -459,8 +468,12 @@ pub async fn fetch_stylesheets(page: &Page) -> Result<Vec<stylesheet_parse::Styl
         .map_err(|e| AuditError::AXTreeExtractionFailed {
             reason: format!("document.styleSheets ohne Wert: {e}"),
         })?;
-    Ok(texts
-        .iter()
-        .map(|css| stylesheet_parse::parse_stylesheet(css))
+    Ok(sheets
+        .into_iter()
+        .map(|sheet| {
+            let mut parsed = stylesheet_parse::parse_stylesheet(&sheet.css);
+            parsed.source = Some(sheet.source);
+            parsed
+        })
         .collect())
 }
