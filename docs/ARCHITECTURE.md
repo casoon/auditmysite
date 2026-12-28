@@ -80,8 +80,8 @@ src/
 │   ├── mod.rs
 │   ├── extractor.rs     # CDP AXTree extraction
 │   ├── tree.rs          # AXNode, AXTree structures
-│   ├── enrichment.rs    # AXNode enrichment (roles, computed properties)
-│   ├── code_gen.rs      # Selector/snippet generation for findings
+│   ├── enrichment.rs    # Enrichment of the violations from the live DOM (selector, DOM path, excerpt, `suggested_code`); an unloaded lazy image is a review
+│   ├── code_gen.rs      # `suggested_code` of a finding: `CODE_FIXES`, one row per taxonomy rule id with a code fix
 │   ├── element_capture.rs # CDP screenshot capture + element highlighting for evidence
 │   ├── dom_document/    # CDP DOM as an `a11y-dom` document for the shared rules
 │   │   ├── mod.rs       # `CdpDocument` (Document + Semantics from Chrome's native AX values), fetch API, `DomCapture`

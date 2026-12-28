@@ -4022,3 +4022,71 @@ async fn probes_read_html_values_without_regard_to_case() {
     page.close().await.unwrap();
     fixture.stop();
 }
+
+/// Findings of the shared rules carry their selector from the start. Their
+/// code fix is made from the element all the same, and a lazy-load placeholder
+/// without `alt` is a review, while an image that is loaded, also by the lazy
+/// script, stays a violation.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn shared_rule_findings_get_their_code_fix_and_the_lazy_load_grading() {
+    let fixture = common::fixture_server::serve_html(
+        r##"<!doctype html><html lang="en"><head><title>Code fixes of shared rules</title></head>
+<body><main><h1>Code fixes</h1>
+<img class="plain" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<img class="lazyload" data-src="/later.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<img class="lazyloaded" data-src="/now.png" src="/now.png" width="40" height="40">
+<svg role="img" width="20" height="20"><use href="#x"></use></svg>
+<button type="button" aria-label=""></button>
+<p role="buton">Text</p>
+</main></body></html>"##
+            .into(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &fixture.url)
+        .await
+        .expect("Navigation failed");
+    let (report, _) = audit_page(&page, &fixture.url, &default_config(), &manager)
+        .await
+        .expect("Audit failed");
+    let results = &report.accessibility.wcag_results;
+    let of = |rule_id: &str, selector: &str| {
+        results
+            .violations
+            .iter()
+            .find(|v| {
+                v.rule_id.as_deref() == Some(rule_id) && v.selector.as_deref() == Some(selector)
+            })
+            .map(|v| v.suggested_code.clone())
+    };
+
+    for selector in ["img.plain", "img.lazyloaded"] {
+        let code = of("images/alt-missing", selector)
+            .unwrap_or_else(|| panic!("{selector} is no violation"));
+        assert!(
+            code.as_deref()
+                .is_some_and(|c| c.starts_with(r#"<img alt="Image description" "#)),
+            "{selector}: {code:?}"
+        );
+    }
+    assert_eq!(of("images/alt-missing", "img.lazyload"), None);
+    assert!(results.warnings.iter().any(|w| {
+        w.rule_id.as_deref() == Some("images/alt-missing")
+            && w.selector.as_deref() == Some("img.lazyload")
+    }));
+    // `role="img"` says that the graphic means something: a sprite icon with it
+    // stays a violation.
+    assert!(of("svg/name-missing", "svg")
+        .expect("the svg is a violation")
+        .is_some());
+    assert_eq!(
+        of("buttons/name-missing", "button"),
+        Some(Some(
+            r#"<button aria-label="What the button does" type="button"></button>"#.to_string()
+        ))
+    );
+    assert_eq!(of("aria/role-invalid", "p"), Some(None));
+    fixture.stop();
+}

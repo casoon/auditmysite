@@ -1124,7 +1124,7 @@ fn shared_rule(id: &str) -> Option<&'static SharedRule> {
 
 /// Ein kurzer, im Devtools-Suchfeld benutzbarer Selektor für ein Element.
 ///
-/// Wird gesetzt, damit `enrich_violations_with_page` den Befund überspringt:
+/// Wird gesetzt, damit `enrich_violations_with_page` den Fundort übernimmt:
 /// Die Anreicherung schlägt sonst über die AXTree-Knotenkennung nach, und ein
 /// Element, das im Accessibility-Tree gar nicht vorkommt (ignoriert,
 /// präsentational), würde dort als „Geisterelement" zu einer Warnung
