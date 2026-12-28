@@ -103,7 +103,7 @@ async fn run_single(
         match cached_report(url, &expected_signature)? {
             Ok(report) => {
                 if !args.quiet {
-                    println!(
+                    eprintln!(
                         "{} {}",
                         "Cache hit:".green().bold(),
                         "replaying the stored snapshot".dimmed()
@@ -113,7 +113,7 @@ async fn run_single(
             }
             Err(CacheMiss::Absent) => {}
             Err(reason) if !args.quiet => {
-                println!(
+                eprintln!(
                     "{} {}",
                     "Cache skipped:".yellow().bold(),
                     format!("{reason} — running a fresh audit").dimmed()
@@ -143,18 +143,18 @@ async fn run_single(
     };
 
     if !args.quiet {
-        println!("{}", "Starting browser...".dimmed());
+        eprintln!("{}", "Starting browser...".dimmed());
     }
     let browser = BrowserManager::with_options(browser_options).await?;
 
     if !args.quiet {
-        println!(
+        eprintln!(
             "{} Chrome {} ({})",
             "Found:".green().bold(),
             browser.chrome_version().unwrap_or("unknown version"),
             browser.chrome_path().display()
         );
-        println!("{} {}", "Auditing:".cyan().bold(), url);
+        eprintln!("{} {}", "Auditing:".cyan().bold(), url);
     }
 
     let pipeline_config = PipelineConfig::from(args);
@@ -182,7 +182,7 @@ async fn run_single(
                     .iter()
                     .filter(|v| v.severity == BudgetSeverity::Warning)
                     .count();
-                println!(
+                eprintln!(
                     "{} {}{}: {} Error{}, {} Warning{}",
                     "Budget:".yellow().bold(),
                     report.experience.budget_violations.len(),

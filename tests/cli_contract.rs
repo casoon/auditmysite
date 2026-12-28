@@ -72,6 +72,23 @@ fn an_unknown_format_is_refused() {
     assert_refused(&["--format", "nope", "https://example.com"]);
 }
 
+/// Status lines belong on stderr: with `-f json` stdout is the report alone.
+/// The missing browser ends this run after its first status lines.
+#[test]
+fn status_lines_leave_stdout_to_the_report() {
+    let out = run(&[
+        "http://127.0.0.1:9/page",
+        "-f",
+        "json",
+        "--browser-path",
+        "/no/such/browser",
+    ]);
+    assert_eq!(code(&out), 3);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(stdout, "");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Checking: http://127.0.0.1:9/page"));
+}
+
 #[test]
 fn an_unknown_flag_is_refused() {
     assert_refused(&["--no-such-flag", "https://example.com"]);

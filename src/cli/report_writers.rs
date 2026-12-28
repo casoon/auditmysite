@@ -140,7 +140,7 @@ fn output_single_report_with(
                     reason: format!("snapshot export failed: {e}"),
                 })?;
                 if !args.quiet {
-                    println!("Snapshot YAML written to {}", snap_path.display());
+                    eprintln!("Snapshot YAML written to {}", snap_path.display());
                 }
             }
         }
@@ -284,7 +284,7 @@ pub(crate) fn output_screen_reader_sidecar(
     let path = default_screen_reader_json_output_path(&primary_output_path);
     export_sr_audit(sr_audit, &path)?;
     if !args.quiet {
-        println!(
+        eprintln!(
             "{} Screen-reader JSON report saved to {}",
             "Done:".green().bold(),
             path.display()
