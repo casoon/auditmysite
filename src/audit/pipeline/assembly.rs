@@ -6,7 +6,7 @@ use tracing::warn;
 
 use super::{Module, PipelineConfig, SnapshotData};
 use crate::audit::catalog::AuditCatalog;
-use crate::audit::report::AuditReport;
+use crate::audit::report::{AuditReport, PerformanceResults};
 use crate::browser::ThrottleProfile;
 use crate::seo::HtmlValidationKind;
 use crate::wcag::{self, Violation, WcagResults};
@@ -43,6 +43,69 @@ pub(super) fn compute_viewport_site_quality(acc: f32, modules: &[(&str, Option<u
         }
     }
     (weighted / total).round() as u32
+}
+
+/// Whether `module` lost a scoring collection in `runs`.
+fn scoring_gap(runs: &[crate::audit::ModuleRun], module: &str) -> bool {
+    runs.iter()
+        .filter(|run| run.module == module)
+        .flat_map(|run| &run.subchecks)
+        .any(crate::audit::SubcheckRun::is_scoring_gap)
+}
+
+/// The performance score a viewport blend may use. No Web Vitals measured: a 0
+/// there is no result (#QA-023) — drop it from the blend as `module_scores`
+/// drops it from the site-quality score. A module that lost a scoring
+/// collection is partial and drops out the same way (#777).
+pub(super) fn measured_performance_score(
+    performance: Option<&PerformanceResults>,
+    runs: &[crate::audit::ModuleRun],
+) -> Option<u32> {
+    performance
+        .filter(|p| p.score.has_core_metrics() && !scoring_gap(runs, "performance"))
+        .map(|p| p.score.overall)
+}
+
+/// The HTML-conformance score a viewport blend may use: an unchecked run
+/// (`checked: false`, score 100 by contract) is no measurement and stays out
+/// of the denominator, as in `module_scores` (#767).
+pub(super) fn measured_html_conform_score(
+    html: Option<&crate::html_conform::HtmlConformAnalysis>,
+) -> Option<u32> {
+    html.filter(|h| h.checked).map(|h| h.score)
+}
+
+/// `viewport_scores.mobile.site_quality`, for the mobile pass and again once
+/// the LhMobile measurement has replaced its performance. `capped_accessibility`
+/// is the pass's score with its own cap applied, not the shown one (#1242).
+pub(super) fn mobile_site_quality(
+    capped_accessibility: f32,
+    performance: Option<&PerformanceResults>,
+    seo: Option<&crate::seo::SeoAnalysis>,
+    mobile: Option<&crate::mobile::MobileFriendliness>,
+    html_conform: Option<&crate::html_conform::HtmlConformAnalysis>,
+    runs: &[crate::audit::ModuleRun],
+) -> u32 {
+    compute_viewport_site_quality(
+        capped_accessibility,
+        &[
+            ("Performance", measured_performance_score(performance, runs)),
+            (
+                "SEO",
+                seo.filter(|_| !scoring_gap(runs, "seo")).map(|s| s.score),
+            ),
+            (
+                "Mobile",
+                mobile
+                    .filter(|_| !scoring_gap(runs, "mobile"))
+                    .map(|m| m.score),
+            ),
+            (
+                "HTML Conformance",
+                measured_html_conform_score(html_conform),
+            ),
+        ],
+    )
 }
 
 // ── WCAG deduplication ────────────────────────────────────────────────────────

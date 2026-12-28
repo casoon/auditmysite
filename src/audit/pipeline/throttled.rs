@@ -5,12 +5,11 @@
 use chromiumoxide::Page;
 use tracing::{info, warn};
 
-use super::assembly::{
-    compute_viewport_site_quality, update_audit_quality, viewport_weighted_site_quality,
-};
+use super::assembly::{mobile_site_quality, update_audit_quality, viewport_weighted_site_quality};
 use super::{set_viewport, PipelineConfig};
 use crate::audit::module::Viewport;
 use crate::audit::report::{AuditReport, PerformanceResults};
+use crate::audit::scoring::AccessibilityScorer;
 use crate::browser::{throttle, BrowserManager, ThrottleProfile};
 use crate::interaction::stability::settle;
 use crate::performance::prepare_vitals_collection;
@@ -402,24 +401,29 @@ pub(super) fn apply_canonical_perf(report: &mut AuditReport, canonical: Canonica
     }
 
     let new_perf = report.performance.as_ref().map(|p| p.score.overall);
-    let perf_input = report
-        .performance
-        .as_ref()
-        .filter(|p| p.score.metrics_available > 0)
-        .map(|p| p.score.overall);
-    let mobile_seo = report.discoverability.seo.as_ref().map(|s| s.score);
-    let mobile_mf = report.experience.mobile.as_ref().map(|m| m.score);
-    let mobile_hc = super::measured_html_conform_score(report.html_conform.as_ref());
-    if let Some(ref mut vps) = report.viewport_scores {
+    if let (Some(vps), Some(dual)) = (&mut report.viewport_scores, &report.dual_viewport) {
         vps.mobile.performance = new_perf;
-        let mobile_site_quality = compute_viewport_site_quality(
-            vps.mobile.accessibility as f32,
-            &[
-                ("Performance", perf_input),
-                ("SEO", mobile_seo),
-                ("Mobile", mobile_mf),
-                ("HTML Conformance", mobile_hc),
-            ],
+        let (_, capped_accessibility) = AccessibilityScorer::viewport_capped_scores(
+            &dual
+                .desktop
+                .wcag_results
+                .violations
+                .iter()
+                .collect::<Vec<_>>(),
+            &dual
+                .mobile
+                .wcag_results
+                .violations
+                .iter()
+                .collect::<Vec<_>>(),
+        );
+        let mobile_site_quality = mobile_site_quality(
+            capped_accessibility,
+            report.performance.as_ref(),
+            report.discoverability.seo.as_ref(),
+            report.experience.mobile.as_ref(),
+            report.html_conform.as_ref(),
+            &dual.mobile.module_runs,
         );
         let desktop_site_quality = vps.desktop.site_quality;
         vps.mobile.site_quality = mobile_site_quality;
@@ -431,8 +435,146 @@ pub(super) fn apply_canonical_perf(report: &mut AuditReport, canonical: Canonica
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audit::pipeline::assembly::compute_viewport_site_quality;
     use crate::audit::MeasurementStability;
     use crate::performance::{calculate_performance_score, VitalMetric, WebVitals};
+
+    /// A dual-viewport report whose mobile pass measured SEO 40 and found
+    /// `mobile`; the desktop pass is clean.
+    fn dual_viewport_report(mobile: &[crate::wcag::Violation]) -> AuditReport {
+        use crate::audit::report::{
+            DualViewportResults, ViewportAuditData, ViewportScoreSet, ViewportScores,
+        };
+        use crate::wcag::WcagResults;
+
+        let pass = |violations: &[crate::wcag::Violation]| ViewportAuditData {
+            wcag_results: WcagResults {
+                violations: violations.to_vec(),
+                ..WcagResults::new()
+            },
+            accessibility_score: 100.0,
+            performance: None,
+            seo: None,
+            mobile: None,
+            #[cfg(feature = "experimental")]
+            ux: None,
+            #[cfg(feature = "experimental")]
+            journey: None,
+            screenshot: None,
+            module_runs: vec![crate::audit::ModuleRun {
+                module: "seo".to_string(),
+                status: crate::audit::ExecutionStatus::Completed,
+                ..Default::default()
+            }],
+        };
+        let scores = |accessibility| ViewportScoreSet {
+            accessibility,
+            performance: None,
+            site_quality: 100,
+        };
+        let mut report = AuditReport::new(
+            "https://example.com".to_string(),
+            crate::wcag::WcagLevel::AA,
+            WcagResults::new(),
+            1,
+        )
+        .with_seo(crate::seo::SeoAnalysis {
+            score: 40,
+            ..Default::default()
+        });
+        let refs: Vec<_> = mobile.iter().collect();
+        let (_, displayed) = AccessibilityScorer::viewport_scores(&[], &refs);
+        report.viewport_scores = Some(ViewportScores {
+            desktop: scores(100),
+            mobile: scores(AccessibilityScorer::displayed_score(displayed)),
+            weighted_site_quality: 100,
+        });
+        let mut mobile_pass = pass(mobile);
+        mobile_pass.seo = report.discoverability.seo.clone();
+        report.dual_viewport = Some(DualViewportResults {
+            desktop: pass(&[]),
+            mobile: mobile_pass,
+        });
+        report
+    }
+
+    fn canonical() -> CanonicalPerf {
+        let ProfileSample { vitals, score, .. } = sample(2000.0, 100.0, true);
+        CanonicalPerf {
+            vitals,
+            score,
+            runs: 1,
+            stability: MeasurementStability::SingleRun,
+        }
+    }
+
+    /// The mobile site quality after the LhMobile measurement starts from the
+    /// capped accessibility score, as it does in the viewport pass: a critical
+    /// finding does not read as clean there.
+    #[test]
+    fn a_critical_finding_bounds_the_mobile_site_quality_after_the_throttled_pass() {
+        let critical = [crate::wcag::Violation::new(
+            "4.1.2",
+            "Button name",
+            crate::wcag::WcagLevel::A,
+            crate::wcag::Severity::Critical,
+            "msg",
+            "node-1",
+        )
+        .with_rule_id("buttons/name-missing")];
+        let performance = canonical().score.overall;
+
+        let mut report = dual_viewport_report(&critical);
+        apply_canonical_perf(&mut report, canonical());
+        let scores = report.viewport_scores.as_ref().unwrap();
+        let expected = compute_viewport_site_quality(
+            AccessibilityScorer::viewport_capped_scores(&[], &critical.iter().collect::<Vec<_>>())
+                .1,
+            &[("Performance", Some(performance)), ("SEO", Some(40))],
+        );
+        assert!(
+            scores.mobile.accessibility > 49,
+            "the shown viewport score stays before the cap"
+        );
+        assert_eq!(scores.mobile.site_quality, expected);
+        assert_eq!(
+            scores.weighted_site_quality,
+            viewport_weighted_site_quality(expected, 100)
+        );
+
+        let mut clean = dual_viewport_report(&[]);
+        apply_canonical_perf(&mut clean, canonical());
+        assert_eq!(
+            clean.viewport_scores.unwrap().mobile.site_quality,
+            compute_viewport_site_quality(
+                100.0,
+                &[("Performance", Some(performance)), ("SEO", Some(40))]
+            )
+        );
+    }
+
+    /// A module that lost a scoring collection stays out of the mobile site
+    /// quality after the throttled pass, as it does before it.
+    #[test]
+    fn a_module_with_a_scoring_gap_stays_out_after_the_throttled_pass() {
+        let mut report = dual_viewport_report(&[]);
+        let runs = &mut report.dual_viewport.as_mut().unwrap().mobile.module_runs;
+        runs[0].subchecks.push(crate::audit::SubcheckRun {
+            subcheck: "seo.meta_tags".to_string(),
+            status: crate::audit::ExecutionStatus::Failed,
+            state: Some(crate::audit::collection::CollectionState::Failed),
+            scoring: true,
+            ..Default::default()
+        });
+        apply_canonical_perf(&mut report, canonical());
+        assert_eq!(
+            report.viewport_scores.unwrap().mobile.site_quality,
+            compute_viewport_site_quality(
+                100.0,
+                &[("Performance", Some(canonical().score.overall))]
+            )
+        );
+    }
 
     fn sample(lcp: f64, tbt: f64, complete: bool) -> ProfileSample {
         let vitals = WebVitals {

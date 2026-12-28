@@ -35,8 +35,9 @@ pub(crate) use self::assembly::audit_scope_from_config;
 pub(crate) use self::assembly::shared_page_rule_refs;
 use self::assembly::{
     aggregate_report, compute_viewport_site_quality, consolidate_module_runs,
-    drop_single_viewport_redundant_roles, ensure_requested_module_runs, merge_wcag_violations,
-    update_audit_quality, viewport_weighted_site_quality,
+    drop_single_viewport_redundant_roles, ensure_requested_module_runs, measured_performance_score,
+    merge_wcag_violations, mobile_site_quality, update_audit_quality,
+    viewport_weighted_site_quality,
 };
 pub use self::config::PipelineConfig;
 pub(crate) use self::config::DEFAULT_PERF_RUNS;
@@ -569,43 +570,17 @@ pub async fn audit_page(
 
     let desktop_perf_score = desktop_snap.performance.as_ref().map(|p| p.score.overall);
     let mobile_perf_score = mobile_snap.performance.as_ref().map(|p| p.score.overall);
-    // No Web Vitals measured: a 0 here is no result (#QA-023) — drop it from
-    // the blend as `module_scores` drops it from the site-quality score.
-    // A module that lost a scoring collection is partial and drops out the
-    // same way (#777).
-    let measured = |p: &crate::audit::PerformanceResults| p.score.has_core_metrics();
-    let desktop_perf_input = desktop_snap
-        .performance
-        .as_ref()
-        .filter(|p| measured(p) && !desktop_snap.scoring_gap("performance"))
-        .map(|p| p.score.overall);
-    let mobile_perf_input = mobile_snap
-        .performance
-        .as_ref()
-        .filter(|p| measured(p) && !mobile_snap.scoring_gap("performance"))
-        .map(|p| p.score.overall);
-    let mobile_seo_score = mobile_snap
-        .seo
-        .as_ref()
-        .filter(|_| !mobile_snap.scoring_gap("seo"))
-        .map(|s| s.score);
-    let mobile_mf_score = mobile_snap
-        .mobile
-        .as_ref()
-        .filter(|_| !mobile_snap.scoring_gap("mobile"))
-        .map(|m| m.score);
-    let mobile_hc_score = measured_html_conform_score(mobile_snap.html_conform.as_ref());
-
+    let desktop_perf_input =
+        measured_performance_score(desktop_snap.performance.as_ref(), &desktop_snap.module_runs);
     let desktop_site_quality =
         compute_viewport_site_quality(desktop_acc_capped, &[("Performance", desktop_perf_input)]);
-    let mobile_site_quality = compute_viewport_site_quality(
+    let mobile_site_quality = mobile_site_quality(
         mobile_acc_capped,
-        &[
-            ("Performance", mobile_perf_input),
-            ("SEO", mobile_seo_score),
-            ("Mobile", mobile_mf_score),
-            ("HTML Conformance", mobile_hc_score),
-        ],
+        mobile_snap.performance.as_ref(),
+        mobile_snap.seo.as_ref(),
+        mobile_snap.mobile.as_ref(),
+        mobile_snap.html_conform.as_ref(),
+        &mobile_snap.module_runs,
     );
     let weighted_site_quality =
         viewport_weighted_site_quality(mobile_site_quality, desktop_site_quality);
@@ -982,15 +957,6 @@ pub async fn audit_page(
     // persisting here would cache a pre-canonical report that differs from a
     // fresh render (#404). The caller persists once the report is final.
     Ok((report, primary_snap))
-}
-
-/// The HTML-conformance score a viewport blend may use: an unchecked run
-/// (`checked: false`, score 100 by contract) is no measurement and stays out
-/// of the denominator, as in `module_scores` (#767).
-pub(super) fn measured_html_conform_score(
-    html: Option<&crate::html_conform::HtmlConformAnalysis>,
-) -> Option<u32> {
-    html.filter(|h| h.checked).map(|h| h.score)
 }
 
 /// Leave the page the journeys interacted with.
