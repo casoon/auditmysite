@@ -39,7 +39,7 @@ enum NodeRef {
 /// and its excerpt.
 ///
 /// Every violation whose rule has one gets its code fix
-/// ([`generate_suggested_code`]) from the element's outer HTML.
+/// (`generate_suggested_code`) from the element's outer HTML.
 pub async fn enrich_violations_with_page(
     page: &Page,
     violations: &mut [Violation],
