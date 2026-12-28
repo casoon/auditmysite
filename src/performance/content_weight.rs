@@ -2,9 +2,12 @@
 //!
 //! Analyzes page resources by type and provides optimization recommendations.
 
+use std::collections::HashMap;
+
+use chromiumoxide::cdp::browser_protocol::page::GetResourceTreeParams;
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
-use tracing::info;
+use tracing::{info, warn};
 
 /// Content weight analysis results
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -149,6 +152,8 @@ pub async fn analyze_content_weight(
             Err(failure) => return failure,
         };
 
+    let mime_types = mime_types_by_url(page).await;
+
     let mut breakdown = ResourceBreakdown::default();
     let mut total_bytes: u64 = 0;
     let mut transfer_bytes: u64 = 0;
@@ -166,7 +171,12 @@ pub async fn analyze_content_weight(
         total_bytes += effective_size;
         transfer_bytes += resource.transfer_size;
 
-        let stats = match categorize_resource(&resource.name, &resource.resource_type) {
+        let mime_type = if resource.mime_type.is_empty() {
+            mime_types.get(&resource.name).map_or("", String::as_str)
+        } else {
+            &resource.mime_type
+        };
+        let stats = match categorize_resource(&resource.name, mime_type, &resource.resource_type) {
             ResourceCategory::Html => &mut breakdown.html,
             ResourceCategory::Css => &mut breakdown.css,
             ResourceCategory::JavaScript => &mut breakdown.javascript,
@@ -212,12 +222,15 @@ struct ResourceEntry {
     name: String,
     #[serde(rename = "type")]
     resource_type: String,
+    #[serde(rename = "mimeType")]
+    mime_type: String,
     #[serde(rename = "transferSize")]
     transfer_size: u64,
     #[serde(rename = "decodedSize")]
     decoded_size: u64,
 }
 
+#[derive(Debug, PartialEq, Eq)]
 enum ResourceCategory {
     Html,
     Css,
@@ -228,46 +241,72 @@ enum ResourceCategory {
     Other,
 }
 
-fn categorize_resource(url: &str, initiator_type: &str) -> ResourceCategory {
-    let url_lower = url.to_lowercase();
-
-    // Font files loaded via CSS @font-face carry initiatorType="css" in
-    // PerformanceResourceTiming. Check font extensions before the CSS branch
-    // so they are counted in the correct category.
-    if url_lower.contains(".woff")
-        || url_lower.contains(".ttf")
-        || url_lower.contains(".otf")
-        || url_lower.contains(".eot")
-    {
-        return ResourceCategory::Font;
+/// The MIME type of every resource the main frame loaded, by URL. Resource
+/// Timing withholds the type of a cross-origin response without CORS; the
+/// browser's own resource list has it.
+async fn mime_types_by_url(page: &Page) -> HashMap<String, String> {
+    match page.execute(GetResourceTreeParams::default()).await {
+        Ok(response) => response
+            .result
+            .frame_tree
+            .resources
+            .into_iter()
+            .map(|r| (r.url, r.mime_type))
+            .collect(),
+        Err(e) => {
+            warn!("Page.getResourceTree failed, sorting cross-origin resources by URL: {e}");
+            HashMap::new()
+        }
     }
+}
 
+/// What the resource is: by its MIME type, else by the extension of its path,
+/// else by the element that asked for it. The initiator `css` only says that a
+/// stylesheet asked — for an image, a font or another stylesheet.
+fn categorize_resource(url: &str, mime_type: &str, initiator_type: &str) -> ResourceCategory {
     if initiator_type == "navigation" {
-        ResourceCategory::Html
-    } else if url_lower.ends_with(".css") || initiator_type == "css" {
-        ResourceCategory::Css
-    } else if url_lower.ends_with(".js") || initiator_type == "script" {
-        ResourceCategory::JavaScript
-    } else if url_lower.ends_with(".html") || url_lower.ends_with(".htm") {
-        ResourceCategory::Html
-    } else if url_lower.ends_with(".png")
-        || url_lower.ends_with(".jpg")
-        || url_lower.ends_with(".jpeg")
-        || url_lower.ends_with(".gif")
-        || url_lower.ends_with(".webp")
-        || url_lower.ends_with(".svg")
-        || url_lower.ends_with(".ico")
-        || initiator_type == "img"
-    {
-        ResourceCategory::Image
-    } else if url_lower.ends_with(".mp4")
-        || url_lower.ends_with(".webm")
-        || url_lower.ends_with(".mp3")
-        || url_lower.ends_with(".wav")
-    {
-        ResourceCategory::Media
+        return ResourceCategory::Html;
+    }
+    category_of_mime(mime_type)
+        .or_else(|| category_of_path(url))
+        .unwrap_or(match initiator_type {
+            "script" => ResourceCategory::JavaScript,
+            "img" => ResourceCategory::Image,
+            _ => ResourceCategory::Other,
+        })
+}
+
+fn category_of_mime(mime_type: &str) -> Option<ResourceCategory> {
+    let mime = mime_type.to_lowercase();
+    if mime == "text/css" {
+        Some(ResourceCategory::Css)
+    } else if mime.contains("javascript") || mime.contains("ecmascript") {
+        Some(ResourceCategory::JavaScript)
+    } else if mime == "text/html" || mime == "application/xhtml+xml" {
+        Some(ResourceCategory::Html)
+    } else if mime.starts_with("image/") {
+        Some(ResourceCategory::Image)
+    } else if mime.contains("font") {
+        // `font/woff2`, `application/font-woff`, `application/vnd.ms-fontobject`
+        Some(ResourceCategory::Font)
+    } else if mime.starts_with("video/") || mime.starts_with("audio/") {
+        Some(ResourceCategory::Media)
     } else {
-        ResourceCategory::Other
+        None
+    }
+}
+
+fn category_of_path(url: &str) -> Option<ResourceCategory> {
+    let path = url.split(['?', '#']).next()?;
+    let (_, extension) = path.rsplit('/').next()?.rsplit_once('.')?;
+    match extension.to_lowercase().as_str() {
+        "css" => Some(ResourceCategory::Css),
+        "js" => Some(ResourceCategory::JavaScript),
+        "html" | "htm" => Some(ResourceCategory::Html),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "ico" => Some(ResourceCategory::Image),
+        "woff" | "woff2" | "ttf" | "otf" | "eot" => Some(ResourceCategory::Font),
+        "mp4" | "webm" | "mp3" | "wav" => Some(ResourceCategory::Media),
+        _ => None,
     }
 }
 
@@ -401,19 +440,50 @@ mod tests {
     }
 
     #[test]
-    fn test_categorize_resource() {
-        assert!(matches!(
-            categorize_resource("style.css", "css"),
-            ResourceCategory::Css
-        ));
-        assert!(matches!(
-            categorize_resource("app.js", "script"),
-            ResourceCategory::JavaScript
-        ));
-        assert!(matches!(
-            categorize_resource("photo.jpg", "img"),
-            ResourceCategory::Image
-        ));
+    fn resources_are_sorted_by_mime_type_then_path_then_initiator() {
+        use ResourceCategory::*;
+        for (url, mime_type, initiator, expected) in [
+            // The MIME type decides, whatever asked for it or the URL says.
+            ("https://x.test/", "text/html", "navigation", Html),
+            ("https://x.test/bg?w=2", "image/png", "css", Image),
+            ("https://x.test/bg.png", "image/png", "css", Image),
+            ("https://x.test/css2?family=A", "text/css", "css", Css),
+            ("https://x.test/css2?family=A", "text/css", "link", Css),
+            ("https://x.test/f?id=1", "font/woff2", "css", Font),
+            ("https://x.test/f", "application/font-woff", "css", Font),
+            ("https://x.test/app", "text/javascript", "link", JavaScript),
+            ("https://x.test/v", "video/mp4", "video", Media),
+            ("https://x.test/img.php", "image/jpeg", "img", Image),
+            // Without one the path, without query and fragment.
+            ("https://x.test/style.css?ver=1", "", "link", Css),
+            ("https://x.test/style.css#a", "", "css", Css),
+            ("https://x.test/app.js?v=2", "", "link", JavaScript),
+            ("https://x.test/bg.PNG?x=a.css", "", "css", Image),
+            ("https://x.test/fa.woff2?v=4.7", "", "css", Font),
+            ("https://x.test/f", "application/octet-stream", "css", Other),
+            (
+                "https://x.test/f.ttf",
+                "application/octet-stream",
+                "css",
+                Font,
+            ),
+            // Without either the element that asked.
+            ("https://x.test/gtag?id=1", "", "script", JavaScript),
+            ("https://x.test/pixel", "", "img", Image),
+            ("https://x.test/bg", "", "css", Other),
+            (
+                "https://x.test/api?f=a.js",
+                "application/json",
+                "fetch",
+                Other,
+            ),
+        ] {
+            assert_eq!(
+                categorize_resource(url, mime_type, initiator),
+                expected,
+                "{url} {mime_type} {initiator}"
+            );
+        }
     }
 
     /// Uncompressed images do not make compressed text look uncompressed; text

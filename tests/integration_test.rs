@@ -4133,6 +4133,24 @@ async fn content_weight_ignores_the_cache_of_a_service_worker() {
     );
 }
 
+/// The stylesheet with a query and the imported one without an extension are
+/// CSS; the background image of the stylesheet is an image.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_sorts_resources_by_what_they_are() {
+    let types = performance_of_the_cacheable_page("")
+        .await
+        .content_weight
+        .expect("content weight")
+        .breakdown;
+    assert_eq!(types.css.count, 2, "{types:?}");
+    assert!(types.css.bytes >= 2 * CSS_BYTES as u64 && types.css.bytes < IMAGE_BYTES as u64);
+    assert_eq!(types.images.count, 1, "{types:?}");
+    assert!(types.images.bytes >= IMAGE_BYTES as u64);
+    assert_eq!(types.javascript.count, 2, "{types:?}");
+    assert_eq!(types.html.count, 1, "{types:?}");
+}
+
 /// A function nobody called is unused although the script around it ran; a
 /// script that ran in full has nothing unused.
 #[tokio::test]
