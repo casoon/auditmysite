@@ -38,8 +38,8 @@ interactive-menu-focus-not-moved-fix = Move focus to the first menu item after t
 interactive-menu-escape-not-closing = Escape key does not close the menu.
 interactive-menu-escape-not-closing-fix = Add a keydown handler that closes the menu and returns focus to the trigger when Escape is pressed.
 interactive-tabs-selection-not-moved = Arrow key navigation does not move selection between tabs. Keyboard users cannot navigate the tab list.
-interactive-tabs-selection-not-moved-fix = Implement the roving tabindex pattern: ArrowRight moves focus and aria-selected to the next tab.
-interactive-tabs-focus-not-on-tab = After pressing ArrowRight in the tab list, focus is not on a tab element.
+interactive-tabs-selection-not-moved-fix = Implement the roving tabindex pattern: ArrowRight (ArrowDown in a vertical tab list) moves focus and aria-selected to the next tab.
+interactive-tabs-focus-not-on-tab = After pressing the arrow key in the tab list, focus is not on a tab element.
 interactive-tabs-focus-not-on-tab-fix = Ensure arrow key navigation also moves focus (not just selection) to the next tab in the roving tabindex pattern.
 interactive-disclosure-not-opened = Activating the disclosure trigger does not expand it: neither its own expanded state nor the accessibility tree changes.
 interactive-disclosure-not-opened-fix = Toggle aria-expanded="true|false" on the activated element and reveal the controlled region.

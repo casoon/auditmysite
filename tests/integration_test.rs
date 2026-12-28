@@ -2308,6 +2308,26 @@ async fn dialog_journey_reports_a_trap_only_when_focus_cannot_leave() {
     .await;
 }
 
+/// The APG tab pattern: ArrowRight/ArrowLeft in a horizontal list,
+/// ArrowDown/ArrowUp in one with `aria-orientation="vertical"`.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn tabs_journey_presses_the_key_of_the_declared_orientation() {
+    use auditmysite::audit::normalized::InteractiveFindingKind::TabsSelectionNotMoved;
+    assert_journey_findings(
+        "tablist_orientation.html",
+        auditmysite::patterns::JourneyKind::TabsNavigate,
+        &[
+            ("Vertical one", &[]),
+            ("Horizontal one", &[]),
+            ("Dead one", &[TabsSelectionNotMoved]),
+            ("Wrong one", &[TabsSelectionNotMoved]),
+            ("Undeclared one", &[TabsSelectionNotMoved]),
+        ],
+    )
+    .await;
+}
+
 /// Die Skip-Link-Journey prüft, ob der Fokus am Sprungziel ankommt — nicht nur,
 /// ob er `body` verlassen hat.
 ///
