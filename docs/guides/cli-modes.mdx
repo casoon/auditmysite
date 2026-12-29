@@ -46,7 +46,8 @@ were discovered and audited, the strategy and the templates covered.
 auditmysite --url-file urls.txt
 ```
 
-One URL per line.
+One URL per line, with `http://` or `https://`. Blank lines and lines starting with `#` are skipped;
+any other line is an error that names it.
 
 ## Crawl
 
@@ -54,7 +55,8 @@ One URL per line.
 auditmysite https://example.com --crawl --crawl-depth 2 --max-pages 50
 ```
 
-Discovers same-domain pages from a seed URL (breadth first, default depth 2). Crawling sends one
+Discovers same-domain pages from a seed URL (breadth first, default depth 2). When the seed URL
+redirects to another host, the crawl follows that host. Crawling sends one
 extra HEAD/GET per discovered link, including external links up to 100 unique targets, so use it
 deliberately rather than in every CI run.
 

@@ -95,6 +95,8 @@ impl PipelineConfig {
             journey_budget_ms,
             session: args.session,
             accept_language: args.effective_accept_language(),
+            user_agent: args.user_agent_override(),
+            disable_images: args.disable_images,
             storage_state: args
                 .load_storage_state()
                 .expect("--storage-state is checked by Args::validate"),
@@ -137,16 +139,21 @@ impl Args {
             disable_images: self.disable_images,
             timeout_secs: self.effective_timeout(),
             verbose: self.verbose,
-            user_agent_override: (self.request_mode == RequestMode::Bot).then(|| {
-                concat!(
-                    "auditmysite/",
-                    env!("CARGO_PKG_VERSION"),
-                    " (+https://github.com/casoon/auditmysite)"
-                )
-                .to_string()
-            }),
+            user_agent_override: self.user_agent_override(),
             ..BrowserOptions::default()
         }
+    }
+
+    /// The user agent `--request-mode bot` identifies with.
+    fn user_agent_override(&self) -> Option<String> {
+        (self.request_mode == RequestMode::Bot).then(|| {
+            concat!(
+                "auditmysite/",
+                env!("CARGO_PKG_VERSION"),
+                " (+https://github.com/casoon/auditmysite)"
+            )
+            .to_string()
+        })
     }
 }
 
@@ -700,6 +707,33 @@ mod tests {
             batch.pipeline.audit_signature(),
             PipelineConfig::default().audit_signature()
         );
+    }
+
+    /// Options of the browser and the page load that change what is measured
+    /// belong to the cache signature: a result of another request mode, without
+    /// images or with another stabilization budget is another measurement.
+    #[test]
+    fn request_mode_images_and_stability_are_part_of_the_cache_signature() {
+        let signature = |extra: &[&str]| {
+            let argv = ["auditmysite", "https://example.com"]
+                .iter()
+                .chain(extra)
+                .copied();
+            PipelineConfig::from_args_and_config(&Args::parse_from(argv), None).audit_signature()
+        };
+        let plain = signature(&[]);
+        for option in [
+            &["--request-mode", "bot"][..],
+            &["--disable-images"],
+            &["--stability-budget-ms", "5000"],
+        ] {
+            assert_ne!(plain, signature(option), "{option:?}");
+            assert_eq!(signature(option), signature(option));
+        }
+        // What only changes the output still hits.
+        for option in [&["--request-mode", "browser"][..], &["-f", "json"], &["-v"]] {
+            assert_eq!(plain, signature(option), "{option:?}");
+        }
     }
 
     #[test]

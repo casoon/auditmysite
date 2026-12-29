@@ -27,6 +27,7 @@ src/
 ├── error.rs             # Error types (AuditError)
 ├── annotations.rs       # --annotations (#961): reads the barrierlab annotation file, matches it to findings; outputs render the result apart from the findings
 ├── util.rs              # Utility functions
+├── sitemap.rs           # Fetches sitemaps and follows an index, with limits (`walk_sitemaps`); the XML by `web_checks::sitemap`; used by `audit::batch` and `seo::robots`
 │
 ├── bin/
 │   └── auditmysite-dev.rs # Maintainer binary, `dev-tools` feature (not installed by `cargo install`, #912)

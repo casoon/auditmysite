@@ -19,47 +19,48 @@ fn test_read_url_file_nonexistent() {
     }
 }
 
+fn read_urls(content: &str) -> auditmysite::Result<Vec<String>> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("urls.txt");
+    std::fs::write(&path, content).unwrap();
+    read_url_file(path.to_str().unwrap())
+}
+
 #[test]
-fn test_read_url_file_filters_invalid_urls() {
-    use std::io::Write;
-    use std::time::{SystemTime, UNIX_EPOCH};
+fn url_file_skips_comments_and_blank_lines() {
+    let urls = read_urls(
+        "https://valid.com\n# This is a comment\n\nhttp://also-valid.com\r\n  HTTPS://with-whitespace.com  \n",
+    )
+    .unwrap();
+    assert_eq!(
+        urls,
+        [
+            "https://valid.com",
+            "http://also-valid.com",
+            "HTTPS://with-whitespace.com"
+        ]
+    );
+}
 
-    // Create a temp file with mixed content
-    let temp_dir = std::env::temp_dir();
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time before unix epoch")
-        .as_nanos();
-    let temp_file = temp_dir.join(format!("auditmysite-test-urls-{unique}.txt"));
+#[test]
+fn url_file_keeps_the_first_url_after_a_byte_order_mark() {
+    let urls = read_urls("\u{feff}https://first.com\nhttps://second.com\n").unwrap();
+    assert_eq!(urls, ["https://first.com", "https://second.com"]);
+}
 
-    {
-        let mut file = std::fs::File::create(&temp_file).unwrap();
-        writeln!(file, "https://valid.com").unwrap();
-        writeln!(file, "# This is a comment").unwrap();
-        writeln!(file).unwrap();
-        writeln!(file, "not-a-url").unwrap();
-        writeln!(file, "ftp://invalid-scheme.com").unwrap();
-        writeln!(file, "http://also-valid.com").unwrap();
-        writeln!(file, "  https://with-whitespace.com  ").unwrap();
-    }
-
-    let result = read_url_file(temp_file.to_str().unwrap());
-
-    // Clean up
-    std::fs::remove_file(&temp_file).ok();
-
-    let urls = result.expect("Should parse file");
-
-    // Only valid http/https URLs should be included
-    assert_eq!(urls.len(), 3);
-    assert!(urls.contains(&"https://valid.com".to_string()));
-    assert!(urls.contains(&"http://also-valid.com".to_string()));
-    assert!(urls.contains(&"https://with-whitespace.com".to_string()));
-
-    // Invalid entries should be filtered out
-    assert!(!urls.iter().any(|u| u.contains("comment")));
-    assert!(!urls.iter().any(|u| u.contains("not-a-url")));
-    assert!(!urls.iter().any(|u| u.contains("ftp://")));
+/// A line that is no http(s) URL is refused like a URL argument without a
+/// scheme, and the error names it.
+#[test]
+fn url_file_names_the_lines_that_are_no_url() {
+    let error = read_urls("https://valid.com\n\nexample.com/a\nftp://files.example.com\n")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("line 3: 'example.com/a'"), "{error}");
+    assert!(
+        error.contains("line 4: 'ftp://files.example.com'"),
+        "{error}"
+    );
+    assert!(!error.contains("valid.com'"), "{error}");
 }
 
 #[test]

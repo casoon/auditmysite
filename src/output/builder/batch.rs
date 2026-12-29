@@ -555,7 +555,7 @@ pub fn build_batch_presentation_with_normalized(
                 diagnostics.linked_not_in_sitemap.clone(),
                 diagnostics.robots_conflicts.clone(),
                 diagnostics.crawl_depths.clone(),
-                diagnostics.crawl_depths_unavailable.is_some(),
+                diagnostics.crawl_depths_unavailable.as_deref() == Some("homepage_unavailable"),
                 diagnostics.status_counts.clone(),
             )
         })

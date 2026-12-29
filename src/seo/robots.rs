@@ -7,8 +7,10 @@
 use crate::contracts::collection::{
     reason, Collected, CollectionLog, CollectionMethod, CollectorSpec,
 };
+use crate::sitemap::walk_sitemaps;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::ops::ControlFlow;
 use std::time::Duration;
 
 /// Status of `/llms.txt` on the audited origin (#1270).
@@ -228,11 +230,12 @@ pub(crate) static ROBOTS_TXT: CollectorSpec = CollectorSpec {
 };
 
 /// The first sitemap declared in robots.txt, read for the noindex check.
+/// Version 2 follows a sitemap index.
 pub(crate) static SITEMAP_NOINDEX: CollectorSpec = CollectorSpec {
     id: "seo.sitemap_noindex",
     module: "seo",
     method: CollectionMethod::Http,
-    method_version: 1,
+    method_version: 2,
     scoring: false,
 };
 
@@ -247,7 +250,7 @@ pub(crate) static LLMS_TXT: CollectorSpec = CollectorSpec {
 
 /// Fetch and parse the robots.txt for the given URL's domain.
 /// If `canonical_url` is provided and `is_noindex` is true, also checks
-/// whether the page appears in the first declared sitemap.
+/// whether the page appears in the first declared sitemap or its children.
 ///
 /// `None` when robots.txt could not be requested: an unanswered request is
 /// no evidence of a missing robots.txt (#777). An error status is a
@@ -267,14 +270,7 @@ pub async fn audit_robots_txt(
         if let Some(canon) = canonical_url {
             let checked = match audit.sitemaps.first() {
                 None => Collected::NotApplicable("no_sitemap_declared"),
-                Some(sitemap_url) => match Client::builder()
-                    .timeout(Duration::from_secs(10))
-                    .user_agent("auditmysite/1.0")
-                    .build()
-                {
-                    Ok(client) => check_noindex_in_sitemap(sitemap_url, canon, &client).await,
-                    Err(_) => Collected::Failed(reason::HTTP_REQUEST_FAILED),
-                },
+                Some(sitemap_url) => check_noindex_in_sitemap(sitemap_url, canon).await,
             };
             audit.noindex_in_sitemap = log.record(&SITEMAP_NOINDEX, checked).into_value();
         }
@@ -368,48 +364,37 @@ async fn fetch_robots_txt(url: &str, locale: &str) -> Collected<RobotsAudit> {
     Collected::Measured(audit)
 }
 
-/// Fetch the declared sitemap and check whether `canonical_url` appears as a
-/// `<loc>` entry. A sitemap that could not be read says nothing about the
-/// page (#777).
-async fn check_noindex_in_sitemap(
-    sitemap_url: &str,
-    canonical_url: &str,
-    client: &Client,
-) -> Collected<bool> {
-    let Ok(resp) = client
-        .get(sitemap_url)
-        .timeout(Duration::from_secs(8))
-        .send()
-        .await
-    else {
-        return Collected::Failed(reason::HTTP_REQUEST_FAILED);
-    };
-    if !resp.status().is_success() {
-        return Collected::Failed("sitemap_not_readable");
-    }
-    let Ok(body) = resp.text().await else {
-        return Collected::Failed(reason::HTTP_REQUEST_FAILED);
-    };
+/// Most URL sets of a sitemap index one noindex check reads.
+const MAX_NOINDEX_URL_SETS: usize = 50;
+/// Time limit of one noindex check over all sitemap documents.
+const NOINDEX_SITEMAP_BUDGET: Duration = Duration::from_secs(20);
 
+/// Read the declared sitemap, with the children of an index, and check whether
+/// it lists `canonical_url`. A sitemap that could not be read, or not to its
+/// end, says nothing about an unlisted page (#777).
+async fn check_noindex_in_sitemap(sitemap_url: &str, canonical_url: &str) -> Collected<bool> {
     // Normalise URL for comparison: strip trailing slash
     let norm = |s: &str| s.trim_end_matches('/').to_lowercase();
     let target = norm(canonical_url);
 
-    // Simple <loc>…</loc> scan — avoids an XML parser dependency
-    let mut pos = 0;
-    while let Some(start) = body[pos..].find("<loc>") {
-        let abs = pos + start + 5;
-        if let Some(end) = body[abs..].find("</loc>") {
-            let loc = norm(&body[abs..abs + end]);
-            if loc == target {
-                return Collected::Measured(true);
-            }
-            pos = abs + end + 6;
+    let mut listed = false;
+    let mut url_sets = 0;
+    let walk = walk_sitemaps(sitemap_url, |_, entries| {
+        url_sets += 1;
+        listed = entries.iter().any(|entry| norm(&entry.loc) == target);
+        Ok(if listed || url_sets > MAX_NOINDEX_URL_SETS {
+            ControlFlow::Break(())
         } else {
-            break;
-        }
+            ControlFlow::Continue(())
+        })
+    });
+    let walked = tokio::time::timeout(NOINDEX_SITEMAP_BUDGET, walk).await;
+    match walked {
+        Ok(Ok(_)) if listed => Collected::Measured(true),
+        Ok(Ok(_)) if url_sets <= MAX_NOINDEX_URL_SETS => Collected::Measured(false),
+        Ok(Err(_)) => Collected::Failed("sitemap_not_readable"),
+        Ok(Ok(_)) | Err(_) => Collected::Failed("sitemap_not_fully_read"),
     }
-    Collected::Measured(false)
 }
 
 fn extract_base(url: &str) -> String {
@@ -820,11 +805,9 @@ pub(crate) fn counter_cases() {
     assert_eq!(records[0].state, CollectionState::Failed);
 
     // An unreadable sitemap says nothing about the page.
-    let client = Client::new();
     let checked = block_on(check_noindex_in_sitemap(
         "http://127.0.0.1:9/sitemap.xml",
         "http://127.0.0.1:9/page",
-        &client,
     ));
     assert_eq!(checked.state(), CollectionState::Failed);
 
@@ -869,6 +852,111 @@ mod tests {
     }
 
     use super::*;
+
+    /// Answers `path` with a body, anything else with 404. `{base}` in a body
+    /// is the server's own origin.
+    fn serve(routes: Vec<(String, String)>) -> String {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let origin = base.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(&stream);
+                let mut request_line = String::new();
+                let _ = reader.read_line(&mut request_line);
+                let mut header = String::new();
+                while reader.read_line(&mut header).is_ok_and(|n| n > 2) {
+                    header.clear();
+                }
+                let path = request_line.split(' ').nth(1).unwrap_or("");
+                let (status, body) = routes
+                    .iter()
+                    .find(|(p, _)| p == path)
+                    .map_or(("404 Not Found", String::new()), |(_, body)| {
+                        ("200 OK", body.replace("{base}", &origin))
+                    });
+                let _ = write!(
+                    &stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        base
+    }
+
+    /// The noindex-in-sitemap answer for `{base}/hidden/`, with the recorded
+    /// collection state.
+    async fn noindex_in_sitemap(
+        sitemaps: Vec<(String, String)>,
+    ) -> (Option<bool>, crate::contracts::collection::CollectionState) {
+        let mut routes = vec![(
+            "/robots.txt".to_string(),
+            "User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n".to_string(),
+        )];
+        routes.extend(sitemaps);
+        let page = format!("{}/hidden/", serve(routes));
+        let log = CollectionLog::new();
+        let audit = audit_robots_txt(&page, Some(&page), true, "en", &log)
+            .await
+            .unwrap();
+        let state = log
+            .into_records()
+            .into_iter()
+            .find(|r| r.collector == SITEMAP_NOINDEX.id)
+            .unwrap()
+            .state;
+        (audit.noindex_in_sitemap, state)
+    }
+
+    fn index(children: usize) -> (String, String) {
+        let entries: String = (0..children)
+            .map(|n| format!("<sitemap><loc>{{base}}/{n}.xml</loc></sitemap>"))
+            .collect();
+        (
+            "/sitemap.xml".to_string(),
+            format!("<sitemapindex>{entries}</sitemapindex>"),
+        )
+    }
+
+    fn url_set(path: &str, page: &str) -> (String, String) {
+        (
+            path.to_string(),
+            format!("<urlset><url><loc>{{base}}{page}</loc></url></urlset>"),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_noindex_page_is_found_through_a_sitemap_index() {
+        use crate::contracts::collection::CollectionState;
+        let found = noindex_in_sitemap(vec![
+            index(2),
+            url_set("/0.xml", "/other"),
+            url_set("/1.xml", "/hidden"),
+        ])
+        .await;
+        assert_eq!(found, (Some(true), CollectionState::Measured));
+
+        // A flat sitemap is read as before, and an unlisted page stays one.
+        let flat = noindex_in_sitemap(vec![url_set("/sitemap.xml", "/hidden/")]).await;
+        assert_eq!(flat, (Some(true), CollectionState::Measured));
+        let unlisted = noindex_in_sitemap(vec![
+            index(2),
+            url_set("/0.xml", "/other"),
+            url_set("/1.xml", "/more"),
+        ])
+        .await;
+        assert_eq!(unlisted, (Some(false), CollectionState::Measured));
+    }
+
+    /// An unread part of the sitemap says nothing about the page.
+    #[tokio::test]
+    async fn an_unread_child_sitemap_is_no_unlisted_page() {
+        use crate::contracts::collection::CollectionState;
+        let missing_child = noindex_in_sitemap(vec![index(2), url_set("/0.xml", "/other")]).await;
+        assert_eq!(missing_child, (None, CollectionState::Failed));
+    }
 
     const SAMPLE: &str = r#"
 User-agent: *

@@ -377,6 +377,8 @@ Batch reports expose a canonical `site_analysis` block for domain-wide results:
 
 Inbound links are counted the same way in both places that report them: `url_matrix[].inbound_links` is the number of distinct other audited pages that link to the URL, and `site_analysis.consistency.orphan_pages.urls` lists the audited pages where that number is 0 (the 2.4.5 assessment counts them in `affected_pages`). Link targets are resolved against the linking page's URL; links to the page itself and repeated links from the same page do not count.
 
+Headings, canonicals and links are read by the SEO module. `total_pages` of `consistency.headings` and `consistency.canonical` counts the pages that have this data, so it is 0 in a run without the module; `orphan_pages.total_pages` is then 0 and its list empty.
+
 Structured-data detail separates parse state, eligibility blockers, recommendations, manual checks, page-type fit, and visible-content parity. Ambiguous visible facts are not converted into mismatches; evidence samples are short and never contain full page text or DOM dumps.
 
 Batch `pages[]` entries remain compact and carry profile/prioritization data rather than complete duplicate single-page report trees.
