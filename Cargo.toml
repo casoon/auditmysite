@@ -30,6 +30,7 @@ exclude = [
 [dependencies]
 # Browser automation via Chrome DevTools Protocol
 chromiumoxide = { version = "0.9", default-features = false }
+base64 = "0.22"
 
 # Async runtime
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util", "fs", "signal"] }

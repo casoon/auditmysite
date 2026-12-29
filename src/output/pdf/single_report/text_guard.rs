@@ -108,6 +108,7 @@ fn every_key_resolves_in_both_languages_without_errors() {
             "reach",
             "priority",
             "subject",
+            "modules",
         ] {
             args.set(name, FluentValue::from("x"));
         }

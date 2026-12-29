@@ -818,21 +818,22 @@ pub(crate) fn build_robots_presentation(r: &RobotsAudit, en: bool) -> RobotsPres
         })
         .collect();
 
-    let blocked_ai_bots: Vec<String> = r
-        .groups
-        .iter()
-        .filter(|g| {
-            matches!(
-                g.bot_class,
-                BotClass::AiTraining
-                    | BotClass::AiCitation
-                    | BotClass::UserFetch
-                    | BotClass::AiMixed
-                    | BotClass::UnknownAi
-            ) && r.blocks_root(g)
-        })
-        .map(|g| g.user_agent.clone())
-        .collect();
+    let blocked = |classes: &[BotClass]| -> Vec<String> {
+        r.groups
+            .iter()
+            .filter(|g| classes.contains(&g.bot_class) && r.blocks_root(g))
+            .map(|g| g.user_agent.clone())
+            .collect()
+    };
+    let blocked_ai_bots = blocked(&[
+        BotClass::AiTraining,
+        BotClass::AiCitation,
+        BotClass::UserFetch,
+        BotClass::AiMixed,
+        BotClass::UnknownAi,
+    ]);
+    // The classes behind `blocks_ai_citation`.
+    let blocked_ai_search_bots = blocked(&[BotClass::AiCitation, BotClass::AiMixed]);
 
     RobotsPresentation {
         error: r.error.clone(),
@@ -849,6 +850,7 @@ pub(crate) fn build_robots_presentation(r: &RobotsAudit, en: bool) -> RobotsPres
         crawl_delays: r.crawl_delays.clone(),
         bot_rows,
         blocked_ai_bots,
+        blocked_ai_search_bots,
         noindex_in_sitemap: r.noindex_in_sitemap,
     }
 }

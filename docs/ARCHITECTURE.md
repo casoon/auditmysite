@@ -70,6 +70,7 @@ src/
 │   ├── install_txn.rs   # Transactional install: lock, bounded download, safe extraction, CDP smoke, atomic promote/rollback
 │   ├── bootstrap.rs     # Consent policy for the one-time managed install (`browser ensure`, interactive prompt)
 │   ├── resolver.rs      # Selection, failover chain, browser diagnosis (detect/doctor)
+│   ├── resource_content.rs # Body of a resource the page has loaded, read from the browser (no second request)
 │   ├── manager.rs       # Browser lifecycle (launch, navigate, close)
 │   ├── pool.rs          # Page pool for concurrent audits
 │   ├── consent.rs       # CMP cookie injection + consent-banner dismissal

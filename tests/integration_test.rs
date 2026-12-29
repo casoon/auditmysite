@@ -285,6 +285,60 @@ async fn assert_critical_in_one_viewport_caps(label_expr: &str, desktop_critical
 /// the requested URL. (The `http:` → `https:` direction needs a certificate
 /// Chrome trusts; its transport decision is pinned by the module unit tests
 /// `*_follows_the_served_document`, this test pins the capture they rely on.)
+/// A stylesheet is unminified by its source, a GIF is a video candidate by its
+/// frames: neither the transfer size nor the file name says so (#1435).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn minification_and_gifs_are_judged_by_the_loaded_files() {
+    use common::routing_server::{serve_routes, Route, Transport};
+    let gif = |frames: usize| {
+        let mut bytes = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00".to_vec();
+        for _ in 0..frames {
+            bytes.extend(b"\x21\xf9\x04\x00\x0a\x00\x00\x00");
+            bytes.extend(b"\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00");
+        }
+        bytes.push(0x3b);
+        bytes
+    };
+    let html = r#"<!doctype html><html lang=en><title>Files</title>
+<link rel=stylesheet href=/source.css><link rel=stylesheet href=/built.css>
+<main><h1>Files</h1><img src=/spacer.gif alt=""><img src=/moving.gif alt="Moving"></main></html>"#;
+    let source = ".card {\n    color: #222222;\n    margin: 0;\n}\n".repeat(400);
+    let built = ".card{color:#222;margin:0}".repeat(800);
+    let fixture = serve_routes(
+        vec![
+            Route::new("/", 200, html).header("Content-Type", "text/html"),
+            Route::new("/source.css", 200, source).header("Content-Type", "text/css"),
+            Route::new("/built.css", 200, built).header("Content-Type", "text/css"),
+            Route::new("/spacer.gif", 200, gif(1)).header("Content-Type", "image/gif"),
+            Route::new("/moving.gif", 200, gif(3)).header("Content-Type", "image/gif"),
+        ],
+        Transport::Http,
+    );
+    let url = format!("{}/", fixture.url);
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let config = default_config().with_modules(
+        ModuleSet::none()
+            .with(Module::Seo)
+            .with(Module::Performance),
+    );
+    let (report, _) = audit_page(&page, &url, &config, &manager).await.unwrap();
+
+    let performance = report.performance.expect("performance measured");
+    let minification = performance.minification.expect("minification measured");
+    let styles: Vec<&str> = minification
+        .unminified_styles
+        .iter()
+        .map(|asset| asset.url.as_str())
+        .collect();
+    assert_eq!(styles, [format!("{}/source.css", fixture.url)]);
+
+    let seo = report.discoverability.seo.expect("SEO measured");
+    let health = seo.page_health.expect("page health measured");
+    assert_eq!(health.gif_images, 1);
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn foundation_redirect_chain_is_captured_once_for_all_modules() {

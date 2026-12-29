@@ -997,6 +997,8 @@ pub struct RobotsPresentation {
     pub bot_rows: Vec<(String, String, usize, usize, RobotsRowStatus)>,
     /// AI crawlers that are explicitly blocked
     pub blocked_ai_bots: Vec<String>,
+    /// Those of them that feed AI search and answers with citations
+    pub blocked_ai_search_bots: Vec<String>,
     /// Page has noindex and appears in sitemap.xml (true = problem found)
     pub noindex_in_sitemap: Option<bool>,
 }
