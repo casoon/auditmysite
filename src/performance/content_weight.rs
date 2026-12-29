@@ -24,7 +24,7 @@ pub struct ContentWeight {
     pub recommendations: Vec<String>,
 }
 
-/// Sustainable Web Design-style transfer-byte carbon estimate.
+/// Carbon estimate from the transferred bytes (Sustainable Web Design Model v4).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CarbonEstimate {
     /// Estimated grams CO₂e for one page view.
@@ -343,7 +343,7 @@ fn generate_recommendations(
             .push("Many JS/CSS files. Consider bundling to reduce HTTP requests.".to_string());
     }
 
-    if carbon.grams_co2e_per_view > 1.0 {
+    if carbon.rating == "F" {
         recommendations.push(format!(
             "Estimated carbon footprint is {} g CO2e per view ({}). Reduce transfer bytes to improve sustainability.",
             carbon.format_grams(), carbon.rating
@@ -354,30 +354,36 @@ fn generate_recommendations(
 }
 
 pub(super) fn estimate_carbon(transfer_bytes: u64) -> CarbonEstimate {
-    // Conservative Sustainable Web Design-style transfer estimate:
-    // 0.81 kWh / GB transfer × 442 gCO2e / kWh = 358.02 gCO2e / GB.
-    const GRAMS_PER_GB: f64 = 0.81 * 442.0;
+    // Sustainable Web Design Model, version 4: operational and embodied energy
+    // of data centres, networks and devices, times the global grid intensity.
+    // Every view counts as a first view on conventional hosting.
+    // https://sustainablewebdesign.org/estimating-digital-emissions/
+    const KWH_PER_GB: f64 = (0.055 + 0.012) + (0.059 + 0.013) + (0.080 + 0.081);
+    const GRAMS_PER_GB: f64 = KWH_PER_GB * 494.0;
     let gb = transfer_bytes as f64 / 1_000_000_000.0;
     let grams = gb * GRAMS_PER_GB;
     CarbonEstimate {
         grams_co2e_per_view: grams,
         rating: carbon_rating(grams).to_string(),
-        model: "transfer_bytes * 0.81 kWh/GB * 442 gCO2e/kWh".to_string(),
+        model: "Sustainable Web Design Model v4: transfer_bytes * 0.3 kWh/GB * 494 gCO2e/kWh"
+            .to_string(),
     }
 }
 
+/// Digital Carbon Ratings for the model v4 (percentiles of the HTTP Archive).
+/// https://sustainablewebdesign.org/digital-carbon-ratings/
 fn carbon_rating(grams: f64) -> &'static str {
-    if grams <= 0.095 {
+    if grams <= 0.040 {
         "A+"
-    } else if grams <= 0.186 {
+    } else if grams <= 0.079 {
         "A"
-    } else if grams <= 0.341 {
+    } else if grams <= 0.145 {
         "B"
-    } else if grams <= 0.493 {
+    } else if grams <= 0.209 {
         "C"
-    } else if grams <= 0.656 {
+    } else if grams <= 0.278 {
         "D"
-    } else if grams <= 0.846 {
+    } else if grams <= 0.359 {
         "E"
     } else {
         "F"
@@ -435,7 +441,7 @@ mod tests {
     fn test_estimate_carbon_from_transfer_bytes() {
         let estimate = estimate_carbon(1_000_000_000);
 
-        assert!((estimate.grams_co2e_per_view - 358.02).abs() < 0.01);
+        assert!((estimate.grams_co2e_per_view - 148.2).abs() < 0.01);
         assert_eq!(estimate.rating, "F");
     }
 

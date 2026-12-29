@@ -204,11 +204,16 @@ fn render_module_split_dashboards(
         // Scoped to the indicator modules shown here — the weighted/measured
         // modules' status is the score-driver table's job, not this one's.
         let risk_gated = vm.summary.ci_verdict == crate::audit::verdict::Verdict::Fail;
-        let message = i18n.t(if risk_gated {
-            "single-report-dashboard-good-but-gated"
-        } else {
-            "single-report-dashboard-all-good"
-        });
+        // Only modules that ran are named (#1435).
+        let names: Vec<&str> = indicator_modules.iter().map(|m| m.name.as_str()).collect();
+        let message = i18n.t_args(
+            if risk_gated {
+                "single-report-dashboard-good-but-gated"
+            } else {
+                "single-report-dashboard-all-good"
+            },
+            &[("modules", names.join(", "))],
+        );
         builder = builder.add_component(Label::new(message).with_size("10.5pt").with_color(
             if risk_gated {
                 design::tokens::WARN_DEEP

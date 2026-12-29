@@ -33,6 +33,7 @@ pub mod probe;
 pub mod provenance;
 mod registry;
 pub mod resolver;
+pub(crate) mod resource_content;
 pub mod state;
 pub mod throttle;
 pub mod types;

@@ -27,6 +27,11 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Performance:** a JS or CSS file is reported as unminified by its source (comments, indentation, line breaks) and with exactly these bytes as the saving. Before, a compression ratio of 4:1 was enough, which minified CSS under Brotli reaches; a file whose source the browser does not hand out is not judged (#1435).
+- **Performance:** the CO2e estimate follows the Sustainable Web Design Model v4 with its ratings (148 g instead of 358 g per GB), so the grams per view drop by more than half (#1435).
+- **Report:** the sentence about blocked AI search crawlers names the crawlers that are blocked, storage keys that belong to no known tracker no longer count as tracking signals, and the summary names only indicator modules that ran (#1435).
+- **SEO:** structured data of an FAQ agrees with the page when its questions and answers are among the disclosures, in any order; other `<details>` on the page no longer make it a mismatch. A `name` may match the heading or the document title (#1435).
+- **SEO:** the hint to replace GIFs with a video counts animated GIFs only (#1435).
 - **Batch:** departments and sub-organizations in JSON-LD that share a phone number or address are no longer reported as one entity with conflicting names, and a conflict names each value once (#1399).
 - **Batch:** sitemaps are read by an XML parser: `&amp;` in a URL is decoded, namespace prefixes are accepted, and malformed or truncated XML is an error instead of a partial URL list (#1408).
 - **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
