@@ -11,8 +11,8 @@
       "label": "Source Map",
       "outcome": "automatic",
       "source": "ECMA-426 Source Map Format (sourceMappingURL linking); OWASP WSTG-INFO-05 (review webpage content for information leakage)",
-      "applicability": "Applies to documents that load external scripts or stylesheets.",
-      "expectation": "Fails when a script or stylesheet of the page names a source map (trailing sourceMappingURL comment) and that map URL answers 2xx. A named map that is not served (404) and an inline data: map pass. A page without external scripts or stylesheets: not applicable. If the page itself cannot be fetched (transport error, error status) or no asset answers, the check is not run (errored) — never 'no leak'. Method limitation: assets are taken from the served HTML, so scripts inserted after load are not inspected.",
+      "applicability": "Applies to documents that load external scripts or stylesheets from their own site (same registrable domain as the served page).",
+      "expectation": "Fails when a script or stylesheet of the page's own site names a source map on that site (trailing sourceMappingURL comment) and that URL answers 2xx with a source map: a JSON object with version and either sources and mappings or sections, after an optional )]}' line. A named map that is not served (404, or another document answered with 200, such as the app shell of a single-page app) and an inline data: map pass. The map of a third-party file (CDN library, tag) publishes that provider's source, not the site's, and is not judged. A page without own external scripts or stylesheets: not applicable. If the page itself cannot be fetched (transport error, error status) or no asset answers, the check is not run (errored) — never 'no leak'. Method limitation: assets are taken from the served HTML, so scripts inserted after load are not inspected.",
       "method": "analyze_security",
       "capabilities": [
         "network"

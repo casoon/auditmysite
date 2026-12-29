@@ -51,8 +51,8 @@ single-report-quick-next-step = Beginnen Sie mit dem ersten Schritt oben. Der Ma
 ## Indicator module dashboards
 single-report-dashboard-strong = Was besonders gut funktioniert
 single-report-dashboard-weak = Wo sich Optimierung lohnt
-single-report-dashboard-good-but-gated = Die zusätzlichen Indikator-Module (UX, Journey, …) sind in gutem Zustand, dennoch zeigt dieser Report an anderer Stelle Barrieren mit Handlungsbedarf (Bedienbarkeit, mögliche Rechtsrelevanz) — siehe Management-Zusammenfassung.
-single-report-dashboard-all-good = Die zusätzlichen Indikator-Module (UX, Journey, …) sind in gutem Zustand — kein Modul erfordert vorrangige Optimierung.
+single-report-dashboard-good-but-gated = Abgeleitete Indikatoren ohne Auffälligkeit: { $modules }. Dennoch zeigt dieser Report an anderer Stelle Barrieren mit Handlungsbedarf (Bedienbarkeit, mögliche Rechtsrelevanz) — siehe Management-Zusammenfassung.
+single-report-dashboard-all-good = Abgeleitete Indikatoren ohne vorrangigen Optimierungsbedarf: { $modules }.
 
 ## Accessibility rating
 single-report-rating-body = { $rating } — automatisierte Prüfung { $verdict }.

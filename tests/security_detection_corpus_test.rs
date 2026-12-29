@@ -21,7 +21,11 @@
 //! - `page_status`: status of `/` for every method;
 //! - `routes`: further `{path, method?, status?, headers?, body}` resources.
 //!
-//! `{{UNREACHABLE}}` in a body becomes a base URL nothing listens on.
+//! - `third_party_routes`: resources of another site, served from
+//!   `http://localhost:<port>` while the page is on `127.0.0.1`.
+//!
+//! `{{UNREACHABLE}}` in a body becomes a base URL nothing listens on,
+//! `{{THIRD_PARTY}}` the base URL of `third_party_routes`.
 //!
 //! Issues of context-dependent headers (COOP, CORP) count as needs_review,
 //! every other issue as a violation.
@@ -64,6 +68,8 @@ struct FixtureSpec {
     page_status: Option<u16>,
     #[serde(default)]
     routes: Vec<RouteSpec>,
+    #[serde(default)]
+    third_party_routes: Vec<RouteSpec>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -106,18 +112,27 @@ fn transport(spec: &FixtureSpec) -> Transport {
     }
 }
 
-fn routes(spec: &FixtureSpec, headers: &std::collections::BTreeMap<String, String>) -> Vec<Route> {
+fn route(spec: &RouteSpec, body: String) -> Route {
+    let mut route = Route::new(&spec.path, spec.status, body);
+    route.method = spec.method.clone();
+    route.headers = spec.headers.clone();
+    route
+}
+
+fn routes(
+    spec: &FixtureSpec,
+    headers: &std::collections::BTreeMap<String, String>,
+    third_party: &str,
+) -> Vec<Route> {
     let unreachable = unreachable_origin();
-    let fill = |body: &str| body.replace("{{UNREACHABLE}}", &unreachable);
+    let fill = |body: &str| {
+        body.replace("{{UNREACHABLE}}", &unreachable)
+            .replace("{{THIRD_PARTY}}", third_party)
+    };
     let mut routes: Vec<Route> = spec
         .routes
         .iter()
-        .map(|r| {
-            let mut route = Route::new(&r.path, r.status, fill(&r.body));
-            route.method = r.method.clone();
-            route.headers = r.headers.clone();
-            route
-        })
+        .map(|r| route(r, fill(&r.body)))
         .collect();
     if let Some(status) = spec.page_get_status {
         routes.push(Route::new("/", status, "<html><body>error</body></html>").method("GET"));
@@ -178,7 +193,18 @@ async fn security_detection_corpus_matches_real_analyze_security_run() {
     for case in &cases {
         let spec = fixture_spec(case.source_file.as_deref().unwrap());
         let transport = transport(&spec);
-        let fixture = serve_routes(routes(&spec, &case.response_headers), transport);
+        let third_party = serve_routes(
+            spec.third_party_routes
+                .iter()
+                .map(|r| route(r, r.body.clone()))
+                .collect(),
+            Transport::Http,
+        );
+        let third_party_origin = third_party.url.replace("127.0.0.1", "localhost");
+        let fixture = serve_routes(
+            routes(&spec, &case.response_headers, &third_party_origin),
+            transport,
+        );
 
         let log = CollectionLog::new();
         let result = analyze_security_trusting(&fixture.url, &log, std::slice::from_ref(&ca)).await;

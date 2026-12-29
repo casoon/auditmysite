@@ -158,9 +158,12 @@
             return displayPixels > 0 && naturalPixels > displayPixels * 4;
         }).length;
 
-        // GIF images
-        r.gifImages = Array.from(document.querySelectorAll('img[src]'))
-            .filter(img => (img.getAttribute('src') || '').match(/\.gif(\?|$)/i)).length;
+        // Loaded GIF files, one entry per <img>. Whether a file is animated is
+        // read from its bytes in `dom.rs`.
+        r.gifUrls = Array.from(document.images)
+            .map(img => img.currentSrc || '')
+            .filter(src => /^https?:[^?#]*\.gif([?#]|$)/i.test(src))
+            .slice(0, 200);
 
         // Font-display issues in @font-face rules, and each rule's resolved
         // font file URL (for the preload-coverage check below, #533). Only

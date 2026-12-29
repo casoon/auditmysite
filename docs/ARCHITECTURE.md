@@ -27,6 +27,7 @@ src/
 ├── error.rs             # Error types (AuditError)
 ├── annotations.rs       # --annotations (#961): reads the barrierlab annotation file, matches it to findings; outputs render the result apart from the findings
 ├── util.rs              # Utility functions
+├── sitemap.rs           # Fetches sitemaps and follows an index, with limits (`walk_sitemaps`); the XML by `web_checks::sitemap`; used by `audit::batch` and `seo::robots`
 │
 ├── bin/
 │   └── auditmysite-dev.rs # Maintainer binary, `dev-tools` feature (not installed by `cargo install`, #912)
@@ -69,6 +70,7 @@ src/
 │   ├── install_txn.rs   # Transactional install: lock, bounded download, safe extraction, CDP smoke, atomic promote/rollback
 │   ├── bootstrap.rs     # Consent policy for the one-time managed install (`browser ensure`, interactive prompt)
 │   ├── resolver.rs      # Selection, failover chain, browser diagnosis (detect/doctor)
+│   ├── resource_content.rs # Body of a resource the page has loaded, read from the browser (no second request)
 │   ├── manager.rs       # Browser lifecycle (launch, navigate, close)
 │   ├── pool.rs          # Page pool for concurrent audits
 │   ├── consent.rs       # CMP cookie injection + consent-banner dismissal
@@ -80,8 +82,8 @@ src/
 │   ├── mod.rs
 │   ├── extractor.rs     # CDP AXTree extraction
 │   ├── tree.rs          # AXNode, AXTree structures
-│   ├── enrichment.rs    # AXNode enrichment (roles, computed properties)
-│   ├── code_gen.rs      # Selector/snippet generation for findings
+│   ├── enrichment.rs    # Enrichment of the violations from the live DOM (selector, DOM path, excerpt, `suggested_code`); an unloaded lazy image is a review
+│   ├── code_gen.rs      # `suggested_code` of a finding: `CODE_FIXES`, one row per taxonomy rule id with a code fix
 │   ├── element_capture.rs # CDP screenshot capture + element highlighting for evidence
 │   ├── dom_document/    # CDP DOM as an `a11y-dom` document for the shared rules
 │   │   ├── mod.rs       # `CdpDocument` (Document + Semantics from Chrome's native AX values), fetch API, `DomCapture`
@@ -180,6 +182,7 @@ src/
 │   │   ├── risk.rs      # RiskLevel, RiskAssessment types (computed in `risk_assessment.rs`)
 │   │   └── tests/       # Unit tests: findings, scores and risk, batch and origin
 │   ├── finding_contract.rs # One finding contract for every domain: domain adapters, cause/scoring responsibility, finding inventory, indexability expectation
+│   ├── same_defect.rs   # Which finding leads a defect several checks report (`merged_into`, #1437), from the defect key (`finding_contract::defect_key`) and the elements of the screen-reader issues
 │   ├── finding_text.rs  # MessageText: a finding message as a function of the language (module `*_text(kind, values, en)` bound to kind + raw values); `localized_report` / `localized_context` return the run-language copy of a report the PDF builders read (shared-rule texts, then `localize_domain_texts` for non-WCAG findings; #898, #406, #937)
 │   ├── finding_titles.rs # Titles of non-WCAG findings by rule_id from locales/*/finding-titles.ftl (English in the JSON), and their fixes from locales/*/finding-fixes.ftl (page health, mobile)
 │   ├── finding_derive.rs # Derived finding fields: priority score, assurance (confidence/verification from detection method + evidence quality), complexity/expected-impact kinds + texts, BFSG relevance
@@ -741,6 +744,11 @@ received content, with timestamp and politeness. It also observes existing
 shadow roots and replaces `Element.prototype.attachShadow` to catch later ones.
 Observed is not announced: the browser having cause to announce is not proof a
 screen reader read it out.
+
+The browser's own validation message is not part of the DOM either.
+`form_error` recognises it by what comes with it: an `invalid` event nobody cancelled,
+not fired by `checkValidity()`, with the focus on that field
+(`js/native_validation_watch.js`).
 
 Journeys on this footing: `disclosure`, `modal`, `menu`, `tabs`,
 `spa_navigation`, `form_error`, `add_to_cart`. `tab_walk` and `link_inventory`

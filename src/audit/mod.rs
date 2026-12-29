@@ -42,6 +42,9 @@ pub mod prioritization;
 mod report;
 mod risk_assessment;
 pub mod rule_docs;
+mod same_defect;
+#[cfg(all(test, feature = "pdf"))]
+pub(crate) use same_defect::repeated_defects_page;
 mod scoring;
 pub mod signal_contract;
 pub mod summary;
@@ -66,7 +69,7 @@ pub(crate) use batch::{
 };
 pub use budget::{evaluate_budgets, BudgetSeverity, BudgetViolation};
 pub use catalog::AuditCatalog;
-pub use crawl::{analyze_crawl_links, crawl_site, CrawlNode, CrawlResult};
+pub use crawl::{analyze_crawl_links, crawl_site, crawl_site_matching, CrawlNode, CrawlResult};
 pub use duplicate::{detect_near_duplicates, DuplicatePair};
 pub use experimental::ExperimentalIndicator;
 #[cfg(feature = "experimental")]

@@ -305,8 +305,16 @@ fn export_consistency(records: &mut Vec<Value>, lang: &str, i18n: &I18n) {
                 total_pages: 2,
                 findings: finding.clone(),
             },
-            HeadingConsistency::default(),
-            CanonicalConsistency::default(),
+            HeadingConsistency {
+                pages_with_single_h1: 2,
+                total_pages: 2,
+                ..HeadingConsistency::default()
+            },
+            CanonicalConsistency {
+                www_count: 2,
+                total_pages: 2,
+                ..CanonicalConsistency::default()
+            },
         ),
         (
             "skip link missing, no H1, mixed hosts",

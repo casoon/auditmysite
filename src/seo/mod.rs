@@ -140,6 +140,8 @@ pub async fn analyze_seo(
     url: &str,
     log: &crate::contracts::collection::CollectionLog,
 ) -> Result<SeoAnalysis> {
+    let document_url = crate::browser::document_url(page, url).await;
+
     // Extract all SEO data in parallel where possible
     let meta = extract_meta_tags(page, log).await?;
     let mut meta_issues = meta.validate();
@@ -152,7 +154,7 @@ pub async fn analyze_seo(
     );
     let social = extract_social_tags(page, log).await?;
     meta_issues.extend(social.validate());
-    let technical = analyze_technical_seo(page, url, log).await?;
+    let technical = analyze_technical_seo(page, &document_url, log).await?;
     let structured_data = detect_structured_data(page, log).await?;
 
     // robots.txt — HTTP fetch, independent of browser
@@ -162,7 +164,7 @@ pub async fn analyze_seo(
         .map(|r| r.to_lowercase().contains("noindex"))
         .unwrap_or(false);
     let robots = audit_robots_txt(
-        url,
+        &document_url,
         technical.canonical_url.as_deref(),
         is_noindex,
         "en",
@@ -217,7 +219,7 @@ pub async fn analyze_seo(
     analysis.content_profile = Some(build_content_profile(&analysis, "en"));
 
     // SERP pass — pure aggregation, no additional CDP calls needed
-    analysis.serp = Some(build_serp_analysis(&analysis, url, "en"));
+    analysis.serp = Some(build_serp_analysis(&analysis, &document_url, "en"));
 
     Ok(analysis)
 }

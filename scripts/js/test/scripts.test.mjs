@@ -16,13 +16,17 @@ test("content_weight lists the navigation entry first, then the resources", () =
       if (kind === "navigation") {
         return [{ name: "https://x.test/", transferSize: 10, decodedBodySize: 40, duration: 5 }];
       }
-      return [{ name: "https://x.test/a.js", initiatorType: "script", duration: 2 }];
+      return [
+        { name: "https://x.test/a.js", initiatorType: "script", duration: 2 },
+        { name: "https://x.test/b", initiatorType: "css", contentType: "image/png", duration: 1 },
+      ];
     },
   };
   const out = JSON.parse(run("src/performance/js/content_weight.js", { performance }));
   assert.deepEqual(out, [
-    { name: "https://x.test/", type: "navigation", transferSize: 10, decodedSize: 40, duration: 5 },
-    { name: "https://x.test/a.js", type: "script", transferSize: 0, decodedSize: 0, duration: 2 },
+    { name: "https://x.test/", type: "navigation", mimeType: "", transferSize: 10, decodedSize: 40, duration: 5 },
+    { name: "https://x.test/a.js", type: "script", mimeType: "", transferSize: 0, decodedSize: 0, duration: 2 },
+    { name: "https://x.test/b", type: "css", mimeType: "image/png", transferSize: 0, decodedSize: 0, duration: 1 },
   ]);
 });
 

@@ -284,7 +284,7 @@ impl FindingContract {
     }
 
     /// Contract of a WCAG rule finding: charged in the accessibility score.
-    pub(crate) fn wcag(rule_id: &str, finding_id: &str) -> Self {
+    pub(crate) fn wcag(rule_id: &str) -> Self {
         Self {
             domain: FindingDomain::Accessibility,
             source: WCAG_SOURCE.to_string(),
@@ -292,9 +292,7 @@ impl FindingContract {
             outcome: FindingOutcome::Fail,
             applicability: Applicability::Applies,
             applicability_basis: None,
-            cause: shared_cause_for_wcag(rule_id)
-                .unwrap_or(finding_id)
-                .to_string(),
+            cause: wcag_cause(rule_id),
             scoring: FindingScoring::new("Accessibility", ScoringEffect::Deduction),
             scope: LocationScope::Element,
         }
@@ -332,14 +330,114 @@ const ZOOM_LOCKED: &str = "page.zoom.locked";
 /// Interactive elements below the minimum target size. WCAG 2.5.8 charges it in
 /// Accessibility; Mobile lists its own 44 px measurement as a reference (#921).
 const TARGET_SIZE_SMALL: &str = "page.target_size.small";
+/// No page title.
+const TITLE_MISSING: &str = "page.title.missing";
 
 fn shared_cause_for_wcag(rule_id: &str) -> Option<&'static str> {
     match rule_id {
         "document/lang-missing" => Some(LANG_MISSING),
+        "document/title-missing" => Some(TITLE_MISSING),
+        "headings/h1-missing" => Some(H1_MISSING),
+        "zoom/viewport-missing" => Some(VIEWPORT_MISSING),
         "zoom/viewport-locked" => Some(ZOOM_LOCKED),
         "targets/size" => Some(TARGET_SIZE_SMALL),
         _ => None,
     }
+}
+
+/// The cause key of a WCAG rule's finding: the shared key, or the finding id.
+/// The same key whether or not the rule fired on the page, so checks of other
+/// domains that ask its question meet under it.
+fn wcag_cause(rule_id: &str) -> String {
+    shared_cause_for_wcag(rule_id).map_or_else(
+        || a11y_report::FindingId::new(rule_id, std::iter::empty()).to_string(),
+        str::to_string,
+    )
+}
+
+/// A cause whose findings measure different things, so none speaks for the
+/// other: Mobile recommends 44 px, WCAG 2.5.8 requires 24 px (#976).
+pub(super) fn same_cause_other_measure(cause: &str) -> bool {
+    cause == TARGET_SIZE_SMALL
+}
+
+/// Checks of other domains that ask the question of a WCAG or best-practice
+/// rule about the same elements (#1437), by rule id. A check that asks a wider
+/// question (duplicate ids nobody references, the schema of the document) is
+/// not listed: its finding is a defect of its own.
+const SAME_QUESTION: &[(&str, &str)] = &[
+    (
+        "html_conform.assertion.elements.html-missing-lang",
+        "document/lang-missing",
+    ),
+    (
+        "html_conform.assertion.elements.title-not-empty",
+        "document/title-empty",
+    ),
+    (
+        "html_conform.assertion.elements.img-missing-alt",
+        "images/alt-missing",
+    ),
+    (
+        "html_conform.assertion.elements.img-missing-alt-in-figure",
+        "images/alt-missing",
+    ),
+    (
+        "html_conform.assertion.elements.meta-viewport-user-scalable-no",
+        "zoom/viewport-locked",
+    ),
+    (
+        "html_conform.assertion.elements.multiple-main-visible",
+        "landmarks/main-duplicate",
+    ),
+    (
+        "html_conform.assertion.multiple-main-with-role.at-most-one-visible",
+        "landmarks/main-duplicate",
+    ),
+    ("html_conform.assertion.headings.empty", "headings/empty"),
+    (
+        "html_conform.assertion.headings.no-top-level",
+        "headings/h1-missing",
+    ),
+    (
+        "html_conform.assertion.headings.skip-level-h1-to-h3",
+        "headings/skip-level",
+    ),
+    (
+        "html_conform.assertion.naming-prohibited.no-aria-braillelabel",
+        "aria/attribute-prohibited",
+    ),
+    (
+        "html_conform.assertion.naming-prohibited.no-aria-label",
+        "aria/attribute-prohibited",
+    ),
+    (
+        "html_conform.assertion.naming-prohibited.no-aria-labelledby",
+        "aria/attribute-prohibited",
+    ),
+    ("seo.headings.empty_heading", "headings/empty"),
+    ("seo.headings.multiple_h1", "headings/h1-multiple"),
+    ("seo.headings.skipped_level", "headings/skip-level"),
+    ("a11y_journey.heading_multiple_h1", "headings/h1-multiple"),
+    ("a11y_journey.heading_level_skip", "headings/skip-level"),
+    (
+        "a11y_journey.landmark_missing_main",
+        "landmarks/main-missing",
+    ),
+];
+
+/// What a finding is about: the cause of the rule whose question it asks, or
+/// its own. Wider than `contract.cause`, which also says who charges a defect:
+/// two HTML checks that each report a part of one rule's elements are both
+/// charged in HTML Conformance, so they cannot share a cause.
+pub(crate) fn defect_key(finding: &NormalizedFinding) -> String {
+    SAME_QUESTION
+        .iter()
+        .find(|(check, _)| *check == finding.rule_id)
+        .map_or_else(
+            || finding.contract.cause.clone(),
+            |(_, rule)| wcag_cause(rule),
+        )
 }
 
 pub use crate::contracts::indexability::{ExpectationSource, IndexabilityExpectation};
@@ -445,6 +543,8 @@ struct Collected {
     applicability: Applicability,
     applicability_basis: Option<String>,
     cause: Option<&'static str>,
+    /// WCAG rule whose finding this problem confirms; its cause is this one's.
+    confirms: Option<&'static str>,
     scoring: FindingScoring,
     scope: LocationScope,
     /// The message as a function of the language (#898); `message` is its
@@ -478,6 +578,7 @@ impl Collected {
             applicability: Applicability::Applies,
             applicability_basis: None,
             cause: None,
+            confirms: None,
             scoring,
             scope,
             text: None,
@@ -623,6 +724,10 @@ fn collect(
                 "viewport" => (
                     FindingScoring::new("Mobile", E::Reference),
                     Some(VIEWPORT_MISSING),
+                ),
+                _ if issue.kind == Some(crate::seo::meta::MetaIssueKind::MissingTitle) => (
+                    FindingScoring::new("SEO", E::Deduction),
+                    Some(TITLE_MISSING),
                 ),
                 _ if issue.kind == Some(crate::seo::meta::MetaIssueKind::DescriptionTooLong) => {
                     (FindingScoring::none(), None)
@@ -1120,7 +1225,7 @@ fn collect(
             c.outcome = FindingOutcome::Review;
         }
         if let Some(rule) = &finding.maps_to_finding {
-            c.cause = Some(journey_cause(rule));
+            c.confirms = crate::taxonomy::RuleLookup::by_id(rule).map(|r| r.id);
         }
         if finding.kind
             == crate::audit::interactive_finding::InteractiveFindingKind::HeadingMissingH1
@@ -1190,14 +1295,6 @@ pub(super) fn represents_screen_reader_issue(
 ) -> bool {
     finding.contract.source == SCREEN_READER_SOURCE
         && finding.contract.check == screen_reader_check(issue)
-}
-
-/// The cause a journey finding confirms: the WCAG rule's register id, which
-/// is also the cause key of that rule's finding.
-fn journey_cause(rule: &str) -> &'static str {
-    crate::taxonomy::RuleLookup::by_id(rule)
-        .map(|r| r.id)
-        .unwrap_or("a11y.unmapped")
 }
 
 /// Findings of every non-WCAG domain, grouped per `(source, check)`, plus the
@@ -1274,6 +1371,22 @@ fn collected_anchor(c: &Collected) -> OccurrenceAnchor {
     }
 }
 
+/// The cause a grouped finding shares with others; `None` when it has its own,
+/// or when its occurrences confirm different rules.
+fn collected_cause(group: &[Collected]) -> Option<String> {
+    let first = &group[0];
+    if !group
+        .iter()
+        .all(|c| (c.cause, c.confirms) == (first.cause, first.confirms))
+    {
+        return None;
+    }
+    first
+        .cause
+        .map(str::to_string)
+        .or_else(|| first.confirms.map(wcag_cause))
+}
+
 fn group_finding(group: Vec<Collected>, max_occurrences: usize) -> NormalizedFinding {
     let first = &group[0];
     let rule_id = contract_rule_id(first.source, &first.check);
@@ -1343,10 +1456,7 @@ fn group_finding(group: Vec<Collected>, max_occurrences: usize) -> NormalizedFin
         outcome: first.outcome,
         applicability: first.applicability,
         applicability_basis: first.applicability_basis.clone(),
-        cause: first
-            .cause
-            .map(str::to_string)
-            .unwrap_or_else(|| id.clone()),
+        cause: collected_cause(&group).unwrap_or_else(|| id.clone()),
         scoring: first.scoring.clone(),
         scope: first.scope,
     };
@@ -1424,6 +1534,7 @@ fn group_finding(group: Vec<Collected>, max_occurrences: usize) -> NormalizedFin
             })
             .collect(),
         contract,
+        merged_into: Vec::new(),
         origin: Default::default(),
         providers: Vec::new(),
         observed_roles: Default::default(),

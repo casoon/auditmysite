@@ -37,6 +37,11 @@ pdf-findings-false-positive-risk = Falschpositiv-Risiko
 pdf-findings-bfsg-eaa-expanded = BFSG-/EAA-Relevanz (Barrierefreiheitsstärkungsgesetz / European Accessibility Act)
 pdf-findings-bfsg-eaa = BFSG-/EAA-Relevanz
 pdf-findings-action-assessment = Maßnahmenbewertung
+pdf-findings-sources = Ebenfalls gemeldet von
+pdf-findings-source-positions = { $total ->
+        [one] { $positions }
+       *[other] { $shown } von { $total } Stellen: { $positions }
+    }
 pdf-findings-expected-effect = Erwartete Wirkung
 pdf-findings-complexity-reason = Komplexitätsgrund
 pdf-findings-verification = Prüfung

@@ -6,15 +6,20 @@
 //! comment, and probes whether the referenced `.map` file is itself publicly
 //! reachable. A reachable source map is a real information leak (original
 //! source, comments, internal file paths) — this only reports presence, not
-//! the map's contents.
+//! the map's contents. Only files of the page's own site count: the map of a
+//! CDN library publishes that library's source.
+
+use std::collections::HashMap;
 
 use html5ever::{parse_document, tendril::TendrilSink};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use tracing::debug;
 use url::Url;
 
 use crate::contracts::collection::{reason, Collected};
+use crate::model::same_site;
 
 /// Cap on how many JS/CSS assets get their sourceMappingURL checked, largest
 /// pages first in document order — bounds probe time on asset-heavy pages.
@@ -23,9 +28,11 @@ const MAX_ASSETS_CHECKED: usize = 20;
 /// Result of the public source-map leak probe.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SourceMapLeakAudit {
-    /// Number of JS/CSS assets whose sourceMappingURL comment was checked
+    /// Number of the site's own JS/CSS assets whose sourceMappingURL comment
+    /// was checked
     pub assets_checked: u32,
-    /// Assets whose referenced `.map` file is publicly reachable (HTTP 2xx)
+    /// Assets whose referenced `.map` file is publicly reachable (HTTP 2xx
+    /// with a source map as its body)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub leaks: Vec<SourceMapLeak>,
 }
@@ -76,11 +83,16 @@ pub(crate) async fn audit_source_maps_trusting(
     if !page_resp.status().is_success() {
         return Collected::Failed("http_error_status");
     }
+    // The page after redirects: relative URLs and "own site" refer to it.
+    let page = page_resp.url().clone();
     let Ok(html) = page_resp.text().await else {
         return Collected::Failed(reason::HTTP_REQUEST_FAILED);
     };
 
-    let asset_urls = extract_asset_urls(page_url, &html);
+    let asset_urls: Vec<String> = extract_asset_urls(page.as_str(), &html)
+        .into_iter()
+        .filter(|url| Url::parse(url).is_ok_and(|url| is_own_site(&page, &url)))
+        .collect();
     if asset_urls.is_empty() {
         return Collected::Empty(SourceMapLeakAudit::default());
     }
@@ -111,16 +123,24 @@ pub(crate) async fn audit_source_maps_trusting(
         let Some(map_url) = Url::parse(asset_url)
             .ok()
             .and_then(|base| base.join(&map_ref).ok())
+            .filter(|map_url| is_own_site(&page, map_url))
         else {
             continue;
         };
 
         // An unanswered map probe is no evidence the map is private.
-        let Ok(map_resp) = client.head(map_url.as_str()).send().await else {
+        let Ok(map_resp) = client.get(map_url.as_str()).send().await else {
             unanswered += 1;
             continue;
         };
-        if map_resp.status().is_success() {
+        if !map_resp.status().is_success() {
+            continue;
+        }
+        let Ok(map_body) = map_resp.text().await else {
+            unanswered += 1;
+            continue;
+        };
+        if is_source_map(&map_body) {
             debug!("Public source map leak: {} -> {}", asset_url, map_url);
             audit.leaks.push(SourceMapLeak {
                 asset_url: asset_url.clone(),
@@ -130,6 +150,29 @@ pub(crate) async fn audit_source_maps_trusting(
     }
 
     sourcemap_outcome(audit, unanswered)
+}
+
+/// Whether `url` lies on the site of `page` (same registrable domain).
+fn is_own_site(page: &Url, url: &Url) -> bool {
+    match (page.host_str(), url.host_str()) {
+        (Some(page), Some(other)) => same_site(page, other),
+        _ => false,
+    }
+}
+
+/// Whether `body` is a source map (ECMA-426): a JSON object with `version` and
+/// either `sources` and `mappings` or, for an indexed map, `sections`. A
+/// single-page app answers any `.map` URL with 200 and its HTML shell. The
+/// format allows one line starting with `)]}'` in front.
+fn is_source_map(body: &str) -> bool {
+    let json = match body.strip_prefix(")]}'") {
+        Some(rest) => rest.split_once('\n').map_or("", |(_, json)| json),
+        None => body,
+    };
+    serde_json::from_str::<HashMap<String, IgnoredAny>>(json).is_ok_and(|map| {
+        let has = |key: &str| map.contains_key(key);
+        has("version") && (has("sections") || (has("sources") && has("mappings")))
+    })
 }
 
 #[cfg(test)]
@@ -298,6 +341,48 @@ mod tests {
             extract_source_mapping_url(body),
             Some("app.css.map".to_string())
         );
+    }
+
+    #[test]
+    fn own_site_is_the_registrable_domain() {
+        let own = |page: &str, url: &str| {
+            is_own_site(&Url::parse(page).unwrap(), &Url::parse(url).unwrap())
+        };
+        assert!(own(
+            "https://www.example.com/",
+            "https://example.com/a.js.map"
+        ));
+        assert!(own(
+            "https://www.example.com/",
+            "https://static.example.com/a.js.map"
+        ));
+        assert!(!own(
+            "https://www.example.com/",
+            "https://cdn.example.net/a.js.map"
+        ));
+        assert!(!own("https://a.github.io/", "https://b.github.io/a.js.map"));
+        assert!(!own("https://www.example.com/", "data:text/javascript,1"));
+    }
+
+    #[test]
+    fn a_source_map_is_told_from_any_other_answer() {
+        assert!(is_source_map(
+            r#"{"version":3,"sources":["a.ts"],"mappings":"AAAA"}"#
+        ));
+        assert!(is_source_map(r#"{"version":3,"sections":[]}"#));
+        assert!(is_source_map(
+            ")]}'\n{\"version\":3,\"sources\":[],\"mappings\":\"\"}"
+        ));
+        for body in [
+            "",
+            "<!DOCTYPE html><html><body>App</body></html>",
+            r#"{"error":"not found"}"#,
+            r#"{"version":3}"#,
+            r#"{"sources":["a.ts"],"mappings":"AAAA"}"#,
+            r#"[3,["a.ts"],"AAAA"]"#,
+        ] {
+            assert!(!is_source_map(body), "{body}");
+        }
     }
 
     #[test]

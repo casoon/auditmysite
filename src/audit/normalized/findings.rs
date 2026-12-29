@@ -193,6 +193,9 @@ pub struct NormalizedFinding {
     /// Domain, source, outcome, applicability, cause and scoring
     /// responsibility — the contract every domain shares (#780).
     pub contract: crate::audit::finding_contract::FindingContract,
+    /// Ids of the findings that lead the defect this one reports as well
+    /// (`audit::same_defect`, #1437); empty for a finding to act on.
+    pub merged_into: Vec<String>,
 }
 
 /// The JSON form of [`NormalizedFinding`], field for field in JSON order.
@@ -264,6 +267,8 @@ struct NormalizedFindingWire {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     observed_roles: std::collections::BTreeMap<String, usize>,
     contract: crate::audit::finding_contract::FindingContract,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    merged_into: Vec<String>,
 }
 
 impl From<NormalizedFinding> for NormalizedFindingWire {
@@ -313,6 +318,7 @@ impl From<NormalizedFinding> for NormalizedFindingWire {
             observed_roles,
             urgent_occurrences: _,
             contract,
+            merged_into,
         } = f;
         Self {
             id,
@@ -354,6 +360,7 @@ impl From<NormalizedFinding> for NormalizedFindingWire {
             providers,
             observed_roles,
             contract,
+            merged_into,
         }
     }
 }
@@ -429,6 +436,7 @@ impl TryFrom<NormalizedFindingWire> for NormalizedFinding {
             observed_roles: w.observed_roles,
             urgent_occurrences: None,
             contract: w.contract,
+            merged_into: w.merged_into,
         })
     }
 }
@@ -440,13 +448,20 @@ impl NormalizedFinding {
         self.contract.domain.category()
     }
 
-    /// See [`is_bfsg_relevant_open`]: the one test for a legal flag.
+    /// Whether another finding leads the defect this one reports as well.
+    pub fn is_merged(&self) -> bool {
+        !self.merged_into.is_empty()
+    }
+
+    /// See [`is_bfsg_relevant_open`]: the one test for a legal flag. A defect
+    /// is flagged once, by its leading finding.
     pub fn is_bfsg_relevant(&self) -> bool {
-        is_bfsg_relevant_open(
-            &self.bfsg_relevance,
-            self.occurrence_count,
-            &self.verification,
-        )
+        !self.is_merged()
+            && is_bfsg_relevant_open(
+                &self.bfsg_relevance,
+                self.occurrence_count,
+                &self.verification,
+            )
     }
 
     /// A legal flag that reaches the consequences (verdict `fail_on_legal_flags`,
@@ -776,7 +791,7 @@ pub(super) fn build_wcag_findings(violations: &[crate::wcag::Violation]) -> Vec<
                 .unwrap_or_else(|| first.rule_name.clone());
 
             let id = a11y_report::FindingId::new(&tax_id, std::iter::empty()).to_string();
-            let contract = crate::audit::finding_contract::FindingContract::wcag(&tax_id, &id);
+            let contract = crate::audit::finding_contract::FindingContract::wcag(&tax_id);
             // All occurrences, not the capped `occurrences` sample.
             let (patterns, pattern_count) = finding_patterns(
                 &tax_id,
@@ -838,6 +853,7 @@ pub(super) fn build_wcag_findings(violations: &[crate::wcag::Violation]) -> Vec<
                         .count(),
                 ),
                 contract,
+                merged_into: Vec::new(),
             }
         })
         .collect();

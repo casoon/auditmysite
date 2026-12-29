@@ -222,19 +222,29 @@
         result.serviceWorkerSupported = 'serviceWorker' in navigator;
         result.serviceWorkerControlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
 
-        const sensitiveNamePattern = /(pass|pwd|credit|card|cc-|cc_|cvc|cvv|iban|account|konto|login|email|mail|tel|phone|token|secret)/i;
+        // Whole words only: "tel" is a phone field, "Hotel" is not. Names are
+        // often written without a separator (userEmail, phonenumber), so a
+        // keyword may carry one of the usual qualifiers and suffixes.
+        const sensitiveWord = new RegExp(
+            '^(?:user|login|new|old|current|confirm|repeat|access|auth|csrf|api|client|customer|contact|billing|shipping)?' +
+            '(?:passwor[dt]|passwd|passphrase|passcode|pass|pwd|creditcard|credit|card|cvc|cvv|iban|account|konto|login|e?mail|telefon|telephone|tel|phone|token|secret)' +
+            '(?:id|no|nr|num|number|nummer|name|holder|inhaber|code|exp|expiry|address|adresse|confirm|confirmation|repeat)?$'
+        );
+        const sensitiveAutocomplete = /^(?:email|tel(?:-.+)?|cc-.+|(?:current|new)-password|one-time-code)$/;
+        const hasSensitiveWord = text => text.toLowerCase().split(/[^\p{L}]+/u).some(word => sensitiveWord.test(word));
+        const splitCamelCase = name => name
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
         const isSensitiveInput = input => {
             const type = (input.getAttribute('type') || 'text').toLowerCase();
-            const name = [
-                input.getAttribute('name'),
-                input.getAttribute('id'),
-                input.getAttribute('autocomplete'),
-                input.getAttribute('placeholder'),
-                input.getAttribute('aria-label')
-            ].filter(Boolean).join(' ');
-            return ['password', 'email', 'tel'].includes(type) ||
-                ['cc-number', 'cc-csc', 'cc-exp', 'one-time-code'].includes((input.getAttribute('autocomplete') || '').toLowerCase()) ||
-                sensitiveNamePattern.test(name);
+            if (['password', 'email', 'tel'].includes(type)) return true;
+            if (['submit', 'button', 'reset', 'image'].includes(type)) return false;
+            const autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
+            if (autocomplete.some(token => sensitiveAutocomplete.test(token))) return true;
+            const names = [input.getAttribute('name'), input.getAttribute('id')].filter(Boolean);
+            const labels = [input.getAttribute('placeholder'), input.getAttribute('aria-label')].filter(Boolean);
+            return names.some(name => /(?:^|[^a-z0-9])cc[-_]/i.test(name) || hasSensitiveWord(splitCamelCase(name))) ||
+                labels.some(hasSensitiveWord);
         };
         result.formSecurity = {
             sensitiveForms: 0,

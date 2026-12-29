@@ -423,8 +423,11 @@ pub(in crate::output::pdf) fn render_robots(
         );
     } else if robots.blocks_ai_citation {
         builder = builder.add_component(
-            Callout::info(i18n.t("pdf-robots-limit-ai-body"))
-                .with_title(i18n.t("pdf-robots-limit-ai-title")),
+            Callout::info(i18n.t_args(
+                "pdf-robots-limit-ai-body",
+                &[("bots", robots.blocked_ai_search_bots.join(", "))],
+            ))
+            .with_title(i18n.t("pdf-robots-limit-ai-title")),
         );
     } else if !robots.blocked_ai_bots.is_empty() {
         // Training bots blocked, citation bots allowed — this is the citationFriendly default

@@ -7,6 +7,7 @@ use renderreport::components::advanced::KeyValueList;
 
 use super::findings::report_code_label;
 use super::helpers::{effort_short_label_i18n, priority_label_i18n, role_label_i18n};
+use crate::audit::finding_contract::FindingDomain;
 use crate::i18n::I18n;
 use crate::output::report_model::FindingGroup;
 
@@ -154,6 +155,48 @@ fn retest_text(group: &FindingGroup, i18n: &I18n) -> String {
     text
 }
 
+/// How a card and an evidence entry name the module a finding comes from.
+pub(super) fn source_module(domain: FindingDomain, i18n: &I18n) -> String {
+    match domain {
+        FindingDomain::Accessibility => "WCAG".to_string(),
+        other => i18n.t(&format!("module-{}", other.as_str().replace('_', "-"))),
+    }
+}
+
+/// Every rule that reports the defect of a card, the leading one first;
+/// `None` when it is the only one (#1437).
+fn sources_text(group: &FindingGroup, i18n: &I18n) -> Option<String> {
+    if group.sources.is_empty() {
+        return None;
+    }
+    let entry = |rule: &str, domain, count: usize| {
+        i18n.count_with(
+            "pdf-analysis-card-source",
+            count,
+            &[
+                ("rule", rule.to_string()),
+                ("module", source_module(domain, i18n)),
+            ],
+        )
+    };
+    let lead = &group.finding;
+    Some(
+        std::iter::once(entry(
+            &lead.rule_id,
+            lead.contract.domain,
+            lead.occurrence_count,
+        ))
+        .chain(
+            group
+                .sources
+                .iter()
+                .map(|s| entry(&s.rule_id, s.domain, s.occurrence_count)),
+        )
+        .collect::<Vec<_>>()
+        .join("; "),
+    )
+}
+
 /// One card: reach, cause, problem, impact with its evidence status, fix,
 /// the check after the fix, priority with effort and owner, finding id.
 pub(super) fn analysis_card(group: &FindingGroup, card: AnalysisCard, i18n: &I18n) -> KeyValueList {
@@ -201,6 +244,9 @@ pub(super) fn analysis_card(group: &FindingGroup, card: AnalysisCard, i18n: &I18
     );
     if let Some(effect) = card.score_effect {
         kv = kv.add(i18n.t("pdf-analysis-card-key-score-effect"), effect);
+    }
+    if let Some(sources) = sources_text(group, i18n) {
+        kv = kv.add(i18n.t("pdf-analysis-card-key-sources"), sources);
     }
     kv.add(i18n.t("pdf-analysis-card-key-finding"), &group.finding.id)
 }

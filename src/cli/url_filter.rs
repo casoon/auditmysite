@@ -21,12 +21,15 @@ pub fn select_urls(urls: Vec<String>, include: &[String], exclude: &[String]) ->
         return urls;
     }
     urls.into_iter()
-        .filter(|url| {
-            let path = url_path(url);
-            (include.is_empty() || include.iter().any(|p| path_matches(p, &path)))
-                && !exclude.iter().any(|p| path_matches(p, &path))
-        })
+        .filter(|url| is_selected(url, include, exclude))
         .collect()
+}
+
+/// Whether the path of `url` passes the include/exclude patterns.
+pub fn is_selected(url: &str, include: &[String], exclude: &[String]) -> bool {
+    let path = url_path(url);
+    (include.is_empty() || include.iter().any(|p| path_matches(p, &path)))
+        && !exclude.iter().any(|p| path_matches(p, &path))
 }
 
 /// One stratum of a structural URL sample: how many candidates it held and

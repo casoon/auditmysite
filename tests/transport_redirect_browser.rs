@@ -133,6 +133,67 @@ async fn http_entry_redirecting_to_https_is_judged_as_https() {
     }
 }
 
+/// An entry on another host than the served page (apex to www): what belongs
+/// to the page is judged against the host it was served from. Its own files
+/// and cookies are first-party and its links are checked; a file of a third
+/// host stays third-party and a dead link stays broken.
+#[tokio::test]
+#[ignore = "needs real Chrome; run with `cargo test --test transport_redirect_browser -- --ignored`"]
+async fn a_redirect_to_another_host_makes_that_host_the_first_party() {
+    let page = "<!doctype html><html lang=\"en\"><head><title>Shop</title>\
+        <script src=\"/own.js\"></script><script src=\"{{OTHER}}/lib.js\"></script></head>\
+        <body><main><h1>Hello</h1><a href=\"/there\">There</a> <a href=\"/gone\">Gone</a>\
+        </main></body></html>";
+    let script = |path: &str| {
+        Route::new(path, 200, format!("var x = '{}';", "x".repeat(2000)))
+            .header("Content-Type", "application/javascript")
+    };
+    let other = serve_routes(vec![script("/lib.js")], Transport::Http);
+    let served = serve_routes(
+        vec![
+            Route::new("/page", 200, page.replace("{{OTHER}}", &other.url))
+                .header("Set-Cookie", "session=1; Path=/"),
+            script("/own.js"),
+            Route::new("/there", 200, PAGE),
+            Route::new("/gone", 404, ""),
+        ],
+        Transport::Http,
+    );
+    let target = format!("{}/page", served.url.replace("127.0.0.1", "localhost"));
+    let entry_server = serve_routes(
+        vec![Route::new("/", 301, "").header("Location", &target)],
+        Transport::Http,
+    );
+
+    let report = audit_entry(&format!("{}/", entry_server.url)).await;
+    entry_server.stop();
+    served.stop();
+    other.stop();
+
+    let performance = report.performance.as_ref().expect("performance");
+    let third_party = performance.third_party.as_ref().expect("third party");
+    let origins: Vec<&str> = third_party
+        .origins
+        .iter()
+        .map(|o| o.origin.as_str())
+        .collect();
+    assert_eq!(origins, ["127.0.0.1"], "only the other host is third-party");
+    let split = performance.render_blocking.as_ref().expect("blocking");
+    assert_eq!(split.third_party_origin_count, 1, "{split:?}");
+
+    let seo = report.discoverability.seo.as_ref().expect("seo");
+    assert_eq!(
+        seo.technical.broken_links,
+        [format!("{} (HTTP 404)", target.replace("/page", "/gone"))]
+    );
+    let cookies = seo.technical.cookie_inventory.as_ref().expect("cookies");
+    let session = cookies
+        .iter()
+        .find(|c| c.name == "session")
+        .expect("cookie");
+    assert!(!session.third_party, "{session:?}");
+}
+
 /// The other direction: an `https://` entry that the server sends to
 /// `http://` is not a secure document, whatever the requested URL says.
 #[tokio::test]

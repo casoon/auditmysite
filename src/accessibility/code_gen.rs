@@ -1,8 +1,7 @@
 //! Code fix generation — produces `suggested_code` for WCAG violations.
 //!
-//! Given the WCAG rule ID (e.g. "1.1.1"), the element's outer HTML snippet,
-//! and optional context from the Violation, this module returns a concrete
-//! HTML code example showing how the element should be fixed.
+//! [`CODE_FIXES`] says for each rule id whether and how its fix is written as
+//! code; the element's outer HTML becomes the corrected element.
 
 /// Maximum length of the html_snippet stored on a Violation.
 /// Longer outer HTML is truncated with an ellipsis.
@@ -22,237 +21,182 @@ pub(crate) fn truncate_html(html: String) -> String {
     format!("{}…", &html[..boundary])
 }
 
-/// Generate a concrete `suggested_code` string for a WCAG violation.
-///
-/// # Arguments
-/// * `wcag_rule` – WCAG criterion, e.g. `"1.1.1"`, `"3.1.1"`.
-/// * `html_snippet` – Outer HTML of the problematic element, if available.
-/// * `role` – Accessibility role of the node, if known.
-/// * `fix_suggestion` – Existing text-based fix from the rule, used as fallback.
-pub(crate) fn generate_suggested_code(
-    wcag_rule: &str,
-    html_snippet: Option<&str>,
-    role: Option<&str>,
-    fix_suggestion: Option<&str>,
-) -> Option<String> {
-    match wcag_rule {
-        "1.1.1" => suggest_alt_text(html_snippet, role),
-        "2.4.2" => Some("<title>Descriptive page title</title>".to_string()),
-        "3.1.1" => suggest_lang(html_snippet),
-        "1.4.3" | "1.4.6" => suggest_contrast(fix_suggestion),
-        "4.1.2" => suggest_name_role_value(html_snippet, role),
-        "1.3.1" => suggest_form_label(html_snippet, role),
-        "2.1.1" | "2.1.3" => suggest_keyboard(html_snippet, role),
-        "1.3.5" => suggest_autocomplete(html_snippet),
-        // 2.4.4/2.4.9 (link purpose) has no generator: a meaningful accessible
-        // name requires knowing the link's actual destination/intent, which
-        // can't be inferred from the HTML alone — a placeholder like
-        // "Link target" would be exactly as non-descriptive as the violation
-        // itself (#QA-039 report review).
-        _ => None,
-    }
+/// How the fix of a rule is written as code.
+#[derive(Clone, Copy)]
+enum CodeFix {
+    /// The same code whatever the element looks like.
+    Template(&'static str),
+    /// An attribute on the element itself.
+    Attribute(&'static str, &'static str),
+    /// A `<label>` in front of the native form field.
+    FieldLabel,
+    /// The `autocomplete` token, where the field's type names it.
+    Autocomplete,
+    /// Keyboard access for an element with a click handler.
+    ClickHandler,
 }
 
-// ─── Rule-specific generators ────────────────────────────────────────────────
-
-fn suggest_alt_text(html_snippet: Option<&str>, role: Option<&str>) -> Option<String> {
-    let html = html_snippet?;
-
-    // SVG: offer both decorative and informative patterns
-    if role == Some("graphics-document") || role == Some("graphics-symbol") || html.contains("<svg")
-    {
-        return Some(
+/// The rules with a code fix, by taxonomy rule id. A rule is only listed when
+/// the corrected markup follows from the element: a link purpose, a contrast
+/// or a correct role cannot be read off it, and a placeholder there would be
+/// as wrong as the finding (#QA-039).
+const CODE_FIXES: &[(&str, CodeFix)] = &[
+    (
+        "images/alt-missing",
+        CodeFix::Attribute("alt", "Image description"),
+    ),
+    (
+        "images/area-alt-missing",
+        CodeFix::Attribute("alt", "Description"),
+    ),
+    (
+        "images/input-alt-missing",
+        CodeFix::Attribute("alt", "Description"),
+    ),
+    (
+        "images/role-img-name-missing",
+        CodeFix::Attribute("aria-label", "Description"),
+    ),
+    (
+        "names/indicator-name-missing",
+        CodeFix::Attribute("aria-label", "Description"),
+    ),
+    (
+        "objects/alt-missing",
+        CodeFix::Attribute("aria-label", "Description"),
+    ),
+    (
+        "svg/name-missing",
+        CodeFix::Template(
             "<!-- Decorative (icon next to visible text): -->\n\
              <svg aria-hidden=\"true\">…</svg>\n\n\
              <!-- Informative (standalone image without text context): -->\n\
-             <svg role=\"img\" aria-label=\"Description\"><title>Description</title>…</svg>"
-                .to_string(),
-        );
-    }
+             <svg role=\"img\" aria-label=\"Description\"><title>Description</title>…</svg>",
+        ),
+    ),
+    ("document-title", PAGE_TITLE),
+    ("document/title-empty", PAGE_TITLE),
+    ("document/title-missing", PAGE_TITLE),
+    ("document/lang-missing", PAGE_LANG),
+    ("html-has-lang", PAGE_LANG),
+    (
+        "buttons/name-missing",
+        CodeFix::Attribute("aria-label", "What the button does"),
+    ),
+    ("names/required-missing", CodeFix::FieldLabel),
+    ("forms/label-missing", CodeFix::FieldLabel),
+    ("forms/autocomplete-invalid", CodeFix::Autocomplete),
+    (
+        "keyboard/click-handler-not-focusable",
+        CodeFix::ClickHandler,
+    ),
+    (
+        "keyboard/scrollable-region-not-focusable",
+        CodeFix::Attribute("tabindex", "0"),
+    ),
+];
 
-    // img tag: inject alt attribute
-    if html.trim_start().starts_with("<img") {
-        let fixed = inject_attribute(html, "alt", "Image description");
-        return Some(fixed);
-    }
+const PAGE_TITLE: CodeFix = CodeFix::Template("<title>Descriptive page title</title>");
+/// The language of the content is not known here, so the code says to set it.
+const PAGE_LANG: CodeFix =
+    CodeFix::Template("<!-- lang: the language of the page content --><html lang=\"en\">");
 
-    // icon / other img-role element: recommend aria-label
-    if let Some(fixed) = inject_attribute_if_missing(html, "aria-label", "Description") {
-        return Some(fixed);
-    }
-
-    None
+fn code_fix(rule_id: &str) -> Option<CodeFix> {
+    CODE_FIXES
+        .iter()
+        .find(|(id, _)| *id == rule_id)
+        .map(|(_, fix)| *fix)
 }
 
-fn suggest_lang(html_snippet: Option<&str>) -> Option<String> {
-    if let Some(html) = html_snippet {
-        if html.contains("<html") {
-            let fixed = inject_attribute(html, "lang", "de");
-            return Some(fixed);
+/// Whether the code fix of a rule is made from the element's outer HTML.
+pub(crate) fn reads_element(rule_id: &str) -> bool {
+    code_fix(rule_id).is_some_and(|fix| !matches!(fix, CodeFix::Template(_)))
+}
+
+/// Generate a concrete `suggested_code` string for a WCAG violation.
+///
+/// # Arguments
+/// * `rule_id` – taxonomy rule id, e.g. `"images/alt-missing"`.
+/// * `html` – Outer HTML of the problematic element, if available.
+pub(crate) fn generate_suggested_code(rule_id: &str, html: Option<&str>) -> Option<String> {
+    let code = match (code_fix(rule_id)?, html) {
+        (CodeFix::Template(code), _) => code.to_string(),
+        (_, None) => return None,
+        (CodeFix::Attribute(name, value), Some(html)) => set_attribute(html, name, value),
+        (CodeFix::FieldLabel, Some(html)) => label_field(html)?,
+        (CodeFix::Autocomplete, Some(html)) => {
+            let field_type = attribute(html, "type")?.1;
+            let token = ["email", "tel", "url"]
+                .into_iter()
+                .find(|token| field_type.eq_ignore_ascii_case(token))?;
+            set_attribute(html, "autocomplete", token)
         }
-    }
-    Some("<html lang=\"de\">".to_string())
+        (CodeFix::ClickHandler, Some(html)) => format!(
+            "<!-- Add tabindex=\"0\" and a keydown handler to make this element keyboard-operable -->\n{}",
+            set_attribute(html, "tabindex", "0")
+        ),
+    };
+    Some(truncate_html(code))
 }
 
-fn suggest_contrast(fix_suggestion: Option<&str>) -> Option<String> {
-    // Contrast fixes require knowing the actual colors; provide a commented hint
-    let base = "/* Increase contrast ratio — at least 4.5:1 for normal text, 3:1 for large text */";
-    if let Some(fix) = fix_suggestion {
-        Some(format!("{}\n/* Note: {} */", base, fix))
-    } else {
-        Some(base.to_string())
+/// A `<label>` for a native form field; an ARIA widget cannot take one.
+fn label_field(html: &str) -> Option<String> {
+    if !matches!(
+        &html[..tag_name_end(html)],
+        "<input" | "<select" | "<textarea"
+    ) {
+        return None;
     }
-}
-
-fn suggest_name_role_value(html_snippet: Option<&str>, role: Option<&str>) -> Option<String> {
-    let html = html_snippet?;
-
-    if html.contains("__next-route-announcer__") {
-        return Some(inject_attribute(html, "aria-label", "Page transition"));
-    }
-
-    // Decorative <hr> — separator role does not need an accessible name.
-    // Hide it from assistive tech instead.
-    if html.trim_start().starts_with("<hr") {
-        return Some(inject_attribute(html, "aria-hidden", "true"));
-    }
-
-    // Button without accessible name
-    if html.contains("<button") || role == Some("button") {
-        return Some(inject_attribute(html, "aria-label", "Button"));
-    }
-
-    // Input without label — show label wrapper
-    if html.contains("<input") || role == Some("textbox") || role == Some("combobox") {
-        let id_hint = extract_attr(html, "id")
-            .or_else(|| extract_attr(html, "name"))
-            .unwrap_or("field-id");
-        return Some(format!(
-            "<label for=\"{id}\">Field label</label>\n{html}",
-            id = id_hint,
-            html = ensure_attr(html, "id", id_hint),
-        ));
-    }
-
-    // Generic names require page-specific intent. Avoid emitting placeholder
-    // text into JSON/PDF when no concrete label can be inferred.
-    None
-}
-
-fn suggest_form_label(html_snippet: Option<&str>, role: Option<&str>) -> Option<String> {
-    let html = html_snippet?;
-
-    if html.contains("<input")
-        || html.contains("<select")
-        || html.contains("<textarea")
-        || role == Some("textbox")
-        || role == Some("combobox")
-        || role == Some("listbox")
-    {
-        let id_hint = extract_attr(html, "id")
-            .or_else(|| extract_attr(html, "name"))
-            .unwrap_or("field-id");
-        let tagged = ensure_attr(html, "id", id_hint);
-        return Some(format!(
-            "<label for=\"{id}\">Field label</label>\n{html}",
-            id = id_hint,
-            html = tagged,
-        ));
-    }
-
-    None
-}
-
-fn suggest_keyboard(html_snippet: Option<&str>, role: Option<&str>) -> Option<String> {
-    let html = html_snippet?;
-
-    // Non-interactive element used as button/link
-    if role == Some("button") && !html.contains("<button") {
-        return Some(inject_attribute(html, "tabindex", "0"));
-    }
-
+    let value = |name| {
+        attribute(html, name)
+            .map(|(_, value)| value)
+            .filter(|value| !value.trim().is_empty())
+    };
+    let id = value("id").or_else(|| value("name")).unwrap_or("field-id");
     Some(format!(
-        "<!-- Add tabindex=\"0\" and a keydown handler to make this element keyboard-operable -->\n{}",
-        inject_attribute(html, "tabindex", "0")
+        "<label for=\"{id}\">Field label</label>\n{}",
+        set_attribute(html, "id", id)
     ))
 }
 
-fn suggest_autocomplete(html_snippet: Option<&str>) -> Option<String> {
-    let html = html_snippet?;
-    if html.contains("<input") {
-        let fixed = inject_attribute(html, "autocomplete", "email");
-        return Some(fixed);
+// ─── HTML attribute helpers ───────────────────────────────────────────────────
+//
+// The HTML comes from `DOM.getOuterHTML`: tag names in lower case, every
+// attribute written as ` name="value"` with the quotes in the value escaped.
+
+/// Where the tag name of the element ends.
+fn tag_name_end(html: &str) -> usize {
+    html.find([' ', '>']).unwrap_or(html.len())
+}
+
+/// An attribute of the element's own tag: its range with the leading space,
+/// and its value.
+pub(super) fn attribute<'a>(
+    html: &'a str,
+    name: &str,
+) -> Option<(std::ops::Range<usize>, &'a str)> {
+    let mut start = tag_name_end(html);
+    while html[start..].starts_with(' ') {
+        let value = start + html[start..].find("=\"")? + 2;
+        let end = value + html[value..].find('"')?;
+        if html[start + 1..value - 2].eq_ignore_ascii_case(name) {
+            return Some((start..end + 1, &html[value..end]));
+        }
+        start = end + 1;
     }
     None
 }
 
-// ─── HTML attribute helpers ───────────────────────────────────────────────────
-
-/// Add or overwrite `name="value"` on the first tag in `html`.
-/// If the attribute already exists with a non-empty value it is left unchanged.
-fn inject_attribute(html: &str, name: &str, value: &str) -> String {
-    // Find end of opening tag
-    if let Some(close) = html.find('>') {
-        let (tag, _rest) = html.split_at(close);
-
-        // If attribute already present with a value, leave it
-        let attr_pattern = format!("{}=", name);
-        if tag.contains(&attr_pattern) {
-            return html.to_string();
-        }
-
-        // Self-closing tag: insert before ' />' or '>'
-        let insert_point = if tag.ends_with(" /") || tag.ends_with('/') {
-            close - 1
-        } else {
-            close
-        };
-
-        let (before, after_slash) = html.split_at(insert_point);
-        format!(
-            "{before} {name}=\"{value}\"{after_slash}",
-            before = before,
-            name = name,
-            value = value,
-            after_slash = after_slash,
-        )
-    } else {
-        html.to_string()
+/// Set `name="value"` on the element, in place of the attribute it has. It is
+/// written right behind the tag name, where neither a long `src` nor the cut
+/// of [`truncate_html`] hides it.
+fn set_attribute(html: &str, name: &str, value: &str) -> String {
+    let mut rest = html.to_string();
+    if let Some((range, _)) = attribute(html, name) {
+        rest.replace_range(range, "");
     }
-}
-
-/// Like `inject_attribute`, but only inject when the attribute is absent.
-/// Returns `None` when the attribute already exists.
-fn inject_attribute_if_missing(html: &str, name: &str, value: &str) -> Option<String> {
-    let attr_pattern = format!("{}=", name);
-    if html.contains(&attr_pattern) {
-        return None;
-    }
-    Some(inject_attribute(html, name, value))
-}
-
-/// Ensure an element has the given `id` attribute. If it already has one,
-/// return the html unchanged; otherwise inject `id="<value>"`.
-fn ensure_attr(html: &str, attr: &str, value: &str) -> String {
-    let pattern = format!("{}=", attr);
-    if html.contains(&pattern) {
-        html.to_string()
-    } else {
-        inject_attribute(html, attr, value)
-    }
-}
-
-/// Extract the value of a simple attribute from an HTML snippet.
-fn extract_attr<'a>(html: &'a str, attr: &str) -> Option<&'a str> {
-    let needle = format!("{}=\"", attr);
-    let start = html.find(&needle)? + needle.len();
-    let end = html[start..].find('"')? + start;
-    let val = &html[start..end];
-    if val.is_empty() {
-        None
-    } else {
-        Some(val)
-    }
+    rest.insert_str(tag_name_end(html), &format!(" {name}=\"{value}\""));
+    rest
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
@@ -261,65 +205,133 @@ fn extract_attr<'a>(html: &'a str, attr: &str) -> Option<&'a str> {
 mod tests {
     use super::*;
 
+    fn code(rule_id: &str, html: &str) -> String {
+        generate_suggested_code(rule_id, Some(html)).unwrap_or_else(|| panic!("{rule_id}: none"))
+    }
+
+    /// A rule id that is renamed or removed must not leave its fix unreachable.
     #[test]
-    fn inject_alt_into_img() {
-        let html = "<img src=\"/logo.png\" class=\"logo\">";
-        let result = inject_attribute(html, "alt", "Logo");
-        assert!(result.contains("alt=\"Logo\""));
-        assert!(result.contains("src=\"/logo.png\""));
+    fn every_code_fix_names_a_taxonomy_rule_once() {
+        let mut seen = std::collections::HashSet::new();
+        for (rule_id, _) in CODE_FIXES {
+            assert!(
+                crate::taxonomy::RuleLookup::by_id(rule_id).is_some(),
+                "{rule_id} is not in the taxonomy"
+            );
+            assert!(seen.insert(rule_id), "{rule_id} is listed twice");
+        }
     }
 
     #[test]
-    fn inject_does_not_overwrite_existing() {
-        let html = "<img src=\"/x.png\" alt=\"existing\">";
-        let result = inject_attribute(html, "alt", "new");
-        assert!(result.contains("alt=\"existing\""));
-        assert!(!result.contains("alt=\"new\""));
-    }
-
-    #[test]
-    fn suggest_alt_for_img() {
-        let code = generate_suggested_code(
-            "1.1.1",
-            Some("<img src=\"/hero.jpg\">"),
-            Some("image"),
-            None,
+    fn missing_alt_is_added_to_the_image() {
+        assert_eq!(
+            code("images/alt-missing", r#"<img src="/a>b.jpg" class="hero">"#),
+            r#"<img alt="Image description" src="/a>b.jpg" class="hero">"#
         );
-        assert!(code.is_some());
-        let c = code.unwrap();
-        assert!(c.contains("alt="));
+    }
+
+    /// The attribute the rule complains about is replaced, not left as it is;
+    /// `data-alt` is another attribute.
+    #[test]
+    fn a_blank_attribute_is_replaced() {
+        assert_eq!(
+            code(
+                "images/alt-missing",
+                r#"<img data-alt="x" alt=" " src="/a.jpg">"#
+            ),
+            r#"<img alt="Image description" data-alt="x" src="/a.jpg">"#
+        );
+        assert_eq!(
+            code(
+                "buttons/name-missing",
+                r#"<button aria-label=""><svg></svg></button>"#
+            ),
+            r#"<button aria-label="What the button does"><svg></svg></button>"#
+        );
     }
 
     #[test]
-    fn suggest_lang_html_tag() {
-        let code = generate_suggested_code("3.1.1", Some("<html>"), None, None);
-        let c = code.unwrap();
-        assert!(c.contains("lang=\"de\""));
+    fn a_long_source_does_not_hide_the_fix() {
+        let html = format!(r#"<img src="data:image/png;base64,{}">"#, "A".repeat(900));
+        let code = code("images/alt-missing", &html);
+        assert!(
+            code.starts_with(r#"<img alt="Image description" "#),
+            "{code}"
+        );
+        assert!(code.ends_with('…'), "{code}");
     }
 
     #[test]
-    fn suggest_lang_fallback() {
-        let code = generate_suggested_code("3.1.1", None, None, None);
-        assert_eq!(code.unwrap(), "<html lang=\"de\">");
+    fn label_names_the_field_by_its_id_or_name() {
+        assert_eq!(
+            code("forms/label-missing", r#"<input id="mail" type="email">"#),
+            "<label for=\"mail\">Field label</label>\n<input id=\"mail\" type=\"email\">"
+        );
+        assert_eq!(
+            code(
+                "forms/label-missing",
+                r#"<select name="land"><option id="de"></option></select>"#
+            ),
+            "<label for=\"land\">Field label</label>\n\
+             <select id=\"land\" name=\"land\"><option id=\"de\"></option></select>"
+        );
+        // A label does not name a custom widget.
+        assert_eq!(
+            generate_suggested_code(
+                "names/required-missing",
+                Some(r#"<div role="switch" tabindex="0"></div>"#)
+            ),
+            None
+        );
     }
 
     #[test]
-    fn suggest_page_title() {
-        let code = generate_suggested_code("2.4.2", None, None, None);
-        assert!(code.unwrap().contains("<title>"));
+    fn autocomplete_follows_the_field_type_and_is_never_guessed() {
+        assert_eq!(
+            code(
+                "forms/autocomplete-invalid",
+                r#"<input type="tel" autocomplete="phone">"#
+            ),
+            r#"<input autocomplete="tel" type="tel">"#
+        );
+        assert_eq!(
+            generate_suggested_code(
+                "forms/autocomplete-invalid",
+                Some(r#"<input type="text" autocomplete="vorname">"#)
+            ),
+            None
+        );
     }
 
     #[test]
-    fn next_route_announcer_gets_concrete_label() {
-        let code = generate_suggested_code(
-            "4.1.2",
-            Some("<div id=\"__next-route-announcer__\" role=\"alert\"></div>"),
-            Some("alert"),
-            None,
-        )
-        .unwrap();
-        assert!(code.contains("aria-label=\"Page transition\""));
-        assert!(!code.contains("["));
+    fn page_level_fixes_need_no_element() {
+        for (rule_id, tag) in [
+            ("document/title-missing", "<title>"),
+            ("document/lang-missing", "<html lang="),
+        ] {
+            assert!(!reads_element(rule_id));
+            assert!(generate_suggested_code(rule_id, None)
+                .unwrap()
+                .contains(tag));
+        }
+    }
+
+    /// Rules of a criterion that has other rules with a code fix: an invalid
+    /// role on a button is not repaired by a name.
+    #[test]
+    fn a_rule_without_a_code_fix_gets_none() {
+        for rule_id in [
+            "aria/role-invalid",
+            "links/name-missing",
+            "links/generic-name",
+            "contrast/text-insufficient",
+        ] {
+            assert_eq!(
+                generate_suggested_code(rule_id, Some("<button role=\"buton\">Go</button>")),
+                None,
+                "{rule_id}"
+            );
+        }
     }
 
     #[test]
@@ -327,13 +339,5 @@ mod tests {
         let long = "x".repeat(600);
         let result = truncate_html(long);
         assert!(result.len() <= HTML_SNIPPET_MAX + 4); // ellipsis is multi-byte
-    }
-
-    #[test]
-    fn extract_attr_value() {
-        let html = "<input id=\"email\" type=\"text\">";
-        assert_eq!(extract_attr(html, "id"), Some("email"));
-        assert_eq!(extract_attr(html, "type"), Some("text"));
-        assert_eq!(extract_attr(html, "name"), None);
     }
 }

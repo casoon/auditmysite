@@ -154,6 +154,79 @@ fn a_closed_stdout_does_not_panic() {
     assert_ne!(out.status.code(), Some(101), "{stderr}");
 }
 
+/// Every machine format is a document of its own on stdout, for one URL and
+/// for a batch, with a budget, a baseline and a sidecar reported next to it;
+/// the status lines are still there, on stderr.
+#[test]
+#[ignore = "needs Chrome"]
+fn stdout_is_one_json_document_in_every_machine_format() {
+    let page = common::fixture_server::serve_html(
+        "<!DOCTYPE html><html lang=\"en\"><head><title>Fixture page</title></head>\
+         <body><main><h1>Fixture</h1><p>Text.</p></main></body></html>"
+            .to_string(),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!("{}/ok", page.url);
+    std::fs::write(dir.path().join("urls.txt"), format!("{url}\n")).unwrap();
+    std::fs::write(
+        dir.path().join("auditmysite.toml"),
+        "[budgets]\nmax_total_kb = 0.0001\n",
+    )
+    .unwrap();
+    let run = |argv: &[&str]| {
+        let mut command = binary(dir.path());
+        command.args(argv).args(["--interactive", "off"]);
+        if std::env::var("CI").is_ok() {
+            command.arg("--no-sandbox");
+        }
+        let out = command.output().expect("binary runs");
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        serde_json::from_str::<serde_json::Value>(&stdout)
+            .unwrap_or_else(|e| panic!("{argv:?}: {e}\n{stdout}\n{stderr}"));
+        stderr
+    };
+
+    let stderr = run(&[
+        &url,
+        "-f",
+        "json",
+        "--modules",
+        "performance",
+        "--perf-runs",
+        "1",
+        "--screen-reader-report",
+        "--write-baseline",
+        "baseline.json",
+    ]);
+    for line in [
+        "Checking:",
+        "Starting browser",
+        "Auditing:",
+        "Budget:",
+        "Screen-reader JSON report saved",
+        "Baseline:",
+    ] {
+        assert!(stderr.contains(line), "{line} missing: {stderr}");
+    }
+    for format in ["ai", "summary", "sarif"] {
+        run(&[&url, "-f", format, "--modules", "a11y"]);
+    }
+    for format in ["json", "ai", "summary", "sarif"] {
+        run(&[
+            "--url-file",
+            "urls.txt",
+            "-f",
+            format,
+            "--modules",
+            "a11y",
+            "--baseline",
+            "baseline.json",
+        ]);
+    }
+    page.stop();
+}
+
 /// A batch in which every URL fails exits with the FAIL code (2) and carries
 /// no score of 0, only the counts.
 #[test]

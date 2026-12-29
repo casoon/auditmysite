@@ -2,6 +2,7 @@
 //!
 //! Loads `auditmysite.toml` from the current directory or parent directories.
 
+use clap::ValueEnum;
 use serde::Deserialize;
 use std::path::PathBuf;
 use tracing::info;
@@ -83,7 +84,8 @@ pub struct OutputConfig {
 #[derive(Debug, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ModulesConfig {
-    /// Enable performance analysis
+    /// Performance analysis: `true` runs only the modules set to `true`,
+    /// `false` leaves this one out of the default set
     pub performance: Option<bool>,
     /// Enable SEO analysis
     pub seo: Option<bool>,
@@ -205,27 +207,40 @@ impl Config {
     }
 
     /// Apply config file defaults to CLI args.
-    /// CLI args always take precedence over config file values.
+    ///
+    /// Without the `ArgMatches` a `--level` or `--interactive` given on the
+    /// command line looks like clap's default and is replaced;
+    /// [`Config::apply_to_parsed_args`] keeps it.
     pub fn apply_to_args(&self, args: &mut Args) {
-        self.apply_to_args_with_sources(args, false);
+        self.apply(args, false, false);
     }
 
-    /// Apply config file defaults while preserving known CLI-specified values.
-    ///
-    /// Clap fills defaults before we see `Args`, so callers that can inspect
-    /// `ArgMatches::value_source()` should pass whether `--interactive` came
-    /// from the command line. That lets `[interactive].mode` override the CLI
-    /// default while still preserving explicit `--interactive off|basic|full`.
+    /// Like [`Config::apply_to_args`], but keeps an `--interactive` that the
+    /// caller found on the command line.
     pub fn apply_to_args_with_sources(&self, args: &mut Args, interactive_from_cli: bool) {
-        // Audit settings (only if CLI didn't override)
-        if let Some(ref level_str) = self.audit.level {
-            // Only apply if user didn't specify --level explicitly
-            // clap default is "aa", so we check if it's still the default
-            match level_str.to_lowercase().as_str() {
-                "a" => args.level = WcagLevel::A,
-                "aa" => args.level = WcagLevel::AA,
-                "aaa" => args.level = WcagLevel::AAA,
-                _ => tracing::warn!("Invalid level in config: {}", level_str),
+        self.apply(args, false, interactive_from_cli);
+    }
+
+    /// Apply the config file to `args`, which were parsed from `matches`: an
+    /// explicit flag wins over the file, the file over the default.
+    ///
+    /// Clap fills defaults before we see `Args`; `ArgMatches` tells whether
+    /// a value came from the command line.
+    pub fn apply_to_parsed_args(&self, args: &mut Args, matches: &clap::ArgMatches) {
+        let from_cli =
+            |id| matches.value_source(id) == Some(clap::parser::ValueSource::CommandLine);
+        self.apply(args, from_cli("level"), from_cli("interactive"));
+    }
+
+    fn apply(&self, args: &mut Args, level_from_cli: bool, interactive_from_cli: bool) {
+        if !level_from_cli {
+            if let Some(ref level_str) = self.audit.level {
+                match level_str.to_lowercase().as_str() {
+                    "a" => args.level = WcagLevel::A,
+                    "aa" => args.level = WcagLevel::AA,
+                    "aaa" => args.level = WcagLevel::AAA,
+                    _ => tracing::warn!("Invalid level in config: {}", level_str),
+                }
             }
         }
 
@@ -247,7 +262,8 @@ impl Config {
 
         // Output settings
         if let Some(ref fmt) = self.output.format {
-            if args.format.is_none() {
+            // `-o report.json` names a format as well.
+            if args.format.is_none() && args.format_from_output().is_none() {
                 match fmt.to_lowercase().as_str() {
                     "json" => args.format = Some(OutputFormat::Json),
                     "pdf" => args.format = Some(OutputFormat::Pdf),
@@ -275,17 +291,29 @@ impl Config {
             }
         }
 
-        // Module settings
-        if !args.full {
-            for (enabled, module) in [
+        // Module settings: `--full` and `--modules` state the whole set.
+        if !args.full && args.modules.is_empty() {
+            let keys = [
                 (self.modules.performance, ModuleChoice::Performance),
                 (self.modules.seo, ModuleChoice::Seo),
                 (self.modules.security, ModuleChoice::Security),
                 (self.modules.mobile, ModuleChoice::Mobile),
-            ] {
-                if enabled == Some(true) && !args.modules.contains(&module) {
-                    args.modules.push(module);
-                }
+            ];
+            let set_to = |value: bool| {
+                keys.iter()
+                    .filter(move |(enabled, _)| *enabled == Some(value))
+                    .map(|(_, module)| *module)
+            };
+            args.modules = set_to(true).collect();
+            // With `false` keys only, the rest of the default set stays on.
+            if args.modules.is_empty() && set_to(false).next().is_some() {
+                args.modules = ModuleChoice::value_variants()
+                    .iter()
+                    .copied()
+                    .filter(|module| {
+                        *module != ModuleChoice::A11y && !set_to(false).any(|off| off == *module)
+                    })
+                    .collect();
             }
         }
     }
@@ -439,6 +467,82 @@ mode = "off"
         config.apply_to_args_with_sources(&mut args, true);
 
         assert_eq!(args.interactive, InteractiveMode::Full);
+    }
+
+    /// The arguments of a command line after `toml` was applied.
+    fn applied(toml: &str, flags: &[&str]) -> Args {
+        use clap::{CommandFactory, FromArgMatches};
+        let argv = ["auditmysite", "https://example.com"].iter().chain(flags);
+        let matches = Args::command().try_get_matches_from(argv).unwrap();
+        let mut args = Args::from_arg_matches(&matches).unwrap();
+        Config::parse(toml)
+            .unwrap()
+            .apply_to_parsed_args(&mut args, &matches);
+        args
+    }
+
+    /// For every key with a flag: the flag wins over the file, also when it
+    /// states the default, and the file wins over the default.
+    #[test]
+    fn an_explicit_flag_beats_the_file_and_the_file_the_default() {
+        let level = "[audit]\nlevel = \"a\"\n";
+        assert_eq!(applied(level, &[]).level, WcagLevel::A);
+        assert_eq!(applied(level, &["--level", "aa"]).level, WcagLevel::AA);
+        assert_eq!(applied(level, &["-l", "aaa"]).level, WcagLevel::AAA);
+
+        let interactive = "[interactive]\nmode = \"off\"\n";
+        assert_eq!(applied(interactive, &[]).interactive, InteractiveMode::Off);
+        let args = applied(interactive, &["--interactive", "full"]);
+        assert_eq!(args.interactive, InteractiveMode::Full);
+
+        let limits = "[audit]\ntimeout = 60\nconcurrency = 5\n";
+        let args = applied(limits, &[]);
+        assert_eq!((args.timeout, args.concurrency), (Some(60), Some(5)));
+        let args = applied(limits, &["-t", "30", "-c", "3"]);
+        assert_eq!((args.timeout, args.concurrency), (Some(30), Some(3)));
+
+        let path = "[output]\npath = \"file.json\"\n";
+        assert_eq!(applied(path, &[]).output, Some("file.json".into()));
+        assert_eq!(
+            applied(path, &["-o", "flag.pdf"]).output,
+            Some("flag.pdf".into())
+        );
+    }
+
+    /// `-o report.json` asks for JSON; a `format` in the file must not write
+    /// a PDF into it.
+    #[test]
+    fn the_output_extension_beats_the_format_of_the_file() {
+        let toml = "[output]\nformat = \"pdf\"\n";
+        let format = |flags: &[&str]| applied(toml, flags).effective_format();
+        assert_eq!(format(&[]), OutputFormat::Pdf);
+        assert_eq!(format(&["-f", "table"]), OutputFormat::Table);
+        assert_eq!(format(&["-o", "report.json"]), OutputFormat::Json);
+        assert_eq!(format(&["-o", "report.sarif"]), OutputFormat::Sarif);
+        // An extension that names no format leaves the choice to the file.
+        assert_eq!(format(&["-o", "report.out"]), OutputFormat::Pdf);
+        // Both in the file: `format` decides, as `-f` next to `-o` does.
+        let both = "[output]\nformat = \"json\"\npath = \"report.pdf\"\n";
+        assert_eq!(applied(both, &[]).effective_format(), OutputFormat::Json);
+    }
+
+    #[test]
+    fn the_file_switches_modules_off_and_a_module_flag_wins() {
+        use ModuleChoice::*;
+        let off = "[modules]\nperformance = false\n";
+        let args = applied(off, &[]);
+        assert!(!args.module_enabled(Performance));
+        for module in [Seo, Security, Mobile, HtmlConform, Stack] {
+            assert!(args.module_enabled(module), "{module:?}");
+        }
+        assert!(applied(off, &["--full"]).module_enabled(Performance));
+        assert!(applied(off, &["--modules", "performance"]).module_enabled(Performance));
+
+        // `true` selects, as before; it adds nothing to an explicit list.
+        let on = "[modules]\nseo = true\nmobile = false\n";
+        assert_eq!(applied(on, &[]).modules, [Seo]);
+        assert_eq!(applied(on, &["--modules", "a11y"]).modules, [A11y]);
+        assert!(applied("[modules]\n", &[]).modules.is_empty());
     }
 
     /// A gate threshold of the wrong type, a misspelt key or section and an

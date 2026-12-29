@@ -111,6 +111,13 @@ pub struct PipelineConfig {
     /// another language is another measurement. The profile records the
     /// value of the browser that took the measurement.
     pub accept_language: String,
+    /// User agent the browser sends instead of its own (`--request-mode bot`).
+    /// Like `disable_images` an option of the browser (`BrowserOptions`) the
+    /// pages are measured in, stated here for the cache signature: a server may
+    /// answer another client with another page.
+    pub user_agent: Option<String>,
+    /// Whether the browser runs without images (`--disable-images`).
+    pub disable_images: bool,
     /// Declared browser state every page starts from (#787). Its values are
     /// never reported; the profile carries digest and counts.
     pub storage_state: Option<crate::browser::StorageState>,
@@ -161,6 +168,8 @@ impl Default for PipelineConfig {
             journey_budget_ms: crate::a11y_journey::DEFAULT_BUDGET_MS,
             session: crate::browser::SessionPolicy::Isolated,
             accept_language: crate::browser::DEFAULT_ACCEPT_LANGUAGE.to_string(),
+            user_agent: None,
+            disable_images: false,
             storage_state: None,
             state_id: None,
             lang: "en".to_string(),
@@ -288,7 +297,7 @@ impl PipelineConfig {
         let mut enabled_only = self.rule_filter.enabled_only_rules.clone();
         enabled_only.sort();
         format!(
-            "v={};fmt={};level={};perf={};seo={};sec={};mobile={};html_conform={};privacy={};isolate_tp_impact={};perf_runs={};ssr_content={};stack={};experimental={};consent={};interactive={:?};state_changes={};journey_budget_ms={};session={};accept_language={};state_id={};state={};lang={};disabled={};enabled_only={};exclude={};display={};indexable={:?}",
+            "v={};fmt={};level={};perf={};seo={};sec={};mobile={};html_conform={};privacy={};isolate_tp_impact={};perf_runs={};ssr_content={};stack={};experimental={};consent={};interactive={:?};state_changes={};journey_budget_ms={};session={};accept_language={};user_agent={};images={};stability_budget_ms={};state_id={};state={};lang={};disabled={};enabled_only={};exclude={};display={};indexable={:?}",
             env!("CARGO_PKG_VERSION"),
             CACHE_FMT,
             self.wcag_level,
@@ -313,6 +322,9 @@ impl PipelineConfig {
             self.journey_budget_ms,
             self.session.as_str(),
             self.accept_language,
+            self.user_agent.as_deref().unwrap_or(""),
+            !self.disable_images as u8,
+            self.stability_budget_ms,
             self.state_id.as_deref().unwrap_or(""),
             self.storage_state.as_ref().map_or("", |s| s.digest.as_str()),
             self.lang,

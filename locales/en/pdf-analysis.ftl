@@ -120,6 +120,11 @@ pdf-analysis-card-key-priority = Priority, effort, owner
 pdf-analysis-card-key-score-effect = Score effect
 pdf-analysis-card-key-finding = Finding id
 pdf-analysis-card-key-retest = Check after the fix
+pdf-analysis-card-key-sources = Reported by
+pdf-analysis-card-source = { $count ->
+        [one] { $rule } ({ $module })
+       *[other] { $rule } ({ $module }, { $count } places)
+    }
 pdf-analysis-retest-others = { $others ->
         [one] Check the other element the same way.
        *[other] Check the other { $others } elements the same way.

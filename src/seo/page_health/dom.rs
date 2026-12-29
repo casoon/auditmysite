@@ -2,6 +2,7 @@
 
 use chromiumoxide::Page;
 
+use crate::browser::resource_content::resource_content;
 use crate::contracts::collection::{
     evaluate_js, CollectionLog, CollectionMethod, CollectorSpec, JsObject,
 };
@@ -84,7 +85,7 @@ pub(super) async fn run_dom_inspection(
     a.images_without_modern_format =
         parsed["imagesWithoutModernFormat"].as_u64().unwrap_or(0) as u32;
     a.oversized_images = parsed["oversizedImages"].as_u64().unwrap_or(0) as u32;
-    a.gif_images = parsed["gifImages"].as_u64().unwrap_or(0) as u32;
+    a.gif_images = count_animated_gifs(page, &parsed["gifUrls"]).await;
     a.font_display_issues = parsed["fontDisplayIssues"].as_u64().unwrap_or(0) as u32;
     a.font_face_count = parsed["fontFaceCount"].as_u64().unwrap_or(0) as u32;
     a.fonts_without_preload_count = parsed["fontsWithoutPreloadCount"].as_u64().unwrap_or(0) as u32;
@@ -231,9 +232,54 @@ pub(crate) fn counter_cases() {
     crate::contracts::collection::assert_js_contract::<JsObject>(serde_json::json!({}));
 }
 
+/// How many `<img>` elements show an animated GIF. A static one (a spacer, an
+/// icon) is no candidate for a video, and a file the browser does not hand out
+/// is not counted (#1435).
+async fn count_animated_gifs(page: &Page, urls: &serde_json::Value) -> u32 {
+    let mut animated = std::collections::HashMap::new();
+    let mut count = 0;
+    for url in urls
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|u| u.as_str())
+    {
+        if !animated.contains_key(url) {
+            let bytes = resource_content(page, url).await;
+            animated.insert(url, bytes.is_some_and(|b| is_animated_gif(&b)));
+        }
+        count += u32::from(animated[url]);
+    }
+    count
+}
+
+/// More than one frame: each frame of an animation has a graphic control
+/// extension (`21 F9 04 … 00`), followed by an image descriptor or another
+/// extension.
+fn is_animated_gif(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"GIF8")
+        && bytes
+            .windows(9)
+            .filter(|w| w[..3] == [0x21, 0xF9, 0x04] && w[7] == 0 && (w[8] == 0x2C || w[8] == 0x21))
+            .count()
+            > 1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_gif_with_several_frames_is_animated() {
+        let frame = [0x21, 0xF9, 0x04, 0, 10, 0, 0, 0, 0x2C, 0, 0, 0, 0];
+        let gif = |frames: usize| [b"GIF89a".to_vec(), frame.repeat(frames)].concat();
+        assert!(!is_animated_gif(&gif(0)));
+        assert!(!is_animated_gif(&gif(1)));
+        assert!(is_animated_gif(&gif(3)));
+        assert!(!is_animated_gif(
+            &[b"\x89PNG".to_vec(), frame.repeat(3)].concat()
+        ));
+    }
 
     fn strings(values: &[&str]) -> Vec<String> {
         values.iter().map(|v| v.to_string()).collect()

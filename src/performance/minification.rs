@@ -1,19 +1,18 @@
 //! Unminified JavaScript and CSS detection (#111).
 //!
-//! Uses PerformanceResourceTiming to identify JS/CSS resources that were
-//! served without minification, based on the compression ratio heuristic
-//! (high decodedBodySize / transferSize ratio → lots of redundant whitespace).
-//!
-//! Heuristic: a compression ratio ≥ 4.0 on a file larger than 10 KB that
-//! does not carry a `.min.` or `-min.` marker in its URL is flagged as
-//! likely unminified.  The estimated savings are (decoded_bytes − decoded_bytes
-//! / 3) as a conservative minification target (≈ 66 % size reduction typical
-//! of production minifiers).
+//! PerformanceResourceTiming names the JS/CSS resources; the browser hands over
+//! the source of each one larger than 10 KB without a `.min.` or `-min.` marker
+//! in its URL. Counted are the bytes a minifier removes without touching the
+//! code: comments, indentation, line breaks and repeated spaces. From 10 % and
+//! 2 KB on the file is reported, with exactly these bytes as the saving. A file
+//! whose source cannot be read is not judged. The compression ratio is no
+//! evidence: minified CSS reaches 5:1 and more under Brotli (#1435).
 
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
+use crate::browser::resource_content::resource_content;
 use crate::util::truncate_ellipsis as truncate;
 
 /// A single JS or CSS resource that appears to be unminified.
@@ -83,6 +82,7 @@ pub async fn analyze_minification(
     let mut unminified_scripts: Vec<UnminifiedAsset> = Vec::new();
     let mut unminified_styles: Vec<UnminifiedAsset> = Vec::new();
     let mut legacy_scripts: Vec<LegacyJavascriptAsset> = Vec::new();
+    let mut unread = 0usize;
 
     for entry in entries {
         let kind = classify_kind(&entry.url, &entry.initiator_type);
@@ -119,23 +119,14 @@ pub async fn analyze_minification(
             continue;
         }
 
-        // Heuristic: high compression ratio = unminified source
-        let is_likely_unminified = if entry.transfer_size > 0 {
-            let ratio = entry.decoded_body_size as f64 / entry.transfer_size as f64;
-            ratio >= 4.0
-        } else {
-            // Cached: rely on file size alone — large files without .min. are suspicious
-            entry.decoded_body_size >= 100_000
-        };
-
-        if !is_likely_unminified {
+        let Some(source) = resource_content(page, &entry.url).await else {
+            unread += 1;
             continue;
-        }
-
-        // Conservative savings estimate: minification typically achieves ~66 %
-        let savings_bytes = entry
-            .decoded_body_size
-            .saturating_sub(entry.decoded_body_size / 3);
+        };
+        let source = String::from_utf8_lossy(&source);
+        let Some(savings_bytes) = minifiable_bytes(&source) else {
+            continue;
+        };
 
         let asset = UnminifiedAsset {
             url: truncate(&entry.url, 120),
@@ -172,14 +163,18 @@ pub async fn analyze_minification(
         legacy_scripts.len()
     );
 
-    crate::contracts::collection::Collected::Measured(MinificationAnalysis {
+    let analysis = MinificationAnalysis {
         unminified_scripts,
         unminified_styles,
         total_savings_bytes,
         total_unminified_count,
         legacy_scripts,
         total_legacy_wasted_bytes,
-    })
+    };
+    if unread > 0 {
+        info!("Minification: source of {unread} file(s) not readable, not judged");
+    }
+    crate::contracts::collection::Collected::Measured(analysis)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -193,6 +188,61 @@ struct RawEntry {
     decoded_body_size: u64,
     #[serde(rename = "transferSize")]
     transfer_size: u64,
+}
+
+/// Smallest share and size of removable bytes that make a file unminified.
+const MIN_REMOVABLE_SHARE: f64 = 0.10;
+const MIN_REMOVABLE_BYTES: u64 = 2_048;
+
+/// The bytes minification would remove, or `None` for a minified file.
+fn minifiable_bytes(source: &str) -> Option<u64> {
+    let removable = removable_bytes(source);
+    (removable >= MIN_REMOVABLE_BYTES
+        && removable as f64 >= source.len() as f64 * MIN_REMOVABLE_SHARE)
+        .then_some(removable)
+}
+
+/// Comments, line breaks, indentation and repeated spaces. A comment counts
+/// only where one can start (after whitespace or `;`, `{`, `}`, `,`), so `/*`
+/// inside a string such as `"image/*"` does not swallow the code after it.
+/// License comments (`/*!`) stay, as minifiers keep them.
+fn removable_bytes(source: &str) -> u64 {
+    let bytes = source.as_bytes();
+    let mut removable = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        let at_boundary = i == 0
+            || bytes[i - 1].is_ascii_whitespace()
+            || matches!(bytes[i - 1], b';' | b'{' | b'}' | b',');
+        if at_boundary && bytes[i..].starts_with(b"/*") && bytes.get(i + 2) != Some(&b'!') {
+            if let Some(end) = bytes[i + 2..].windows(2).position(|w| w == b"*/") {
+                removable += end + 4;
+                i += end + 4;
+                continue;
+            }
+        }
+        if at_boundary && bytes[i..].starts_with(b"//") {
+            let end = bytes[i..]
+                .iter()
+                .position(|b| *b == b'\n')
+                .unwrap_or(bytes.len() - i);
+            removable += end;
+            i += end;
+            continue;
+        }
+        if bytes[i].is_ascii_whitespace() {
+            let run = bytes[i..]
+                .iter()
+                .take_while(|b| b.is_ascii_whitespace())
+                .count();
+            // One separator may have to stay.
+            removable += run - 1;
+            i += run;
+            continue;
+        }
+        i += 1;
+    }
+    removable as u64
 }
 
 fn classify_kind(url: &str, initiator_type: &str) -> String {
@@ -260,6 +310,28 @@ pub(crate) fn counter_cases() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A one-line stylesheet is minified whatever its compression ratio.
+    #[test]
+    fn a_minified_file_has_nothing_to_remove() {
+        let css = ".a{color:#fff;margin:0 auto}@media (min-width:40rem){.a{padding:1px 2px}}";
+        assert_eq!(minifiable_bytes(&css.repeat(3_000)), None);
+        let js = "fetch(u,{headers:{accept:\"image/*\"}}).then(r=>r.ok?r.json():null);";
+        assert_eq!(minifiable_bytes(&js.repeat(3_000)), None);
+        let license = format!("/*! {} */{}", "x".repeat(9_000), css.repeat(200));
+        assert_eq!(minifiable_bytes(&license), None);
+    }
+
+    #[test]
+    fn indentation_and_comments_are_the_saving() {
+        let css = "/* Card */\n.card {\n    color: #fff;\n}\n";
+        // The comment (10), and all but one character of each whitespace run.
+        assert_eq!(removable_bytes(css), 10 + 4);
+        let source = css.repeat(500);
+        assert_eq!(minifiable_bytes(&source), Some(removable_bytes(&source)));
+        let js = "// note\nlet a = 1; // why\n";
+        assert_eq!(removable_bytes(js), 7 + 6);
+    }
 
     #[test]
     fn test_classify_kind_script() {

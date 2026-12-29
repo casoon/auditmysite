@@ -39,8 +39,6 @@ async fn main() {
         command,
         matches,
     } = dev_commands::parse_dev_invocation();
-    let interactive_from_cli =
-        matches.value_source("interactive") == Some(clap::parser::ValueSource::CommandLine);
     let session_from_cli =
         matches.value_source("session") == Some(clap::parser::ValueSource::CommandLine);
     app::setup_logging(&args);
@@ -48,7 +46,7 @@ async fn main() {
     let config =
         auditmysite::cli::Config::load_checked().unwrap_or_else(|e| app::exit_with_error(&e));
     if let Some(ref cfg) = config {
-        cfg.apply_to_args_with_sources(&mut args, interactive_from_cli);
+        cfg.apply_to_parsed_args(&mut args, &matches);
     }
 
     let report_mode = args.report_mode;

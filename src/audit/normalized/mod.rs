@@ -322,6 +322,7 @@ pub(crate) fn normalize<'a>(report: &'a AuditReport) -> AuditContext<'a> {
     findings.extend(domain_findings);
 
     findings.sort_by(crate::audit::prioritization::action_order);
+    crate::audit::same_defect::link_same_defects(&mut findings, violations, screen_reader.as_ref());
 
     // A dual-viewport score is the blend of the viewport scores, capped once
     // over the union of both viewports' findings (a barrier in one viewport

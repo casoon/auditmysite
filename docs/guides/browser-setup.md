@@ -21,8 +21,9 @@ auditmysite browser path     # the browser that will be used
 auditmysite doctor           # browser, permissions, connectivity
 ```
 
-`--remote-debugging-port <port>` connects to a Chrome you started yourself with
-`--remote-debugging-port`.
+Every audit starts its own browser with a fresh profile and closes it afterwards. It does not attach
+to a Chrome that is already running; `--remote-debugging-port` is refused with exit code `3`. For a
+login or a consent choice, pass `--storage-state <file>`.
 
 ## Installing a managed browser
 

@@ -115,6 +115,11 @@ pdf-analysis-card-key-priority = Priorität, Aufwand, Zuständigkeit
 pdf-analysis-card-key-score-effect = Score-Effekt
 pdf-analysis-card-key-finding = Befund-ID
 pdf-analysis-card-key-retest = Prüfung nach dem Fix
+pdf-analysis-card-key-sources = Gemeldet von
+pdf-analysis-card-source = { $count ->
+        [one] { $rule } ({ $module })
+       *[other] { $rule } ({ $module }, { $count } Stellen)
+    }
 pdf-analysis-retest-others = { $others ->
         [one] Das andere Element ebenso prüfen.
        *[other] Die anderen { $others } Elemente ebenso prüfen.

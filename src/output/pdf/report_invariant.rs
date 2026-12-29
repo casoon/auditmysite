@@ -394,3 +394,80 @@ fn management_page_names_result_and_first_step() {
         assert_eq!(text.matches(step).count(), 1, "{locale}: said once");
     }
 }
+
+/// #1437: no two analysis cards name the same defect. A finding merged into
+/// another has no card; the card of its leading finding names its rule, and the
+/// evidence entry its finding id. No key measure repeats it.
+#[test]
+fn no_two_cards_name_the_same_defect() {
+    let report = crate::audit::repeated_defects_page();
+    for locale in ["en", "de"] {
+        let config = config(locale, ReportLevel::Standard);
+        let i18n = I18n::new(locale).unwrap();
+        let normalized = crate::audit::validation::normalize_checked(&report).unwrap();
+        let vm = build_view_model(&normalized, &config);
+        let (_, request) = build_single_report(&report, &config, None).unwrap();
+        let sections = sections(
+            &request.components,
+            &[i18n.t("single-report-appendix-title")],
+        );
+
+        // One card per defect, and none for a finding another one leads.
+        let mut defects = BTreeSet::new();
+        for group in &vm.findings.all_findings {
+            assert!(!group.finding.is_merged(), "{}", group.finding.rule_id);
+            assert!(
+                defects.insert(crate::audit::finding_contract::defect_key(&group.finding)),
+                "{locale}: a second card for the defect of {}",
+                group.finding.rule_id
+            );
+        }
+
+        let findings = &normalized.normalized.findings;
+        let merged: Vec<_> = findings.iter().filter(|f| f.is_merged()).collect();
+        assert!(merged.len() >= 6, "{locale}: fixture lost its duplicates");
+        let key = i18n.t("pdf-analysis-card-key-sources");
+        for finding in merged {
+            for lead in &finding.merged_into {
+                let lead = findings.iter().find(|f| f.id == *lead).unwrap();
+                let card = sections
+                    .iter()
+                    .flat_map(|s| &s.components)
+                    .find(|c| c.contains(&lead.id) && c.contains(&key))
+                    .unwrap_or_else(|| {
+                        panic!("{locale}: no card of {} with sources", lead.rule_id)
+                    });
+                assert!(card.contains(&lead.rule_id), "{card}");
+                assert!(card.contains(&finding.rule_id), "{card}");
+            }
+            let evidence: Vec<&String> = sections
+                .iter()
+                .flat_map(|s| &s.components)
+                .filter(|c| c.contains(&finding.id))
+                .collect();
+            assert_eq!(
+                evidence.len(),
+                finding.merged_into.len(),
+                "{locale}: {} in {evidence:?}",
+                finding.rule_id
+            );
+        }
+
+        let image_alt = i18n.t("html-conform-image-alt-title");
+        let viewport = crate::seo::meta::MetaValidation::new(
+            "viewport",
+            crate::seo::meta::MetaIssueKind::MissingViewport,
+            Default::default(),
+            Severity::High,
+            "",
+        )
+        .localized_message(locale == "en");
+        for (measure, _) in super::single_report::top_measures(&vm, &i18n) {
+            assert!(
+                measure.title != image_alt && !measure.detail.contains(&viewport),
+                "{locale}: a merged finding is a key measure of its own: {}",
+                measure.detail
+            );
+        }
+    }
+}
