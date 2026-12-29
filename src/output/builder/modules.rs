@@ -12,6 +12,7 @@ pub(super) fn derive_accessibility_lever(i18n: &I18n, normalized: &NormalizedRep
     if let Some(finding) = normalized
         .findings
         .iter()
+        .filter(|f| !f.is_merged())
         .max_by_key(|f| f.occurrence_count)
     {
         // Stored title is canonical English (#406); re-derive the localized
@@ -36,9 +37,13 @@ pub(super) fn derive_accessibility_context(i18n: &I18n, normalized: &NormalizedR
     let high = normalized
         .findings
         .iter()
-        .filter(|f| matches!(f.severity, Severity::High | Severity::Critical))
+        .filter(|f| !f.is_merged() && matches!(f.severity, Severity::High | Severity::Critical))
         .count();
-    let total = normalized.findings.len();
+    let total = normalized
+        .findings
+        .iter()
+        .filter(|f| !f.is_merged())
+        .count();
     if total == 0 {
         return i18n.t("context-accessibility-none");
     }
@@ -55,7 +60,7 @@ pub(super) fn derive_accessibility_card_context(
     let high = normalized
         .findings
         .iter()
-        .filter(|f| matches!(f.severity, Severity::High | Severity::Critical))
+        .filter(|f| !f.is_merged() && matches!(f.severity, Severity::High | Severity::Critical))
         .count();
     if high == 0 {
         i18n.t("card-accessibility-none")
@@ -553,10 +558,7 @@ pub(super) fn build_tracking_summary_text(
     technical: &crate::seo::technical::TechnicalSeo,
 ) -> String {
     if technical.zaraz.detected {
-        if technical.tracking_cookies.is_empty()
-            && technical.tracking_signals.is_empty()
-            && technical.storage_items.is_empty()
-        {
+        if technical.tracking_cookies.is_empty() && technical.tracking_signals.is_empty() {
             return i18n.t("tracking-summary-zaraz-clean");
         }
         return i18n.t("tracking-summary-zaraz-signals");
@@ -566,10 +568,9 @@ pub(super) fn build_tracking_summary_text(
         return i18n.t("tracking-summary-fonts");
     }
 
-    if !technical.tracking_cookies.is_empty()
-        || !technical.tracking_signals.is_empty()
-        || !technical.storage_items.is_empty()
-    {
+    // `tracking_signals` holds the storage keys of known trackers; any other key
+    // (a scroll position, a theme) is no signal.
+    if !technical.tracking_cookies.is_empty() || !technical.tracking_signals.is_empty() {
         return i18n.t("tracking-summary-signals");
     }
 

@@ -128,6 +128,7 @@ pub mod screen_reader;
 pub mod security;
 #[doc(hidden)]
 pub mod seo;
+pub(crate) mod sitemap;
 #[cfg(feature = "experimental")]
 #[doc(hidden)]
 pub mod source_quality;

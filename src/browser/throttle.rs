@@ -6,7 +6,9 @@
 use chromiumoxide::cdp::browser_protocol::emulation::SetCpuThrottlingRateParams;
 #[allow(deprecated)]
 use chromiumoxide::cdp::browser_protocol::network::EmulateNetworkConditionsParams;
-use chromiumoxide::cdp::browser_protocol::network::SetCacheDisabledParams;
+use chromiumoxide::cdp::browser_protocol::network::{
+    SetBypassServiceWorkerParams, SetCacheDisabledParams,
+};
 use chromiumoxide::Page;
 use serde::{Deserialize, Serialize};
 use tracing::debug;
@@ -119,26 +121,29 @@ pub async fn disable_cpu_throttling(page: &Page) -> Result<()> {
     Ok(())
 }
 
-/// Disable the browser cache so subsequent navigations fetch all resources
-/// over the (throttled) network rather than serving from cache.
+/// Make subsequent navigations fetch all resources over the network, as on a
+/// first visit: neither the browser cache nor a service worker an earlier load
+/// installed answers them. Needs the CDP `Network` domain enabled.
 pub async fn disable_cache(page: &Page) -> Result<()> {
-    page.execute(SetCacheDisabledParams::new(true))
-        .await
-        .map_err(|e| crate::error::AuditError::NavigationFailed {
-            url: "cache-disable".to_string(),
-            reason: e.to_string(),
-        })?;
-    Ok(())
+    set_cache_disabled(page, true, "cache-disable").await
 }
 
 /// Re-enable the browser cache after a throttled measurement pass.
 pub async fn enable_cache(page: &Page) -> Result<()> {
-    page.execute(SetCacheDisabledParams::new(false))
+    set_cache_disabled(page, false, "cache-enable").await
+}
+
+async fn set_cache_disabled(page: &Page, disabled: bool, step: &str) -> Result<()> {
+    let failed = |e: chromiumoxide::error::CdpError| crate::error::AuditError::NavigationFailed {
+        url: step.to_string(),
+        reason: e.to_string(),
+    };
+    page.execute(SetCacheDisabledParams::new(disabled))
         .await
-        .map_err(|e| crate::error::AuditError::NavigationFailed {
-            url: "cache-enable".to_string(),
-            reason: e.to_string(),
-        })?;
+        .map_err(failed)?;
+    page.execute(SetBypassServiceWorkerParams::new(disabled))
+        .await
+        .map_err(failed)?;
     Ok(())
 }
 

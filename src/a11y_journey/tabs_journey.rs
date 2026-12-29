@@ -1,8 +1,9 @@
-//! Tabs journey: ersten Tab betätigen, dann mit Pfeil rechts weiterwandern.
+//! Tabs journey: activate the first tab, then move on with the arrow key of the
+//! list's orientation (ArrowRight, or ArrowDown when it is vertical).
 //!
 //! # Was hier gemessen wird
 //!
-//! `snapshot → klicken → snapshot → Pfeil rechts → snapshot`. Beurteilt wird
+//! `snapshot → klicken → snapshot → Pfeiltaste → snapshot`. Beurteilt wird
 //! die Differenz der letzten beiden Aufnahmen: wechselt `selected` an einem
 //! Knoten mit der Rolle `tab`, und steht der Fokus danach auf einem Tab.
 //!
@@ -50,7 +51,7 @@ use chromiumoxide::Page;
 use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyStep, JourneyTrace,
 };
-use crate::accessibility::{AXSnapshot, AXTreeDiff};
+use crate::accessibility::{AXSnapshot, AXTree, AXTreeDiff};
 use crate::error::Result;
 use crate::interaction::{keyboard, pointer, stability};
 use crate::patterns::JourneyCandidate;
@@ -78,6 +79,25 @@ fn focused_tab(snapshot: &AXSnapshot) -> Option<i64> {
     let focused = snapshot.focus.active_backend_node_id?;
     let node = snapshot.tree.node_by_backend_id(focused)?;
     (node.role.as_deref() == Some("tab")).then_some(focused)
+}
+
+/// The arrow key that leads to the next tab, as [`keyboard::press_arrow`] names
+/// it. APG: ArrowDown takes the place of ArrowRight in a vertical tab list.
+fn next_tab_arrow(tree: &AXTree, tab: i64) -> &'static str {
+    let mut node = tree.node_by_backend_id(tab);
+    while let Some(current) = node {
+        if current.role.as_deref() == Some("tablist") {
+            return match current.get_property_str("orientation") {
+                Some("vertical") => "Down",
+                _ => "Right",
+            };
+        }
+        node = current
+            .parent_id
+            .as_deref()
+            .and_then(|id| tree.get_node(id));
+    }
+    "Right"
 }
 
 async fn snapshot(page: &Page, label: &str) -> Option<AXSnapshot> {
@@ -146,21 +166,24 @@ pub async fn test(
         return Ok((trace, findings));
     }
 
-    if let Err(e) = keyboard::press_arrow(page, "Right").await {
-        tracing::warn!("tabs: ArrowRight failed: {e}");
+    let arrow = next_tab_arrow(&after_click.tree, trigger_id);
+    let arrow_action = format!("arrow_{}", arrow.to_lowercase());
+    let after_arrow_label = format!("after_{arrow_action}");
+    if let Err(e) = keyboard::press_arrow(page, arrow).await {
+        tracing::warn!("tabs: Arrow{arrow} failed: {e}");
         return Ok((trace, findings));
     }
     trace.steps.push(JourneyStep {
-        action: "arrow_right".to_string(),
+        action: arrow_action,
         target: None,
         focus: None,
         result: None,
-        snapshot_label: Some("after_arrow_right".to_string()),
+        snapshot_label: Some(after_arrow_label.clone()),
     });
 
     let _ = stability::settle_after_action(page).await;
 
-    let Some(after_arrow) = snapshot(page, "after_arrow_right").await else {
+    let Some(after_arrow) = snapshot(page, &after_arrow_label).await else {
         return Ok((trace, findings));
     };
     let diff = AXTreeDiff::between(&after_click, &after_arrow);
@@ -184,7 +207,7 @@ pub async fn test(
             }
             .to_string(),
         ),
-        snapshot_label: Some("after_arrow_right".to_string()),
+        snapshot_label: Some(after_arrow_label.clone()),
     });
 
     if !moved && !focus_moved_to_other_tab {
@@ -195,7 +218,7 @@ pub async fn test(
             Severity::High,
             journey_name.clone(),
             Some("after_first_tab_click".to_string()),
-            Some("after_arrow_right".to_string()),
+            Some(after_arrow_label.clone()),
             InteractiveFindingValues::default(),
         ));
     }
@@ -215,7 +238,7 @@ pub async fn test(
             }
             .to_string(),
         ),
-        snapshot_label: Some("after_arrow_right".to_string()),
+        snapshot_label: Some(after_arrow_label.clone()),
     });
 
     if focus_captured && focus_after.is_none() {
@@ -226,7 +249,7 @@ pub async fn test(
             Severity::Medium,
             journey_name,
             None,
-            Some("after_arrow_right".to_string()),
+            Some(after_arrow_label.clone()),
             InteractiveFindingValues::default(),
         ));
     }
@@ -305,6 +328,27 @@ mod tests {
         let after = snap(vec![node("o", 5, "option", Some(true))], None);
         let diff = AXTreeDiff::between(&before, &after);
         assert!(!selection_moved(&after, &diff));
+    }
+
+    #[test]
+    fn the_arrow_key_follows_the_orientation_of_the_tab_list() {
+        let key = |orientation: Option<&str>| {
+            let mut list = node("list", 10, "tablist", None);
+            if let Some(value) = orientation {
+                list.properties.push(AXProperty {
+                    name: "orientation".to_string(),
+                    value: AXValue::String(value.to_string()),
+                });
+            }
+            let mut wrapper = node("wrap", 11, "generic", None);
+            wrapper.parent_id = Some("list".to_string());
+            let mut tab = node("tab", 1, "tab", None);
+            tab.parent_id = Some("wrap".to_string());
+            next_tab_arrow(&AXTree::from_nodes(vec![list, wrapper, tab]), 1)
+        };
+        assert_eq!(key(Some("vertical")), "Down");
+        assert_eq!(key(Some("horizontal")), "Right");
+        assert_eq!(key(None), "Right");
     }
 
     /// Die Rolle entscheidet, nicht der Selektortext. Der alte Test

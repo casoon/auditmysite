@@ -2,16 +2,19 @@
 //!
 //! Provides efficient batch processing of multiple URLs with:
 //! - Concurrent execution using browser pool
-//! - Sitemap reading (index traversal and limits; the XML by `web_checks::sitemap`)
+//! - Sitemap reading (the documents by `crate::sitemap`)
 //! - URL file processing
 //! - Progress reporting
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures::stream::{FuturesUnordered, StreamExt};
+use html5ever::{parse_document, tendril::TendrilSink};
+use markup5ever_rcdom::{NodeData, RcDom};
 use reqwest::{redirect::Policy, Client};
 use tracing::{info, warn};
 use url::Url;
@@ -26,6 +29,7 @@ use super::Module;
 use crate::browser::{BrowserPool, PoolConfig, PAGE_RETURN_BUDGET_SECS};
 use crate::error::{AuditError, Result};
 use crate::seo::{BotClass, RobotsAudit};
+use crate::sitemap::{read_sitemap, walk_sitemaps};
 use crate::util::build_browser_client;
 
 /// Batch audit configuration
@@ -390,9 +394,13 @@ pub async fn analyze_sitemap_diagnostics_with_progress(
         linked_set.extend(start.links.iter().cloned());
     }
 
+    // The SEO module reads the links: without it no page's links are known, so
+    // no page is an orphan or unreachable.
+    let links_measured = reports.iter().any(|r| r.discoverability.seo.is_some());
+
     let mut orphan_sitemap_urls: Vec<String> = sitemap_set
         .iter()
-        .filter(|url| audited_set.contains(*url) && !linked_set.contains(*url))
+        .filter(|url| links_measured && audited_set.contains(*url) && !linked_set.contains(*url))
         .cloned()
         .collect();
     orphan_sitemap_urls.sort();
@@ -415,12 +423,14 @@ pub async fn analyze_sitemap_diagnostics_with_progress(
         .map(|robots| find_robots_sitemap_conflicts(sitemap_urls, robots))
         .unwrap_or_default();
 
-    let crawl_depths = homepage
-        .as_ref()
-        .map(|start| build_crawl_depth_diagnostics(start, sitemap_urls, reports));
-    let crawl_depths_unavailable = crawl_depths
-        .is_none()
-        .then(|| "homepage_unavailable".to_string());
+    let (crawl_depths, crawl_depths_unavailable) = match &homepage {
+        _ if !links_measured => (None, Some("links_not_measured".to_string())),
+        None => (None, Some("homepage_unavailable".to_string())),
+        Some(start) => (
+            Some(build_crawl_depth_diagnostics(start, sitemap_urls, reports)),
+            None,
+        ),
+    };
 
     SitemapDiagnostics {
         status_counts,
@@ -596,12 +606,31 @@ fn contains_noindex(value: &str) -> bool {
         .any(|part| part.eq_ignore_ascii_case("noindex"))
 }
 
+/// Whether a `<meta name="robots">` or `<meta name="googlebot">` carries `noindex`.
 fn contains_noindex_meta(html: &str) -> bool {
-    let lower = html.to_ascii_lowercase();
-    lower.contains("<meta")
-        && lower.contains("name=\"robots\"")
-        && lower.contains("content=")
-        && lower.contains("noindex")
+    let dom = parse_document(RcDom::default(), Default::default()).one(html);
+    let mut nodes = vec![dom.document.clone()];
+    while let Some(node) = nodes.pop() {
+        if let NodeData::Element { name, attrs, .. } = &node.data {
+            let attrs = attrs.borrow();
+            let value = |wanted: &str| {
+                attrs
+                    .iter()
+                    .find(|attr| &*attr.name.local == wanted)
+                    .map_or("", |attr| attr.value.trim())
+            };
+            if &*name.local == "meta"
+                && ["robots", "googlebot"]
+                    .iter()
+                    .any(|robot| value("name").eq_ignore_ascii_case(robot))
+                && contains_noindex(value("content"))
+            {
+                return true;
+            }
+        }
+        nodes.extend(node.children.borrow().iter().cloned());
+    }
+    false
 }
 
 fn collect_internal_link_targets(reports: &[AuditReport]) -> HashSet<String> {
@@ -1097,8 +1126,6 @@ fn report_progress(
     }
 }
 
-/// Most sitemap documents one run follows (index plus children).
-const MAX_SUB_SITEMAPS: usize = 1_000;
 /// Most URL entries one run reads across all sitemap documents.
 const MAX_SITEMAP_URLS: usize = 100_000;
 
@@ -1124,7 +1151,7 @@ pub async fn parse_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
                 }
             }
         }
-        Ok(())
+        Ok(ControlFlow::Continue(()))
     })
     .await?;
     info!(
@@ -1178,7 +1205,7 @@ pub(crate) async fn parse_sitemap_entries(sitemap_url: &str) -> Result<Vec<Sitem
                 return Err(url_limit_exceeded(sitemap_url));
             }
         }
-        Ok(())
+        Ok(ControlFlow::Continue(()))
     })
     .await?;
     info!(
@@ -1194,77 +1221,6 @@ fn url_limit_exceeded(sitemap_url: &str) -> AuditError {
         url: sitemap_url.to_string(),
         reason: format!("safety limit exceeded: more than {MAX_SITEMAP_URLS} unique URLs"),
     }
-}
-
-/// Fetches `sitemap_url` and, for a sitemap index, every child sitemap
-/// (breadth first, cycles skipped), and hands the entries of each URL set to
-/// `on_urlset` with the URL of the document. Returns the number of documents fetched.
-async fn walk_sitemaps(
-    sitemap_url: &str,
-    mut on_urlset: impl FnMut(&str, Vec<sitemap::Entry>) -> Result<()>,
-) -> Result<usize> {
-    let client = build_browser_client(15).unwrap_or_default();
-    let mut queue = VecDeque::from([sitemap_url.to_string()]);
-    let mut visited = HashSet::new();
-
-    while let Some(current) = queue.pop_front() {
-        if !visited.insert(current.clone()) {
-            warn!(
-                "Skipping cyclic or duplicate sitemap reference: {}",
-                current
-            );
-            continue;
-        }
-        if visited.len() > MAX_SUB_SITEMAPS {
-            return Err(AuditError::SitemapParseFailed {
-                url: sitemap_url.to_string(),
-                reason: format!(
-                    "safety limit exceeded: more than {MAX_SUB_SITEMAPS} sitemap documents"
-                ),
-            });
-        }
-        info!("Fetching sitemap from: {}", current);
-        let content = client
-            .get(&current)
-            .send()
-            .await
-            .map_err(|error| AuditError::SitemapParseFailed {
-                url: current.clone(),
-                reason: error.to_string(),
-            })?
-            .text()
-            .await
-            .map_err(|error| AuditError::SitemapParseFailed {
-                url: current.clone(),
-                reason: error.to_string(),
-            })?;
-
-        let document = read_sitemap(&current, &content)?;
-        if document.kind == sitemap::Kind::Index {
-            for nested in document.entries.into_iter().map(|entry| entry.loc) {
-                if visited.contains(&nested) {
-                    warn!(
-                        "Detected cyclic sitemap reference: {} -> {}",
-                        current, nested
-                    );
-                } else {
-                    queue.push_back(nested);
-                }
-            }
-            if visited.len() + queue.len() > MAX_SUB_SITEMAPS {
-                return Err(AuditError::SitemapParseFailed {
-                    url: sitemap_url.to_string(),
-                    reason: format!(
-                        "safety limit exceeded: more than {MAX_SUB_SITEMAPS} sitemap documents queued"
-                    ),
-                });
-            }
-            continue;
-        }
-
-        on_urlset(&current, document.entries)?;
-    }
-    Ok(visited.len())
 }
 
 /// Fetch a sitemap URL and return the entry count WITHOUT recursing into sub-sitemaps.
@@ -1286,46 +1242,56 @@ pub async fn count_sitemap_entries_shallow(sitemap_url: &str) -> Option<usize> {
     (count > 0).then_some(count)
 }
 
-/// Reads one sitemap document. Broken XML is an error rather than the URLs read
-/// up to that point (#1408).
-fn read_sitemap(url: &str, content: &str) -> Result<sitemap::Sitemap> {
-    sitemap::parse(content).map_err(|error| AuditError::SitemapParseFailed {
-        url: url.to_string(),
-        reason: match error {
-            // An error page served with HTTP 200 (#QA-042).
-            sitemap::Error::NotASitemap { .. } => format!(
-                "{error} — the sitemap URL may be returning an error page or the wrong content type"
-            ),
-            _ => error.to_string(),
-        },
-    })
-}
-
 /// Read URLs from a file (one per line)
+///
+/// Blank lines and lines starting with `#` are skipped. Any other line that is
+/// no http(s) URL is an error.
 ///
 /// # Arguments
 /// * `path` - Path to the URL file
 ///
 /// # Returns
 /// * `Ok(Vec<String>)` - List of URLs
-/// * `Err(AuditError)` - If file reading fails
+/// * `Err(AuditError)` - If file reading fails or a line is no http(s) URL
 pub fn read_url_file(path: &str) -> Result<Vec<String>> {
-    let content = std::fs::read_to_string(path).map_err(|e| AuditError::FileError {
+    let file_error = |reason: String| AuditError::FileError {
         path: path.into(),
-        reason: e.to_string(),
-    })?;
+        reason,
+    };
+    let content = std::fs::read_to_string(path).map_err(|e| file_error(e.to_string()))?;
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
 
-    let urls: Vec<String> = content
-        .lines()
-        .map(|l| l.trim())
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .filter(|l| l.starts_with("http://") || l.starts_with("https://"))
-        .map(String::from)
-        .collect();
+    let mut urls = Vec::new();
+    let mut rejected = Vec::new();
+    for (index, line) in content.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if Url::parse(line).is_ok_and(|url| matches!(url.scheme(), "http" | "https")) {
+            urls.push(line.to_string());
+        } else {
+            rejected.push(format!("line {}: '{line}'", index + 1));
+        }
+    }
+    if !rejected.is_empty() {
+        let more = match rejected.len().saturating_sub(MAX_REJECTED_LINES) {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        rejected.truncate(MAX_REJECTED_LINES);
+        return Err(file_error(format!(
+            "not an http:// or https:// URL: {}{more}",
+            rejected.join(", ")
+        )));
+    }
 
     info!("Read {} URLs from file: {}", urls.len(), path);
     Ok(urls)
 }
+
+/// Most invalid lines the error of [`read_url_file`] quotes.
+const MAX_REJECTED_LINES: usize = 5;
 
 #[cfg(test)]
 mod tests {

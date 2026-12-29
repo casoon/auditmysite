@@ -83,6 +83,7 @@ pub struct SchemaPageMatrixRow {
 pub struct OrphanPageAnalysis {
     /// Pages not linked from any other audited page.
     pub orphan_urls: Vec<String>,
+    /// Audited pages; 0 when no page's links were read (SEO module).
     pub total_pages: usize,
     pub findings: Vec<String>,
 }
@@ -185,6 +186,7 @@ pub struct HeadingConsistency {
     pub pages_with_no_h1: usize,
     /// Pages with multiple H1s.
     pub pages_with_multiple_h1: usize,
+    /// Pages whose headings were read (SEO module).
     pub total_pages: usize,
     pub findings: Vec<String>,
 }
@@ -198,6 +200,7 @@ pub struct CanonicalConsistency {
     pub non_www_count: usize,
     /// Number of pages with no canonical URL set.
     pub missing_count: usize,
+    /// Pages whose canonical was read (SEO module).
     pub total_pages: usize,
     pub findings: Vec<String>,
 }
@@ -702,21 +705,25 @@ fn analyze_navigation(reports: &[AuditReport]) -> NavigationConsistency {
     }
 }
 
+/// The SEO data of the pages that have it. Headings, canonicals and links of a
+/// page audited without the SEO module were not measured.
+fn seo_pages(reports: &[AuditReport]) -> Vec<&crate::seo::SeoAnalysis> {
+    reports
+        .iter()
+        .filter_map(|r| r.discoverability.seo.as_ref())
+        .collect()
+}
+
 fn analyze_headings(reports: &[AuditReport]) -> HeadingConsistency {
-    let total_pages = reports.len();
+    let pages = seo_pages(reports);
+    let total_pages = pages.len();
     let mut single = 0;
     let mut none = 0;
     let mut multi = 0;
     let mut findings = Vec::new();
 
-    for r in reports {
-        let h1_count = r
-            .discoverability
-            .seo
-            .as_ref()
-            .map(|s| s.headings.h1_count)
-            .unwrap_or(0);
-        match h1_count {
+    for seo in pages {
+        match seo.headings.h1_count {
             0 => none += 1,
             1 => single += 1,
             _ => multi += 1,
@@ -746,19 +753,15 @@ fn analyze_headings(reports: &[AuditReport]) -> HeadingConsistency {
 }
 
 fn analyze_canonical(reports: &[AuditReport]) -> CanonicalConsistency {
-    let total_pages = reports.len();
+    let pages = seo_pages(reports);
+    let total_pages = pages.len();
     let mut www = 0;
     let mut non_www = 0;
     let mut missing = 0;
     let mut findings = Vec::new();
 
-    for r in reports {
-        let canonical = r
-            .discoverability
-            .seo
-            .as_ref()
-            .and_then(|s| s.technical.canonical_url.as_deref());
-        match canonical {
+    for seo in pages {
+        match seo.technical.canonical_url.as_deref() {
             None => missing += 1,
             Some(url) => match canonical_host(url) {
                 Some(host) if host.starts_with("www.") => www += 1,
@@ -791,6 +794,10 @@ fn analyze_canonical(reports: &[AuditReport]) -> CanonicalConsistency {
 }
 
 fn analyze_orphan_pages(reports: &[AuditReport]) -> OrphanPageAnalysis {
+    // Without the links of any page there is no graph to be missing from.
+    if seo_pages(reports).is_empty() {
+        return OrphanPageAnalysis::default();
+    }
     let total_pages = reports.len();
 
     // A page is an orphan if no other audited page links to it.
@@ -1345,6 +1352,50 @@ mod tests {
         let batch = BatchReport::from_reports(reports, vec![], 100);
         let a = analyze(&batch).expect("batch ≥ 2");
         assert!(a.headings.findings.iter().any(|f| f.contains("no H1")));
+    }
+
+    /// Headings, canonicals and links are read by the SEO module: a page
+    /// audited without it is not measured, not one without H1, canonical or
+    /// inbound links.
+    #[test]
+    fn pages_without_seo_data_are_not_measured() {
+        let unmeasured =
+            |url: &str| AuditReport::new(url.into(), WcagLevel::AA, WcagResults::new(), 100);
+        let reports = vec![unmeasured("https://a.com/"), unmeasured("https://a.com/x")];
+        let a = analyze(&BatchReport::from_reports(reports, vec![], 100)).expect("batch >= 2");
+        assert_eq!(
+            (a.headings.total_pages, a.headings.pages_with_no_h1),
+            (0, 0)
+        );
+        assert_eq!((a.canonical.total_pages, a.canonical.missing_count), (0, 0));
+        assert!(a.headings.findings.is_empty(), "{:?}", a.headings.findings);
+        assert!(
+            a.canonical.findings.is_empty(),
+            "{:?}",
+            a.canonical.findings
+        );
+        assert_eq!(a.orphan_pages.total_pages, 0);
+        assert!(a.orphan_pages.orphan_urls.is_empty());
+        let multiple_ways = a
+            .wcag_cross_page
+            .iter()
+            .find(|c| c.criterion.starts_with("2.4.5"))
+            .unwrap();
+        assert_eq!(multiple_ways.affected_pages, 0);
+
+        // Next to an unmeasured page the measured defects still count.
+        let reports = vec![
+            unmeasured("https://a.com/"),
+            make_report("https://a.com/x", 0, None, vec![]),
+        ];
+        let a = analyze(&BatchReport::from_reports(reports, vec![], 100)).expect("batch >= 2");
+        assert_eq!(
+            (a.headings.total_pages, a.headings.pages_with_no_h1),
+            (1, 1)
+        );
+        assert_eq!((a.canonical.total_pages, a.canonical.missing_count), (1, 1));
+        assert_eq!(a.headings.findings.len(), 1);
+        assert_eq!(a.canonical.findings.len(), 1);
     }
 
     #[test]

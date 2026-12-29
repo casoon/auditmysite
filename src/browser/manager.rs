@@ -244,6 +244,18 @@ pub(super) struct LaunchPlan {
     pub(super) label: &'static str,
 }
 
+/// The URL the loaded document was served from: the browser's current URL,
+/// else the requested one. Modules that ask what belongs to the page (its
+/// host, its canonical) read this, never the requested URL: an entry on
+/// `example.com` may be served by `www.example.com`.
+pub(crate) async fn document_url(page: &Page, requested: &str) -> String {
+    page.url()
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| requested.to_string())
+}
+
 impl BrowserManager {
     /// Create a new BrowserManager with default options
     pub async fn new() -> Result<Self> {

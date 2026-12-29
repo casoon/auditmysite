@@ -16,6 +16,7 @@ use tracing::warn;
 use crate::audit::module::{AuditModule, ModuleContext, ModuleData};
 use crate::audit::PerformanceResults;
 use crate::audit::{Module, PipelineConfig};
+use crate::browser::document_url;
 use crate::contracts::collection::{CollectionMethod, CollectorSpec};
 use crate::error::Result;
 
@@ -44,7 +45,7 @@ impl AuditModule for PerformanceModule {
 
     async fn collect(&self, ctx: &ModuleContext<'_>) -> Result<ModuleData> {
         let page = ctx.page;
-        let url = ctx.url;
+        let url = &document_url(page, ctx.url).await;
         let log = ctx.collection;
 
         let mut vitals = match extract_web_vitals(page, log).await {

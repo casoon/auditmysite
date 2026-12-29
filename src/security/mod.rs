@@ -95,7 +95,7 @@ pub(crate) static SOURCE_MAPS: crate::contracts::collection::CollectorSpec =
         id: "security.source_maps",
         module: "security",
         method: crate::contracts::collection::CollectionMethod::Http,
-        method_version: 2,
+        method_version: 3,
         scoring: true,
     };
 

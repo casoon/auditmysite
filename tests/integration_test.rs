@@ -280,11 +280,60 @@ async fn assert_critical_in_one_viewport_caps(label_expr: &str, desktop_critical
     fixture.stop();
 }
 
-/// #775: the main document's redirects are captured once, with the requested
-/// URL and the URL it was served from; modules read the served document, not
-/// the requested URL. (The `http:` → `https:` direction needs a certificate
-/// Chrome trusts; its transport decision is pinned by the module unit tests
-/// `*_follows_the_served_document`, this test pins the capture they rely on.)
+/// A stylesheet is unminified by its source, a GIF is a video candidate by its
+/// frames: neither the transfer size nor the file name says so (#1435).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn minification_and_gifs_are_judged_by_the_loaded_files() {
+    use common::routing_server::{serve_routes, Route, Transport};
+    let gif = |frames: usize| {
+        let mut bytes = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00".to_vec();
+        for _ in 0..frames {
+            bytes.extend(b"\x21\xf9\x04\x00\x0a\x00\x00\x00");
+            bytes.extend(b"\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00");
+        }
+        bytes.push(0x3b);
+        bytes
+    };
+    let html = r#"<!doctype html><html lang=en><title>Files</title>
+<link rel=stylesheet href=/source.css><link rel=stylesheet href=/built.css>
+<main><h1>Files</h1><img src=/spacer.gif alt=""><img src=/moving.gif alt="Moving"></main></html>"#;
+    let source = ".card {\n    color: #222222;\n    margin: 0;\n}\n".repeat(400);
+    let built = ".card{color:#222;margin:0}".repeat(800);
+    let fixture = serve_routes(
+        vec![
+            Route::new("/", 200, html).header("Content-Type", "text/html"),
+            Route::new("/source.css", 200, source).header("Content-Type", "text/css"),
+            Route::new("/built.css", 200, built).header("Content-Type", "text/css"),
+            Route::new("/spacer.gif", 200, gif(1)).header("Content-Type", "image/gif"),
+            Route::new("/moving.gif", 200, gif(3)).header("Content-Type", "image/gif"),
+        ],
+        Transport::Http,
+    );
+    let url = format!("{}/", fixture.url);
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let config = default_config().with_modules(
+        ModuleSet::none()
+            .with(Module::Seo)
+            .with(Module::Performance),
+    );
+    let (report, _) = audit_page(&page, &url, &config, &manager).await.unwrap();
+
+    let performance = report.performance.expect("performance measured");
+    let minification = performance.minification.expect("minification measured");
+    let styles: Vec<&str> = minification
+        .unminified_styles
+        .iter()
+        .map(|asset| asset.url.as_str())
+        .collect();
+    assert_eq!(styles, [format!("{}/source.css", fixture.url)]);
+
+    let seo = report.discoverability.seo.expect("SEO measured");
+    let health = seo.page_health.expect("page health measured");
+    assert_eq!(health.gif_images, 1);
+}
+
 /// Two triggers with the same defect are two findings that each name their
 /// element (#1436).
 #[tokio::test]
@@ -326,6 +375,11 @@ async fn journey_findings_name_the_element_they_operated() {
     );
 }
 
+/// #775: the main document's redirects are captured once, with the requested
+/// URL and the URL it was served from; modules read the served document, not
+/// the requested URL. (The `http:` → `https:` direction needs a certificate
+/// Chrome trusts; its transport decision is pinned by the module unit tests
+/// `*_follows_the_served_document`, this test pins the capture they rely on.)
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn foundation_redirect_chain_is_captured_once_for_all_modules() {
@@ -2244,6 +2298,154 @@ async fn korrekter_modaler_dialog_erzeugt_keine_befunde() {
     );
 }
 
+/// Runs one journey on a fresh load of `fixture`, started from the control
+/// whose name is `trigger`.
+async fn run_named_journey(
+    manager: &BrowserManager,
+    url: &str,
+    trigger: &str,
+    kind: auditmysite::patterns::JourneyKind,
+) -> (
+    auditmysite::audit::normalized::JourneyTrace,
+    Vec<auditmysite::audit::normalized::InteractiveFindingKind>,
+) {
+    use auditmysite::a11y_journey::{form_error, modal_journey, tabs_journey};
+    use auditmysite::patterns::{JourneyCandidate, JourneyKind, PatternKind};
+
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, url)
+        .await
+        .expect("Navigation failed");
+    let tree = auditmysite::accessibility::extract_ax_tree(&page)
+        .await
+        .expect("AXTree extraction failed");
+    let candidate = JourneyCandidate {
+        pattern_kind: PatternKind::Modal,
+        trigger_backend_id: Some(
+            tree.iter()
+                .find(|n| {
+                    matches!(n.role.as_deref(), Some("button" | "tab"))
+                        && n.name.as_deref() == Some(trigger)
+                })
+                .and_then(|n| n.backend_dom_node_id)
+                .unwrap_or_else(|| panic!("no control named {trigger:?}")),
+        ),
+        controlled_backend_id: None,
+        confidence: 0.9,
+        required_journey: kind,
+    };
+    let (trace, findings) = match kind {
+        JourneyKind::ModalOpen => modal_journey::test(&page, &candidate, 0).await,
+        JourneyKind::TabsNavigate => tabs_journey::test(&page, &candidate, 0).await,
+        JourneyKind::FormErrorSubmit => form_error::test(&page, &candidate, 0).await,
+        other => panic!("{other:?} is not driven here"),
+    }
+    .expect("journey failed");
+    page.close().await.ok();
+    (trace, findings.into_iter().map(|f| f.kind).collect())
+}
+
+/// Runs every case and reports all deviations at once.
+async fn assert_journey_findings(
+    fixture: &str,
+    kind: auditmysite::patterns::JourneyKind,
+    cases: &[(
+        &str,
+        &[auditmysite::audit::normalized::InteractiveFindingKind],
+    )],
+) {
+    let (url, shutdown) = serve_fixture(fixture);
+    let manager = ci_browser().await;
+    let mut wrong = Vec::new();
+    for (trigger, expected) in cases {
+        let (trace, found) = run_named_journey(&manager, &url, trigger, kind).await;
+        if found != *expected {
+            wrong.push(format!(
+                "{trigger}: expected {expected:?}, found {found:?}\n{trace:#?}"
+            ));
+        }
+    }
+    shutdown.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// WCAG 2.1.2 is about focus that cannot leave by keyboard. A non-modal dialog
+/// is a trap only when neither Tab, Shift+Tab nor Escape leads out; the APG
+/// lets it contain its tab sequence. A modal dialog has to hold the focus.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn dialog_journey_reports_a_trap_only_when_focus_cannot_leave() {
+    use auditmysite::audit::normalized::InteractiveFindingKind::{
+        FocusTrapBackgroundNotHidden, FocusTrapEscapeNotClosing, FocusTrapEscaped,
+    };
+    assert_journey_findings(
+        "dialog_focus_containment.html",
+        auditmysite::patterns::JourneyKind::ModalOpen,
+        &[
+            ("Open free", &[]),
+            ("Open contained", &[]),
+            ("Open one-way", &[]),
+            ("Open date", &[]),
+            ("Open last", &[]),
+            (
+                "Open trap",
+                &[FocusTrapEscapeNotClosing, FocusTrapBackgroundNotHidden],
+            ),
+            (
+                "Open single",
+                &[FocusTrapEscapeNotClosing, FocusTrapBackgroundNotHidden],
+            ),
+            ("Open stuck", &[FocusTrapEscapeNotClosing]),
+            ("Open leaky", &[FocusTrapEscaped]),
+        ],
+    )
+    .await;
+}
+
+/// The APG tab pattern: ArrowRight/ArrowLeft in a horizontal list,
+/// ArrowDown/ArrowUp in one with `aria-orientation="vertical"`.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn tabs_journey_presses_the_key_of_the_declared_orientation() {
+    use auditmysite::audit::normalized::InteractiveFindingKind::TabsSelectionNotMoved;
+    assert_journey_findings(
+        "tablist_orientation.html",
+        auditmysite::patterns::JourneyKind::TabsNavigate,
+        &[
+            ("Vertical one", &[]),
+            ("Horizontal one", &[]),
+            ("Dead one", &[TabsSelectionNotMoved]),
+            ("Wrong one", &[TabsSelectionNotMoved]),
+            ("Undeclared one", &[TabsSelectionNotMoved]),
+        ],
+    )
+    .await;
+}
+
+/// The browser's own validation message names the error and moves the focus to
+/// the field. A form is silent when that message is off, suppressed or cannot
+/// be shown, and the page says nothing itself.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn form_error_journey_accepts_the_browsers_own_message() {
+    use auditmysite::audit::normalized::InteractiveFindingKind::FormErrorSilentFailure;
+    assert_journey_findings(
+        "native_form_validation.html",
+        auditmysite::patterns::JourneyKind::FormErrorSubmit,
+        &[
+            ("Send native", &[]),
+            ("Send report", &[]),
+            ("Send marked", &[]),
+            ("Send silent", &[FormErrorSilentFailure]),
+            ("Send checked", &[FormErrorSilentFailure]),
+            ("Send suppressed", &[FormErrorSilentFailure]),
+            ("Send hidden", &[FormErrorSilentFailure]),
+        ],
+    )
+    .await;
+}
+
 /// Die Skip-Link-Journey prüft, ob der Fokus am Sprungziel ankommt — nicht nur,
 /// ob er `body` verlassen hat.
 ///
@@ -3979,6 +4181,74 @@ async fn hash_based_meta_csp_is_a_policy_and_no_conformance_failure() {
     fixture.stop();
 }
 
+/// Findings of the shared rules carry their selector from the start. Their
+/// code fix is made from the element all the same, and a lazy-load placeholder
+/// without `alt` is a review, while an image that is loaded, also by the lazy
+/// script, stays a violation.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn shared_rule_findings_get_their_code_fix_and_the_lazy_load_grading() {
+    let fixture = common::fixture_server::serve_html(
+        r##"<!doctype html><html lang="en"><head><title>Code fixes of shared rules</title></head>
+<body><main><h1>Code fixes</h1>
+<img class="plain" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<img class="lazyload" data-src="/later.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<img class="lazyloaded" data-src="/now.png" src="/now.png" width="40" height="40">
+<svg role="img" width="20" height="20"><use href="#x"></use></svg>
+<button type="button" aria-label=""></button>
+<p role="buton">Text</p>
+</main></body></html>"##
+            .into(),
+    );
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.expect("New page failed");
+    manager
+        .navigate(&page, &fixture.url)
+        .await
+        .expect("Navigation failed");
+    let (report, _) = audit_page(&page, &fixture.url, &default_config(), &manager)
+        .await
+        .expect("Audit failed");
+    let results = &report.accessibility.wcag_results;
+    let of = |rule_id: &str, selector: &str| {
+        results
+            .violations
+            .iter()
+            .find(|v| {
+                v.rule_id.as_deref() == Some(rule_id) && v.selector.as_deref() == Some(selector)
+            })
+            .map(|v| v.suggested_code.clone())
+    };
+
+    for selector in ["img.plain", "img.lazyloaded"] {
+        let code = of("images/alt-missing", selector)
+            .unwrap_or_else(|| panic!("{selector} is no violation"));
+        assert!(
+            code.as_deref()
+                .is_some_and(|c| c.starts_with(r#"<img alt="Image description" "#)),
+            "{selector}: {code:?}"
+        );
+    }
+    assert_eq!(of("images/alt-missing", "img.lazyload"), None);
+    assert!(results.warnings.iter().any(|w| {
+        w.rule_id.as_deref() == Some("images/alt-missing")
+            && w.selector.as_deref() == Some("img.lazyload")
+    }));
+    // `role="img"` says that the graphic means something: a sprite icon with it
+    // stays a violation.
+    assert!(of("svg/name-missing", "svg")
+        .expect("the svg is a violation")
+        .is_some());
+    assert_eq!(
+        of("buttons/name-missing", "button"),
+        Some(Some(
+            r#"<button aria-label="What the button does" type="button"></button>"#.to_string()
+        ))
+    );
+    assert_eq!(of("aria/role-invalid", "p"), Some(None));
+    fixture.stop();
+}
+
 /// A touch target is as large as what reacts to the tap: a pseudo-element
 /// stretched over the card (#1398) or the label of a radio button (#1413)
 /// counts, a decorative or small one does not. A control clipped away
@@ -4062,4 +4332,158 @@ async fn probes_read_html_values_without_regard_to_case() {
 
     page.close().await.unwrap();
     fixture.stop();
+}
+
+/// Bytes, types and coverage of the page below, as the mobile pass (the one
+/// the report publishes) measured them.
+async fn performance_of_the_cacheable_page(
+    page_script: &'static str,
+) -> auditmysite::audit::PerformanceResults {
+    use common::routing_server::{serve_routes, Route, Transport};
+    // Two stylesheets, an image with no extension, two scripts; everything
+    // may be cached for an hour.
+    fn asset(path: &str, mime: &str, body: String) -> Route {
+        Route::new(path, 200, body)
+            .header("Content-Type", mime)
+            .header("Cache-Control", "max-age=3600")
+            .header("Timing-Allow-Origin", "*")
+    }
+    let other = serve_routes(
+        vec![asset(
+            "/theme",
+            "text/css",
+            format!("p{{color:#111}}/*{}*/", "t".repeat(CSS_BYTES)),
+        )],
+        Transport::Http,
+    );
+    let css = format!(
+        "@import '{}/theme';main{{background:url(/hero?w=2);min-height:9px}}/*{}*/",
+        other.url,
+        "s".repeat(CSS_BYTES)
+    );
+    let svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><!--{}--></svg>",
+        "i".repeat(IMAGE_BYTES)
+    );
+    let statements = |n: usize| "document.title += '';".repeat(n);
+    let half_used = format!(
+        "function used(){{{}}}used();function unused(){{{}}}",
+        statements(100),
+        statements(300)
+    );
+    let html = format!(
+        "<!doctype html><html lang=en><head><title>Weight</title>\
+         <meta name=viewport content='width=device-width'>\
+         <link rel=stylesheet href='/style.css?ver=1'></head><body><main><h1>Weight</h1>\
+         <p>Text.</p></main><script src='/half.js?v=2'></script>\
+         <script src='/all.js'></script><script>{page_script}</script></body></html>"
+    );
+    let server = serve_routes(
+        vec![
+            asset("/", "text/html", html),
+            asset("/style.css", "text/css", css),
+            asset("/hero", "image/svg+xml", svg),
+            asset("/half.js", "text/javascript", half_used),
+            asset("/all.js", "text/javascript", statements(100)),
+            asset(
+                "/sw.js",
+                "text/javascript",
+                "addEventListener('install', e => e.waitUntil(caches.open('v')\
+                 .then(c => c.addAll(['/', '/style.css?ver=1', '/half.js?v=2', '/all.js']))\
+                 .then(() => skipWaiting())));\
+                 addEventListener('activate', e => e.waitUntil(clients.claim()));\
+                 addEventListener('fetch', e => e.respondWith(\
+                 caches.match(e.request).then(r => r || fetch(e.request))));"
+                    .to_string(),
+            ),
+        ],
+        Transport::Http,
+    );
+    let config = default_config().with_modules(ModuleSet::none().with(Module::Performance));
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let (report, _) = audit_page(&page, &server.url, &config, &manager)
+        .await
+        .unwrap();
+    page.close().await.unwrap();
+    manager.close().await.unwrap();
+    report.performance.expect("performance was measured")
+}
+
+const CSS_BYTES: usize = 20_000;
+const IMAGE_BYTES: usize = 50_000;
+
+/// The published sizes come from the mobile pass, which loads the page a
+/// second time: they are those of a first visit, not of the browser cache.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_is_that_of_a_cold_load() {
+    let weight = performance_of_the_cacheable_page("")
+        .await
+        .content_weight
+        .expect("content weight");
+    assert!(
+        weight.transfer_bytes >= weight.total_bytes && weight.total_bytes > 90_000,
+        "uncompressed resources travel in full: {weight:?}"
+    );
+    assert_eq!(weight.compression_ratio().round() as u32, 1);
+}
+
+/// The desktop pass installs the page's service worker; the mobile pass must
+/// not read its cache as the weight of the page.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_ignores_the_cache_of_a_service_worker() {
+    let weight = performance_of_the_cacheable_page("navigator.serviceWorker.register('/sw.js')")
+        .await
+        .content_weight
+        .expect("content weight");
+    assert!(
+        weight.transfer_bytes >= weight.total_bytes && weight.total_bytes > 90_000,
+        "{weight:?}"
+    );
+}
+
+/// The stylesheet with a query and the imported one without an extension are
+/// CSS; the background image of the stylesheet is an image.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_sorts_resources_by_what_they_are() {
+    let types = performance_of_the_cacheable_page("")
+        .await
+        .content_weight
+        .expect("content weight")
+        .breakdown;
+    assert_eq!(types.css.count, 2, "{types:?}");
+    assert!(types.css.bytes >= 2 * CSS_BYTES as u64 && types.css.bytes < IMAGE_BYTES as u64);
+    assert_eq!(types.images.count, 1, "{types:?}");
+    assert!(types.images.bytes >= IMAGE_BYTES as u64);
+    assert_eq!(types.javascript.count, 2, "{types:?}");
+    assert_eq!(types.html.count, 1, "{types:?}");
+}
+
+/// A function nobody called is unused although the script around it ran; a
+/// script that ran in full has nothing unused.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn unused_javascript_counts_functions_that_never_ran() {
+    let coverage = performance_of_the_cacheable_page("")
+        .await
+        .coverage
+        .expect("coverage");
+    let script = |name: &str| {
+        coverage
+            .unused_js
+            .scripts
+            .iter()
+            .find(|s| s.url.contains(name))
+            .unwrap_or_else(|| panic!("{name}: {:?}", coverage.unused_js))
+    };
+    let half = script("/half.js");
+    assert!(
+        (24.0..27.0).contains(&half.used_pct),
+        "one of four statement blocks ran: {half:?}"
+    );
+    let all = script("/all.js");
+    assert_eq!((all.used_pct, all.unused_bytes), (100.0, 0), "{all:?}");
 }

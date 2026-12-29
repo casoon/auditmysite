@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tab list orientation</title></head>
+<body>
+<main>
+  <h1>Tab list orientation</h1>
+
+  <!-- data-keys: the arrow keys the list reacts to. -->
+  <div role="tablist" aria-label="Vertical" aria-orientation="vertical" data-keys="ArrowDown ArrowUp">
+    <button role="tab" aria-selected="true">Vertical one</button>
+    <button role="tab" aria-selected="false" tabindex="-1">Vertical two</button>
+  </div>
+
+  <div role="tablist" aria-label="Vertical dead" aria-orientation="vertical" data-keys="">
+    <button role="tab" aria-selected="true">Dead one</button>
+    <button role="tab" aria-selected="false" tabindex="-1">Dead two</button>
+  </div>
+
+  <!-- Announced as vertical, but only the horizontal keys work. -->
+  <div role="tablist" aria-label="Vertical wrong keys" aria-orientation="vertical" data-keys="ArrowRight ArrowLeft">
+    <button role="tab" aria-selected="true">Wrong one</button>
+    <button role="tab" aria-selected="false" tabindex="-1">Wrong two</button>
+  </div>
+
+  <div role="tablist" aria-label="Horizontal" data-keys="ArrowRight ArrowLeft">
+    <button role="tab" aria-selected="true">Horizontal one</button>
+    <button role="tab" aria-selected="false" tabindex="-1">Horizontal two</button>
+  </div>
+
+  <!-- No aria-orientation means horizontal: the vertical keys do not count. -->
+  <div role="tablist" aria-label="Horizontal wrong keys" data-keys="ArrowDown ArrowUp">
+    <button role="tab" aria-selected="true">Undeclared one</button>
+    <button role="tab" aria-selected="false" tabindex="-1">Undeclared two</button>
+  </div>
+</main>
+<script>
+document.querySelectorAll('[role=tablist]').forEach(function (list) {
+  var tabs = Array.from(list.querySelectorAll('[role=tab]'));
+  var keys = list.dataset.keys.split(' ');
+  function select(tab) {
+    tabs.forEach(function (t) {
+      t.setAttribute('aria-selected', String(t === tab));
+      t.tabIndex = t === tab ? 0 : -1;
+    });
+    tab.focus();
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { select(tab); });
+    tab.addEventListener('keydown', function (e) {
+      if (!e.key.startsWith('Arrow') || !keys.includes(e.key)) return;
+      e.preventDefault();
+      var step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+      select(tabs[(i + step + tabs.length) % tabs.length]);
+    });
+  });
+});
+</script>
+</body>
+</html>

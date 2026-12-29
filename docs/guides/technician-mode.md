@@ -58,8 +58,8 @@ Globs are matched against the whole, percent-decoded URL path, without host and 
 - `/blog/**` selects everything below `/blog/`, but not `/blog` itself.
 - A URL is audited when it matches any `--include-path` (or none is given) and no
   `--exclude-path`.
-- With `--crawl`, the filters apply to the discovered pages; discovery itself is still capped by
-  `-m`.
+- With `--crawl`, pages the filters leave out are still followed for their links; `-m` counts the
+  pages the filters keep.
 
 ## Working with the files
 

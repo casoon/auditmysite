@@ -114,15 +114,6 @@ impl SnapshotData {
     ) {
         crate::audit::collection::fold_records(&mut self.module_runs, records);
     }
-
-    /// Whether `module` lost a scoring collection in this viewport.
-    pub(super) fn scoring_gap(&self, module: &str) -> bool {
-        self.module_runs
-            .iter()
-            .filter(|run| run.module == module)
-            .flat_map(|run| &run.subchecks)
-            .any(crate::audit::SubcheckRun::is_scoring_gap)
-    }
 }
 
 pub(super) async fn extract_snapshot(

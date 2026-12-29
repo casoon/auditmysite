@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Native form validation</title></head>
+<body>
+<main>
+  <h1>Native form validation</h1>
+
+  <!-- The browser blocks the submit, focuses the field and shows its message. -->
+  <form>
+    <label>Name <input name="a" required></label>
+    <button type="submit">Send native</button>
+  </form>
+
+  <!-- The page's own code asks the browser to show the message. -->
+  <form id="report" novalidate>
+    <label>Name <input name="b" required></label>
+    <button type="submit">Send report</button>
+  </form>
+
+  <!-- Native message plus aria-invalid set by the page. -->
+  <form id="marked">
+    <label>Name <input name="c" required aria-describedby="c-hint"></label>
+    <span id="c-hint">Your full name</span>
+    <button type="submit">Send marked</button>
+  </form>
+
+  <!-- Validation is off and the page says nothing. -->
+  <form id="silent" novalidate>
+    <label>Name <input name="d" required></label>
+    <button type="submit">Send silent</button>
+  </form>
+
+  <!-- checkValidity() fires "invalid" without a message; focus alone is none. -->
+  <form id="checked">
+    <label>Name <input name="e" required></label>
+    <button type="button">Send checked</button>
+  </form>
+
+  <!-- The page suppresses the browser's message and replaces it with nothing. -->
+  <form id="suppressed">
+    <label>Name <input name="f" required></label>
+    <button type="submit">Send suppressed</button>
+  </form>
+
+  <!-- The invalid field cannot be focused: the browser blocks the submit and
+       shows nothing. -->
+  <form>
+    <label>Name <input name="g"></label>
+    <input name="h" required style="display:none">
+    <button type="submit">Send hidden</button>
+  </form>
+</main>
+<script>
+document.getElementById('report').addEventListener('submit', function (e) {
+  e.preventDefault();
+  this.reportValidity();
+});
+document.getElementById('marked').addEventListener('invalid', function (e) {
+  e.target.setAttribute('aria-invalid', 'true');
+}, true);
+document.getElementById('silent').addEventListener('submit', function (e) {
+  e.preventDefault();
+});
+document.querySelector('#checked button').addEventListener('click', function () {
+  var form = document.getElementById('checked');
+  if (!form.checkValidity()) form.querySelector('input').focus();
+});
+document.getElementById('suppressed').addEventListener('invalid', function (e) {
+  e.preventDefault();
+}, true);
+</script>
+</body>
+</html>

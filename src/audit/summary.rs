@@ -167,14 +167,20 @@ pub fn analyze_with_locale(normalized: &NormalizedReport, locale: &str) -> Audit
 
     // For dominance detection, compare occurrence counts (not finding groups)
     // so that a rule with many instances is correctly identified as dominant.
-    let urgent_occurrences: usize = normalized
+    // A defect several checks report counts once, as its leading finding.
+    let leading: Vec<NormalizedFinding> = normalized
         .findings
+        .iter()
+        .filter(|f| !f.is_merged())
+        .cloned()
+        .collect();
+    let urgent_occurrences: usize = leading
         .iter()
         .filter(|f| matches!(f.severity, Severity::Critical | Severity::High))
         .map(|f| f.occurrence_count)
         .sum();
 
-    let dominant_issue = detect_dominant_issue(&normalized.findings, urgent_occurrences, locale);
+    let dominant_issue = detect_dominant_issue(&leading, urgent_occurrences, locale);
     let issue_pattern = classify_issue_pattern(total, urgent, &dominant_issue);
     let cross_impacts = detect_cross_impacts(normalized, locale);
 
@@ -542,6 +548,7 @@ mod tests {
         NormalizedFinding {
             known: false,
             contract: Default::default(),
+            merged_into: Vec::new(),
             origin: Default::default(),
             providers: Default::default(),
             observed_roles: Default::default(),

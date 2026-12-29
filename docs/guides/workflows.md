@@ -110,8 +110,8 @@ pages appear only in `index.json`, never as a page file. All text is canonical E
 Path globs are matched against the whole, percent-decoded URL path (no host, no query): `*` and
 `?` stay within one path segment, `**` crosses segments, and `/**/` also matches a single `/`.
 `/blog/**` selects everything below `/blog/` but not `/blog` itself. A URL is audited when it
-matches any `--include-path` (or none is given) and no `--exclude-path`. With `--crawl`, the
-filters apply to the discovered pages; discovery itself is still capped by `-m`.
+matches any `--include-path` (or none is given) and no `--exclude-path`. With `--crawl`, pages the
+filters leave out are still followed for their links; `-m` counts the pages the filters keep.
 
 ```bash
 cd reports/tech

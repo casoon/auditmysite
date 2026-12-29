@@ -16,7 +16,7 @@ use chromiumoxide::cdp::js_protocol::runtime::{CallFunctionOnParams, RemoteObjec
 use chromiumoxide::Page;
 use tracing::warn;
 
-use super::code_gen::{generate_suggested_code, truncate_html};
+use super::code_gen::{attribute, generate_suggested_code, reads_element, truncate_html};
 use crate::wcag::types::Violation;
 use a11y_perception::AXTree;
 
@@ -34,110 +34,114 @@ enum NodeRef {
 ///
 /// For each violation that has no selector yet, looks up the corresponding AXNode
 /// in `ax_tree`, extracts its `backend_dom_node_id`, and calls `DOM.describeNode`
-/// via CDP to get the element's tag name and attributes. Contrast violations
-/// (1.4.3) already carry selectors from the style extractor and are skipped.
+/// via CDP to get the element's tag name and attributes. A violation that
+/// already carries a selector (shared rules, page scripts) keeps its location
+/// and its excerpt.
+///
+/// Every violation whose rule has one gets its code fix
+/// (`generate_suggested_code`) from the element's outer HTML.
 pub async fn enrich_violations_with_page(
     page: &Page,
     violations: &mut [Violation],
     ax_tree: &AXTree,
 ) {
     for violation in violations.iter_mut() {
-        if violation.selector.is_some() {
-            continue; // already enriched (e.g. contrast rule)
-        }
-
-        let backend_id = match ax_tree
-            .get_node(&violation.node_id)
-            .and_then(|n| n.backend_dom_node_id)
-        {
-            Some(id) => id,
-            None => {
-                // Two different situations land here, and only one is a real
-                // "ghost element": either `node_id` names a real AX node that
-                // has no backend DOM node id (element vanished — genuinely
-                // unconfirmable, demote), or `node_id` is one of the
-                // well-known page-level placeholders ("page"/"root"/
-                // "document") that dozens of page-wide checks (skip-link,
-                // css-orientation-lock, location, css-order-reading-sequence,
-                // …) intentionally use for findings that were never tied to
-                // one specific DOM element in the first place — those were
-                // never "resolvable" to begin with, so failing to resolve
-                // them isn't evidence of anything and must not silently
-                // downgrade an otherwise-confident violation to a warning
-                // (#562: this was the actual root cause of a violation→
-                // warning downgrade affecting many unrelated rule files).
-                if !is_page_level_placeholder_node_id(&violation.node_id) {
-                    violation.kind = crate::wcag::types::Outcome::Review;
-                }
-                continue;
+        let rule_id = violation.rule_id.clone().unwrap_or_default();
+        let located = violation.selector.is_some();
+        let raw_html = if located {
+            // The rule found the element in the DOM; it is only read when the
+            // code fix is made from it.
+            match violation
+                .backend_node_id
+                .filter(|_| reads_element(&rule_id))
+            {
+                Some(id) => get_outer_html(page, &NodeRef::Backend(id)).await,
+                None => None,
+            }
+        } else {
+            match locate_violation(page, violation, ax_tree).await {
+                Some(node_ref) => get_outer_html(page, &node_ref).await,
+                None => None,
             }
         };
 
-        let node_ref = effective_node_ref(page, backend_id).await;
-
-        match describe_node_selector(page, &node_ref).await {
-            Some((sel, dom_path)) => {
-                violation
-                    .evidence
-                    .push(crate::wcag::types::Evidence::ax_tree(&sel));
-                violation.selector = Some(sel);
-                // A short, always-computed DOM path (evidence-grade findings)
-                // — distinct from `selector`'s tag/id/hint shorthand, this is
-                // the up-to-3-level ancestor chain a developer can paste into
-                // devtools to locate the element.
-                if let Some(path) = dom_path.filter(|p| !p.is_empty()) {
-                    violation.evidence.push(
-                        crate::wcag::types::Evidence::new("ax_tree")
-                            .with_field("dom_path")
-                            .with_value(path),
-                    );
-                }
-            }
-            None => {
-                warn!(
-                    "Could not resolve backend DOM node {} for violation {}",
-                    backend_id, violation.rule
-                );
-                // Element not locatable in live DOM — cannot be confirmed.
+        if let Some(html) = &raw_html {
+            if is_unloaded_lazy_image(&rule_id, html) {
                 violation.kind = crate::wcag::types::Outcome::Review;
             }
         }
-
-        // Fetch outer HTML and generate a concrete code fix
-        if let Some(raw_html) = get_outer_html(page, &node_ref).await {
-            // Two 1.1.1 false-positive classes are demoted to warnings so they do
-            // not inflate violation counts or scoring (#487):
-            //   1. Lazy-load <img> placeholders (data-src/data-srcset/lazyload)
-            //      receive their real src+alt only on scroll, which a headless
-            //      audit never triggers.
-            //   2. Decorative inline SVG icons (<svg><use …> sprite refs with no
-            //      <title>/aria-label) — almost always UI chrome that should carry
-            //      aria-hidden. A meaningful SVG has a title/label and thus an
-            //      accessible name, so it never reaches this check.
-            if violation.rule == "1.1.1"
-                && (is_lazyload_image_placeholder(&raw_html) || is_decorative_svg_icon(&raw_html))
-            {
-                violation.kind = crate::wcag::types::Outcome::Review;
+        if violation.suggested_code.is_none() {
+            violation.suggested_code = generate_suggested_code(&rule_id, raw_html.as_deref());
+        }
+        if !located {
+            if let Some(html) = raw_html {
+                violation.html_snippet = Some(truncate_html(html));
             }
-            let snippet = truncate_html(raw_html);
-            let suggested = generate_suggested_code(
-                &violation.rule,
-                Some(&snippet),
-                violation.role.as_deref(),
-                violation.fix_suggestion.as_deref(),
-            );
-            violation.html_snippet = Some(snippet);
-            violation.suggested_code = suggested;
-        } else {
-            // No live DOM available — still try to generate a template fix
-            violation.suggested_code = generate_suggested_code(
-                &violation.rule,
-                None,
-                violation.role.as_deref(),
-                violation.fix_suggestion.as_deref(),
-            );
         }
     }
+}
+
+/// Resolve the violation's AX node to its DOM element and write selector and
+/// DOM path. A violation whose element cannot be found becomes a review.
+async fn locate_violation(
+    page: &Page,
+    violation: &mut Violation,
+    ax_tree: &AXTree,
+) -> Option<NodeRef> {
+    let Some(backend_id) = ax_tree
+        .get_node(&violation.node_id)
+        .and_then(|n| n.backend_dom_node_id)
+    else {
+        // Two different situations land here, and only one is a real
+        // "ghost element": either `node_id` names a real AX node that
+        // has no backend DOM node id (element vanished — genuinely
+        // unconfirmable, demote), or `node_id` is one of the
+        // well-known page-level placeholders ("page"/"root"/
+        // "document") that dozens of page-wide checks (skip-link,
+        // css-orientation-lock, location, css-order-reading-sequence,
+        // …) intentionally use for findings that were never tied to
+        // one specific DOM element in the first place — those were
+        // never "resolvable" to begin with, so failing to resolve
+        // them isn't evidence of anything and must not silently
+        // downgrade an otherwise-confident violation to a warning
+        // (#562: this was the actual root cause of a violation→
+        // warning downgrade affecting many unrelated rule files).
+        if !is_page_level_placeholder_node_id(&violation.node_id) {
+            violation.kind = crate::wcag::types::Outcome::Review;
+        }
+        return None;
+    };
+
+    let node_ref = effective_node_ref(page, backend_id).await;
+
+    match describe_node_selector(page, &node_ref).await {
+        Some((sel, dom_path)) => {
+            violation
+                .evidence
+                .push(crate::wcag::types::Evidence::ax_tree(&sel));
+            violation.selector = Some(sel);
+            // A short, always-computed DOM path (evidence-grade findings)
+            // — distinct from `selector`'s tag/id/hint shorthand, this is
+            // the up-to-3-level ancestor chain a developer can paste into
+            // devtools to locate the element.
+            if let Some(path) = dom_path.filter(|p| !p.is_empty()) {
+                violation.evidence.push(
+                    crate::wcag::types::Evidence::new("ax_tree")
+                        .with_field("dom_path")
+                        .with_value(path),
+                );
+            }
+        }
+        None => {
+            warn!(
+                "Could not resolve backend DOM node {} for violation {}",
+                backend_id, violation.rule
+            );
+            // Element not locatable in live DOM — cannot be confirmed.
+            violation.kind = crate::wcag::types::Outcome::Review;
+        }
+    }
+    Some(node_ref)
 }
 
 /// True for a `node_id` that could never have come from CDP in the first
@@ -157,36 +161,33 @@ pub(crate) fn is_page_level_placeholder_node_id(node_id: &str) -> bool {
     !node_id.is_empty() && !node_id.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Detects JS lazy-load `<img>` placeholders whose real source/alt is deferred to
-/// a `data-*` attribute and only swapped in on scroll. Native `loading="lazy"`
-/// images keep a real `src`/`alt` and are intentionally *not* matched here, so a
-/// genuinely missing alt on a native-lazy image still counts (#487).
-fn is_lazyload_image_placeholder(html: &str) -> bool {
-    let lower = html.to_ascii_lowercase();
-    if !lower.trim_start().starts_with("<img") {
+/// The rule whose finding is a review while the image is not loaded.
+const IMAGE_ALT_RULE: &str = "images/alt-missing";
+
+/// Attributes from which a lazy-load script takes an image's real source.
+const LAZY_SOURCES: [&str; 4] = ["data-src", "data-srcset", "data-lazy", "data-original"];
+
+/// Whether a missing alt was reported on a JS lazy-load `<img>` placeholder
+/// that still waits for its real source: the script fills the element only on
+/// scroll, which a headless audit may never trigger, so what is measured is
+/// not the final image (#487). Native `loading="lazy"` images keep a real
+/// `src`/`alt` and are not matched, nor is an image whose script has already
+/// put the real source in place: its missing alt is final.
+fn is_unloaded_lazy_image(rule_id: &str, html: &str) -> bool {
+    if rule_id != IMAGE_ALT_RULE {
         return false;
     }
-    const LAZY_MARKERS: &[&str] = &[
-        "data-src",
-        "data-srcset",
-        "data-lazy",
-        "data-original",
-        "lazyload",
-    ];
-    LAZY_MARKERS.iter().any(|marker| lower.contains(marker))
-}
-
-/// Detects decorative inline SVG icons: an `<svg>` that references a sprite via
-/// `<use>` and carries no `<title>` or `aria-label`. These are UI chrome that
-/// should be `aria-hidden`; flagging each as a missing-alt 1.1.1 barrier inflates
-/// counts on icon-heavy sites. A meaningful SVG exposes a name (title/aria-label)
-/// and therefore never reaches the 1.1.1 check at all (#487).
-fn is_decorative_svg_icon(html: &str) -> bool {
-    let lower = html.to_ascii_lowercase();
-    lower.trim_start().starts_with("<svg")
-        && lower.contains("<use")
-        && !lower.contains("<title")
-        && !lower.contains("aria-label")
+    let value = |name| attribute(html, name).map(|(_, value)| value);
+    let has_class = |class: &str| {
+        value("class").is_some_and(|c| c.split_whitespace().any(|c| c.eq_ignore_ascii_case(class)))
+    };
+    let deferred: Vec<&str> = LAZY_SOURCES.into_iter().filter_map(value).collect();
+    let loaded = has_class("lazyloaded")
+        || [value("src"), value("srcset")]
+            .into_iter()
+            .flatten()
+            .any(|source| deferred.contains(&source));
+    (has_class("lazyload") || !deferred.is_empty()) && !loaded
 }
 
 // ─── CDP element resolution ───────────────────────────────────────────────────
@@ -461,42 +462,35 @@ mod tests {
     }
 
     #[test]
-    fn lazyload_placeholder_detection() {
-        // JS lazy-load placeholders → demoted.
-        assert!(is_lazyload_image_placeholder(
-            r#"<img class="lazyload" alt="" src="data:image/svg+xml,...">"#
-        ));
-        assert!(is_lazyload_image_placeholder(
-            r#"<img data-src="/real.jpg" src="/placeholder.gif">"#
-        ));
-        assert!(is_lazyload_image_placeholder(
-            r#"<img data-srcset="/real-2x.jpg 2x">"#
-        ));
-        // Native lazy + real image, and non-img elements → not matched.
-        assert!(!is_lazyload_image_placeholder(
-            r#"<img loading="lazy" src="/real.jpg">"#
-        ));
-        assert!(!is_lazyload_image_placeholder(r#"<img src="/real.jpg">"#));
-        assert!(!is_lazyload_image_placeholder(
-            r#"<div data-src="/x.jpg"></div>"#
-        ));
+    fn the_lazy_load_rule_is_in_the_taxonomy() {
+        assert!(crate::taxonomy::RuleLookup::by_id(IMAGE_ALT_RULE).is_some());
     }
 
     #[test]
-    fn decorative_svg_icon_detection() {
-        // Sprite-ref icon with no title/label → decorative.
-        assert!(is_decorative_svg_icon(
-            r##"<svg width="16" height="16"><use xlink:href="#spon-text-m"></use></svg>"##
+    fn lazyload_placeholder_detection() {
+        let unloaded = |html: &str| is_unloaded_lazy_image("images/alt-missing", html);
+        // JS lazy-load placeholders → demoted.
+        assert!(unloaded(
+            r#"<img class="lazyload" src="data:image/svg+xml,...">"#
         ));
-        // Labelled / titled SVGs are meaningful → not demoted.
-        assert!(!is_decorative_svg_icon(
-            r##"<svg aria-label="Search"><use xlink:href="#search"></use></svg>"##
+        assert!(unloaded(
+            r#"<img data-src="/real.jpg" src="/placeholder.gif">"#
         ));
-        assert!(!is_decorative_svg_icon(
-            r#"<svg><title>Chart</title><path d="…"/></svg>"#
+        assert!(unloaded(r#"<img data-srcset="/real-2x.jpg 2x">"#));
+        // Native lazy + real image → not matched.
+        assert!(!unloaded(r#"<img loading="lazy" src="/real.jpg">"#));
+        assert!(!unloaded(r#"<img src="/real.jpg">"#));
+        // The script has loaded the image: the missing alt is final.
+        assert!(!unloaded(
+            r#"<img data-src="/real.jpg" class="hero" src="/real.jpg">"#
         ));
-        // Not an SVG / no sprite ref.
-        assert!(!is_decorative_svg_icon(r#"<img src="/x.jpg">"#));
-        assert!(!is_decorative_svg_icon(r#"<svg><path d="…"/></svg>"#));
+        assert!(!unloaded(
+            r#"<img class="lazyloaded" data-src="/a.jpg" src="https://cdn.example/a.jpg">"#
+        ));
+        // Another rule on the same image.
+        assert!(!is_unloaded_lazy_image(
+            "aria/role-invalid",
+            r#"<img data-src="/real.jpg" src="/placeholder.gif">"#
+        ));
     }
 }

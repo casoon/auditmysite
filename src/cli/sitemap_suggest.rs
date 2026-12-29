@@ -88,7 +88,7 @@ async fn sitemap_candidates_from_robots(base_url: &str) -> Vec<String> {
 /// 9–10 s for any answer and failed a fixed 10-second check.
 pub(crate) async fn check_url_reachable(url: &str, timeout_secs: u64, quiet: bool) -> Result<()> {
     if !quiet {
-        println!("{} {}", "Checking:".dimmed(), url);
+        eprintln!("{} {}", "Checking:".dimmed(), url);
     }
 
     let client =

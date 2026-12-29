@@ -15,6 +15,7 @@ use url::Url;
 
 use crate::audit::report::{BrokenLink, BrokenLinkSeverity, CrawlDiagnostics, RedirectChain};
 use crate::error::{AuditError, Result};
+use crate::util::build_browser_client;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlNode {
@@ -295,9 +296,27 @@ pub async fn analyze_crawl_links(crawl: &CrawlResult) -> CrawlDiagnostics {
     }
 }
 
+/// Time limit of one page fetch of the crawl.
+const PAGE_FETCH_TIMEOUT_SECS: u64 = 15;
+
+/// Discovers the pages of the site `seed_url` leads to, breadth first: at most
+/// `max_urls` of them (0 = no limit), `max_depth` links away from the start.
+///
+/// The site is the host the start page ends at after its redirects.
 pub async fn crawl_site(seed_url: &str, max_urls: usize, max_depth: usize) -> Result<CrawlResult> {
+    crawl_site_matching(seed_url, max_urls, max_depth, |_| true).await
+}
+
+/// [`crawl_site`], with `max_urls` counting only the pages `selected` keeps.
+/// The other pages are followed for their links and are part of the result.
+pub async fn crawl_site_matching(
+    seed_url: &str,
+    max_urls: usize,
+    max_depth: usize,
+    selected: impl Fn(&str) -> bool,
+) -> Result<CrawlResult> {
     let seed = Url::parse(seed_url)?;
-    let host = seed
+    let mut host = seed
         .host_str()
         .ok_or_else(|| AuditError::InvalidUrl {
             url: seed_url.to_string(),
@@ -312,29 +331,39 @@ pub async fn crawl_site(seed_url: &str, max_urls: usize, max_depth: usize) -> Re
         seed_url, effective_max_urls, max_depth
     );
 
+    let client = build_browser_client(PAGE_FETCH_TIMEOUT_SECS)?;
     let mut queue = VecDeque::new();
     let mut visited = HashSet::new();
     let mut pages = Vec::new();
+    let mut selected_pages = 0usize;
 
     queue.push_back((normalize_discovered_url(seed.clone())?, 0usize));
 
-    while let Some((current, depth)) = queue.pop_front() {
-        if pages.len() >= effective_max_urls {
+    while let Some((mut current, depth)) = queue.pop_front() {
+        if selected_pages >= effective_max_urls {
             break;
         }
         if !visited.insert(current.as_str().to_string()) {
             continue;
         }
 
-        let html = match fetch_html(current.as_str()).await {
-            Ok(html) => html,
+        let (final_url, html) = match fetch_html(&client, current.as_str()).await {
+            Ok(fetched) => fetched,
             Err(err) => {
                 warn!("Failed to fetch crawl page {}: {}", current, err);
                 continue;
             }
         };
 
-        let (same_domain_links, external_links) = extract_links(&current, &host, &html);
+        // The start page may redirect to another host (example.com to
+        // www.example.com): the site is where it ends.
+        if depth == 0 {
+            host = final_url.host_str().unwrap_or(&host).to_string();
+            current = normalize_discovered_url(final_url.clone())?;
+            visited.insert(current.clone());
+        }
+
+        let (same_domain_links, external_links) = extract_links(final_url.as_str(), &host, &html);
         let mut links_out = same_domain_links;
         links_out.sort();
         links_out.dedup();
@@ -358,6 +387,7 @@ pub async fn crawl_site(seed_url: &str, max_urls: usize, max_depth: usize) -> Re
             }
         }
 
+        selected_pages += usize::from(selected(&current));
         pages.push(CrawlNode {
             url: current,
             depth,
@@ -372,8 +402,10 @@ pub async fn crawl_site(seed_url: &str, max_urls: usize, max_depth: usize) -> Re
     })
 }
 
-async fn fetch_html(url: &str) -> Result<String> {
-    let response = reqwest::get(url).await?;
+/// The URL a page request ended at after its redirects, and the HTML there.
+async fn fetch_html(client: &Client, url: &str) -> Result<(Url, String)> {
+    let response = client.get(url).send().await?;
+    let final_url = response.url().clone();
     let content_type = response
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -387,7 +419,7 @@ async fn fetch_html(url: &str) -> Result<String> {
         });
     }
 
-    Ok(response.text().await?)
+    Ok((final_url, response.text().await?))
 }
 
 /// Extract same-domain and external links from a page.

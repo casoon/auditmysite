@@ -222,7 +222,7 @@ pub fn assess_content_parity(
                     );
                 }
                 "FAQPage" => {
-                    compare_lists(
+                    compare_contained(
                         node_index,
                         schema_type,
                         "mainEntity.name",
@@ -230,7 +230,7 @@ pub fn assess_content_parity(
                         &facts.faq_questions,
                         &mut results,
                     );
-                    compare_lists(
+                    compare_contained(
                         node_index,
                         schema_type,
                         "mainEntity.acceptedAnswer.text",
@@ -284,21 +284,20 @@ fn compare_property_to_title(
     facts: &VisibleSchemaFacts,
     output: &mut Vec<ContentParityAssessment>,
 ) {
-    let visible = facts
-        .h1
-        .as_ref()
+    // The name may be the one in the heading or the one in the document title.
+    let schema = schema_values(content, property);
+    let named_by = |visible: &&String| schema.iter().any(|name| values_match(name, visible));
+    let titles = [facts.h1.as_ref(), facts.document_title.as_ref()];
+    let visible: Vec<String> = titles
+        .into_iter()
+        .flatten()
+        .find(named_by)
+        .or(facts.h1.as_ref())
         .or(facts.document_title.as_ref())
         .cloned()
         .into_iter()
-        .collect::<Vec<_>>();
-    compare_single_visible(
-        node_index,
-        schema_type,
-        property,
-        schema_values(content, property),
-        &visible,
-        output,
-    );
+        .collect();
+    compare_single_visible(node_index, schema_type, property, schema, &visible, output);
 }
 
 fn compare_single_visible(
@@ -329,6 +328,44 @@ fn compare_single_visible(
         evidence: evidence(status, &schema, visible),
     });
 }
+
+/// The visible candidates are every disclosure of the page, not only the FAQ:
+/// the values agree when each one of the schema is among them.
+fn compare_contained(
+    node_index: usize,
+    schema_type: &str,
+    property: &str,
+    schema: Vec<String>,
+    visible: &[String],
+    output: &mut Vec<ContentParityAssessment>,
+) {
+    let missing = schema
+        .iter()
+        .find(|value| !visible.iter().any(|v| values_match(value, v)));
+    let status = match missing {
+        _ if schema.is_empty() || visible.is_empty() => ContentParityStatus::NotEvaluated,
+        None => ContentParityStatus::Match,
+        // Not among the candidates is not yet absent from the page.
+        Some(_) if visible.len() >= VISIBLE_LIMIT => ContentParityStatus::NotEvaluated,
+        Some(_) => ContentParityStatus::Mismatch,
+    };
+    let schema: Vec<String> = match (status, missing) {
+        (ContentParityStatus::Mismatch, Some(value)) => vec![value.clone()],
+        _ => schema,
+    };
+    output.push(ContentParityAssessment {
+        node_index,
+        schema_type: schema_type.to_string(),
+        property: property.to_string(),
+        status,
+        schema_value: schema.first().cloned(),
+        visible_value: visible.first().cloned(),
+        evidence: evidence(status, &schema, visible),
+    });
+}
+
+/// Entries per list in `js/visible_schema_facts.js`; a full list is cut off.
+const VISIBLE_LIMIT: usize = 20;
 
 fn compare_lists(
     node_index: usize,
@@ -471,6 +508,66 @@ mod tests {
             &facts,
         );
         assert_eq!(mismatch[0].status, ContentParityStatus::Mismatch);
+    }
+
+    #[test]
+    fn an_faq_agrees_when_its_questions_are_among_the_disclosures() {
+        let list = |values: &[&str]| values.iter().map(|v| v.to_string()).collect();
+        let facts = VisibleSchemaFacts {
+            faq_questions: list(&["Navigation", "What does it cost?", "How long does it take?"]),
+            faq_answers: list(&["Home, Contact", "From 500 euros.", "About two weeks."]),
+            ..Default::default()
+        };
+        let question = |name: &str, answer: &str| serde_json::json!({"name": name, "acceptedAnswer": {"text": answer}});
+        let faq = |entries: Vec<Value>| {
+            assess_content_parity(
+                &[schema(
+                    "FAQPage",
+                    serde_json::json!({ "mainEntity": entries }),
+                )],
+                &facts,
+            )
+        };
+        let same = faq(vec![
+            question("How long does it take?", "About two weeks."),
+            question("What does it cost?", "From 500 euros."),
+        ]);
+        assert!(
+            same.iter().all(|a| a.status == ContentParityStatus::Match),
+            "{same:?}"
+        );
+
+        let other = faq(vec![
+            question("What does it cost?", "From 500 euros."),
+            question("Is there a warranty?", "Yes, for two years."),
+        ]);
+        assert_eq!(other[0].status, ContentParityStatus::Mismatch);
+        assert_eq!(
+            other[0].schema_value.as_deref(),
+            Some("Is there a warranty?")
+        );
+    }
+
+    #[test]
+    fn a_page_name_may_be_the_document_title() {
+        let facts = VisibleSchemaFacts {
+            h1: Some("Software that fits".to_string()),
+            document_title: Some("Websites and software from Rostock".to_string()),
+            ..Default::default()
+        };
+        let status = |name: &str| {
+            assess_content_parity(
+                &[schema("WebPage", serde_json::json!({ "name": name }))],
+                &facts,
+            )[0]
+            .status
+        };
+        assert_eq!(
+            status("Websites and software from Rostock"),
+            ContentParityStatus::Match
+        );
+        assert_eq!(status("Software that fits"), ContentParityStatus::Match);
+        assert_eq!(status("Another page"), ContentParityStatus::Mismatch);
     }
 
     #[test]

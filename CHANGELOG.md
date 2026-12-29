@@ -15,6 +15,7 @@ and verification for each change is in the
 
 ### Changed
 
+- **Findings:** a defect several checks report (missing `alt` or `lang`, nameless link or field, viewport, headings) is one finding to act on, with one priority and legal relevance. Its card in the PDF names every rule; in the JSON the others name it in `findings[].merged_into` and leave `summary.top_actions`. Ids, scores and legal flags are unchanged (#1437, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
 - **CLI:** `--also-json` writes the JSON report next to `-o` for every format but `json` (SARIF, summary, AI, table), not only PDF; it warns when there is no `-o` and refuses an `-o` ending in `.json`. The GitHub Action audits once instead of twice (#1378).
 - **Dependencies:** barrierlab crates of 2026-12-27 (`a11y-*` 0.32, `html-conform` 0.10.1, `style-cascade` 0.5.1, `web-checks` 0.14). HTML conformance reports one finding per defect, so its score can rise by a few points; dimmed text under `aria-hidden="true"` is `contrast/text-undetermined` instead of a failure, and text over a gradient is also measured at the darkest point between two stops (#1391). Content MathML such as `<plus/>` is no longer reported as an unexpected element, and a no-break space directly inside `<ul>`, `<dl>` or `<select>` is reported as unexpected text (#1418).
 - **SARIF:** the log is written by the shared builder of `a11y-report`: rules are sorted by id, so `ruleIndex` values change, and `$schema` names the published OASIS schema. Results, levels and fingerprints are unchanged (#1409).
@@ -27,9 +28,19 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Performance:** a JS or CSS file is reported as unminified by its source (comments, indentation, line breaks) and with exactly these bytes as the saving. Before, a compression ratio of 4:1 was enough, which minified CSS under Brotli reaches; a file whose source the browser does not hand out is not judged (#1435).
+- **Performance:** the CO2e estimate follows the Sustainable Web Design Model v4 with its ratings (148 g instead of 358 g per GB), so the grams per view drop by more than half (#1435).
+- **Report:** the sentence about blocked AI search crawlers names the crawlers that are blocked, storage keys that belong to no known tracker no longer count as tracking signals, and the summary names only indicator modules that ran (#1435).
+- **SEO:** structured data of an FAQ agrees with the page when its questions and answers are among the disclosures, in any order; other `<details>` on the page no longer make it a mismatch. A `name` may match the heading or the document title (#1435).
+- **SEO:** the hint to replace GIFs with a video counts animated GIFs only (#1435).
 - **Accessibility:** a finding of a keyboard or interaction test names the element it operated: selector and accessible name in the JSON (`interactive_findings[].values`), and in the PDF one entry per defect with the list of its elements. Before, eleven triggers with the same defect read as eleven equal entries without a location (#1436).
 - **Report:** a screenshot of an element that is not visible at the time of the capture is left out instead of printed as an empty picture (#1436).
 - **Batch:** departments and sub-organizations in JSON-LD that share a phone number or address are no longer reported as one entity with conflicting names, and a conflict names each value once (#1399).
+- **Batch:** `--crawl` follows a start page that redirects to another host, gives up on a page after 15 seconds, and `-m` counts only pages that pass the path filters.
+- **Batch:** `--url-file` reads the first URL after a byte order mark and ends with an error naming the line for anything that is not an http(s) URL. Before, such lines were skipped silently.
+- **Batch:** a run without the SEO module no longer reports missing H1s, missing canonicals or orphan pages.
+- **Batch:** the sitemap diagnosis reads `noindex` from the robots and googlebot meta tags, not from any mention of the word on the page, and the check for noindex pages in the sitemap follows a sitemap index.
+- **Cache:** `--reuse-cache` no longer returns a result measured with another request mode, image setting or stability budget, and keeps budget findings.
 - **Batch:** sitemaps are read by an XML parser: `&amp;` in a URL is decoded, namespace prefixes are accepted, and malformed or truncated XML is an error instead of a partial URL list (#1408).
 - **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.
 - **Contrast:** text over a gradient is judged by the part of the gradient it lies on instead of by all its colours; only text that crosses from a passing to a failing part stays `contrast/text-undetermined`. A gradient clipped to the text (`background-clip: text`) is no longer taken for the surface behind it: opaque text is measured against what lies behind, and transparent text with the colours of the gradient (#1420).
@@ -40,7 +51,14 @@ and verification for each change is in the
 - **Journeys:** `heading_level_skip` reads the headings in document order; a heading nested deeper than a later one was put after it, which produced a skip that is not on the page (#1393).
 - **Journeys:** native `<details>` is judged by its content, not by the marker of its `<summary>`: `disclosure_state_without_content` no longer fires when the marker is hidden and does fire on a `<details>` without content (#1402).
 - **Journeys:** a button that opens a modal dialog is no longer reported as `disclosure_content_without_state`; the dialog takes the button out of the accessibility tree, and the trace says so (#1411).
+- **Journeys:** a non-modal dialog is reported as a focus trap only when neither Tab, Shift+Tab nor Escape leads out of it.
+- **Journeys:** tab lists with `aria-orientation="vertical"` are tested with ArrowDown instead of ArrowRight.
+- **Journeys:** forms stopped by the browser's own validation message are no longer reported as failing silently.
 - **Mobile:** `small_targets` measures what reacts to a tap: a link stretched over its card by `::before`/`::after` counts with that area (#1405), a radio button or checkbox with its label (#1413), and a control inside a visually hidden or collapsed container is not counted (#1398).
+- **Performance:** unused JavaScript counts functions that never ran; it was almost always reported as 0 %.
+- **Performance:** page weight, transfer sizes and the CO2 estimate come from a cold load instead of the browser cache, which could report 0 bytes and grade A+. Every page of a batch loads cold too, so its performance score can drop.
+- **Performance:** images and fonts loaded by a stylesheet no longer count as CSS, and files with a query string (`style.css?ver=1`) are sorted by their real type.
+- **Scores:** `viewport_scores.mobile.site_quality` of a single-page audit reflects a critical finding, as the desktop value already did.
 - **Report:** the methodology limitations text no longer claims a fixed "30–40%" of issues found automatically; it names the criteria evaluated in the run out of those supported (#1375).
 - **Rules:** `display/text-not-visible` no longer reports a figure that is hidden together with its section, such as a closed `<details>` or an inactive tab panel (#1410).
 - **Rules:** `display/toggle-missing` and `display/init-missing` no longer take a `figure[data-viz]` alone, as chart libraries write it, for the display-mode convention: the first needs a moving or interactive visualization or `html[data-display]`, the second a `[data-display-toggle]` (#1412).
@@ -53,16 +71,29 @@ and verification for each change is in the
 - **SEO:** `font-display` and preload findings count only `@font-face` rules whose font file the page loaded, not unused families or `unicode-range` subsets (#1394, #1415).
 - **SEO:** the cache check of the HTML document accepts `no-cache` or a short lifetime when the response has an `ETag` or `Last-Modified`; `no-store` is still reported (#1400).
 - **SEO:** SVG images are no longer reported as oversized (#1403).
+- **SEO:** when the audited URL redirects to another host (`example.com` to `www.example.com`), the page's own files count as first party, its links are checked, and the www and canonical checks raise no false alarm.
+- **SEO:** internal links that refuse the link checker (login, bot protection, rate limit) are no longer reported as broken.
+- **SEO:** search forms such as "Hotel suchen" are no longer reported as sending sensitive data via GET; field keywords match whole words only.
+- **Security:** public source maps are reported only for the site's own files and only when the URL delivers a source map, not for CDN libraries or the fallback page of a single-page app.
+- **Best practices:** pages that log circular objects or BigInt values no longer break during the audit.
 - **SEO:** "robots.txt restricts search-engine crawlers" appears only when a search engine may not fetch the homepage, the audited page or pages of the site in general (checked with a path no rule names, so `Disallow: /` with `Allow: /$` is reported on the homepage too; content blocked by listed path prefixes is not caught). Googlebot and Bingbot without a group of their own are judged by the `User-agent: *` rules; when those block the audited page, only that finding is reported. Before, any `Disallow` in a Googlebot/Bingbot group counted, so a CMS that disallows only system paths (`/.cm4all/`, `*meta_robots-noindex`) got a false high-severity error. Rules are matched per RFC 9309 (`*`, `$`, path with query, the longest match wins, `Allow` wins a tie), and the message names only the blocked crawlers (`blocked_search_engines`) (#1386).
 - **SEO:** the AI-crawler and web-archive policies (training, AI search, user-triggered fetch, archive), their bot lists, the policy label and the "Fully blocked" status count a group only when the rules in effect for it disallow `/` (RFC 9309). A `Disallow` of system paths no longer reads as a restriction, `Allow: /` lifts `Disallow: /`, and `Disallow: /*` counts as blocked (#1386). In the PDF crawler table a group whose `Disallow` rules are all lifted by an `Allow` of the same pattern (`Allow: /` over `Disallow: /`), or that has only an empty `Disallow:`, reads "Allowed" instead of "Partially blocked". **Breaking** for library users, narrowly: the last field of `RobotsPresentation::bot_rows` is a `RobotsRowStatus` instead of a `bool`.
 - **SEO:** robots.txt rules follow web-checks 0.13.1: a pattern ending in `$` matches when a later occurrence reaches the end of the path (`/*.php$` blocks `/a.php.php`), and "the longest rule wins" counts the whole rule including `*` and `$` (RFC 9309, Google's robotstxt parser), so `Disallow: /*` beats `Allow: /` (casoon/barrierlab#371).
 - **CLI:** an `auditmysite.toml` that does not parse, names an unknown key or holds an invalid value ends the run with exit code 3. Before, the whole file was ignored with a log line, so a typo in `[verdict]` switched a CI gate off. `[budget]`, the name in the docs, is accepted for `[budgets]`.
 - **CLI:** a selection without URLs (empty sitemap or URL file, nothing left after `--include-path`/`--exclude-path`) exits with 3 instead of 1, and no longer with 0 under `--report-mode`.
 - **CLI:** `--timeout` of 10 seconds or less no longer fails every page as a timeout.
+- **CLI:** `-f json`, `ai`, `summary` and `sarif` print only the report to stdout for a single URL; status, budget and sidecar lines go to stderr.
+- **CLI:** `--per-page-reports` no longer overwrites pages whose paths give the same file name (`/web-design`, `/web/design`) and no longer stops at a very long path; such pages get a short hash in the name.
+- **CLI:** `--remote-debugging-port` ends with exit code 3 instead of being ignored; use `--browser-path` or `--storage-state`.
+- **Config:** an explicit flag wins over `auditmysite.toml` (`--level`, `--modules`, the format named by `-o report.json`), and `performance = false` and the other `[modules]` switches turn a module off.
 - **Audit:** a page answered with HTTP 5xx fails its audit instead of being scored; the error page of a site that was down could score 100 and pass.
 - **Audit:** a rule reporting one high and several milder occurrences no longer ends the audit with a `semantic_score_cap` contract error.
 - **Accessibility:** the reflow check (1.4.10) no longer reports closed off-canvas menus, slides inside a clipping carousel, or pages with `overflow-x: hidden` as horizontal scrolling. On a page that cannot scroll sideways it reports visible text the edge cuts off.
 - **Report:** a privacy check without a finding reads "No indicator" instead of "Nothing found", which read as "no links found" for the check of the privacy policy and imprint links (#872).
+- **Report:** next steps follow the rule of the finding instead of words in its text; an invalid role no longer leads to "Mark page structure with landmarks".
+- **AI format:** a task whose rule has a recommendation carries it in `fix`, which was empty for most rules.
+- **Table:** severity groups and "more finding(s)" count findings, and "Top issue rules" shows the real number of occurrences per rule.
+- **Accessibility:** findings of the shared rules carry a code suggestion again, and an image still waiting for its lazy-load script is a review instead of a violation.
 - **Baseline:** screen-reader findings recorded in the baseline no longer fail the run through the legal flag.
 
 ## [2.5.2] - 2026-12-20

@@ -542,6 +542,9 @@ pub struct FindingsBlock {
     /// severity. Renderers use this to enforce the visual+structural BFSG-vs-Optimierung
     /// split required by issue #245.
     pub by_tier: Vec<FindingCriticalityGroup>,
+    /// Texts of the findings merged into another one: a module issue with such
+    /// a text is no measure of its own (#1437).
+    pub merged_texts: Vec<String>,
 }
 
 /// Module detail presentations (unchanged from before)
@@ -724,6 +727,26 @@ pub struct FindingGroup {
     pub criticality_tier: CriticalityTier,
     /// Precomputed narrative arc for story-flow rendering.
     pub narrative: NarrativeArc,
+    /// The findings of other checks that report the same defect (#1437). They
+    /// have no group of their own.
+    pub sources: Vec<FindingSource>,
+}
+
+/// A finding merged into the one a [`FindingGroup`] presents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FindingSource {
+    pub domain: crate::audit::finding_contract::FindingDomain,
+    pub rule_id: String,
+    pub finding_id: String,
+    /// Title in the run language.
+    pub title: String,
+    /// Message of the first occurrence in the run language.
+    pub message: String,
+    /// Occurrences, summed over the pages of a batch.
+    pub occurrence_count: usize,
+    /// Source positions of the stored occurrences (HTML conformance), of the
+    /// first page in a batch.
+    pub positions: Vec<String>,
 }
 
 /// Occurrence-analysis result structs are produced by domain logic in
@@ -997,6 +1020,8 @@ pub struct RobotsPresentation {
     pub bot_rows: Vec<(String, String, usize, usize, RobotsRowStatus)>,
     /// AI crawlers that are explicitly blocked
     pub blocked_ai_bots: Vec<String>,
+    /// Those of them that feed AI search and answers with citations
+    pub blocked_ai_search_bots: Vec<String>,
     /// Page has noindex and appears in sitemap.xml (true = problem found)
     pub noindex_in_sitemap: Option<bool>,
 }

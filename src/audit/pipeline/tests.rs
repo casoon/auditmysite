@@ -1,5 +1,5 @@
 use super::super::module::ModuleData;
-use super::assembly::reconcile_image_alt_count;
+use super::assembly::{measured_html_conform_score, reconcile_image_alt_count};
 use super::*;
 use crate::accessibility::AXTree;
 use crate::audit::ModuleSet;
@@ -230,7 +230,7 @@ fn audit_signature_keeps_its_form_with_the_module_set() {
             "v={version};fmt=37;level=AA;perf=1;seo=1;sec=1;mobile=1;html_conform=1;\
              privacy=0;isolate_tp_impact=0;perf_runs=3;ssr_content=0;stack=1;experimental=;\
              consent=0;interactive=Full;state_changes=0;journey_budget_ms=15000;\
-             session=isolated;accept_language=en-US,en;state_id=;state=;lang=en;disabled=;enabled_only=;\
+             session=isolated;accept_language=en-US,en;user_agent=;images=1;stability_budget_ms=1500;state_id=;state=;lang=en;disabled=;enabled_only=;\
              exclude=[data-audit-exclude];display=site_default;\
              indexable=IndexabilityExpectation {{ expected: None, source: Undeclared }}"
         )
@@ -247,7 +247,7 @@ fn audit_signature_keeps_its_form_with_the_module_set() {
             "v={version};fmt=37;level=AAA;perf=0;seo=1;sec=0;mobile=0;html_conform=0;\
              privacy=1;isolate_tp_impact=0;perf_runs=3;ssr_content=0;stack=0;experimental=;\
              consent=0;interactive=Off;state_changes=0;journey_budget_ms=15000;\
-             session=isolated;accept_language=en-US,en;state_id=;state=;lang=de;disabled=;enabled_only=;\
+             session=isolated;accept_language=en-US,en;user_agent=;images=1;stability_budget_ms=1500;state_id=;state=;lang=de;disabled=;enabled_only=;\
              exclude=[data-audit-exclude];display=site_default;\
              indexable=IndexabilityExpectation {{ expected: None, source: Undeclared }}"
         )
