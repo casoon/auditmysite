@@ -194,6 +194,22 @@ fn by_descending_confidence(candidates: &[JourneyCandidate]) -> Vec<&JourneyCand
 /// Returns `None` for `--interactive=off` so the rest of the pipeline
 /// pays zero cost. Otherwise records journeys, evaluates them, and
 /// returns both pieces.
+/// Selector and accessible name of the element a pattern journey operates.
+async fn trigger_element(
+    ctx: &RunContext<'_>,
+    candidate: &JourneyCandidate,
+) -> (Option<String>, Option<String>) {
+    let Some(id) = candidate.trigger_backend_id else {
+        return (None, None);
+    };
+    let name = ctx
+        .ax_tree
+        .node_by_backend_id(id)
+        .and_then(|node| node.name.clone())
+        .filter(|name| !name.trim().is_empty());
+    (crate::accessibility::element_path(ctx.page, id).await, name)
+}
+
 pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
     if !ctx.mode.is_enabled() {
         return Ok(None);
@@ -333,7 +349,9 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
             out.journey.execution.attempted += 1;
 
             let journey = async {
-                match candidate.required_journey {
+                // Read before the interaction: it may remove the trigger.
+                let (selector, name) = trigger_element(&ctx, candidate).await;
+                let (trace, mut findings) = match candidate.required_journey {
                     JourneyKind::SkipLinkActivate => {
                         let idx = skip_link_idx;
                         skip_link_idx += 1;
@@ -383,7 +401,14 @@ pub async fn run(ctx: RunContext<'_>) -> Result<Option<RunOutput>> {
                             "commerce journeys are skipped without the experimental feature"
                         )
                     }
+                }?;
+                for finding in &mut findings {
+                    if finding.values.selector.is_none() {
+                        finding.values.selector = selector.clone();
+                        finding.values.element_name = name.clone();
+                    }
                 }
+                Ok::<_, crate::error::AuditError>((trace, findings))
             };
 
             match tokio::time::timeout(JOURNEY_TIMEOUT, journey).await {

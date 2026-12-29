@@ -33,6 +33,8 @@ and verification for each change is in the
 - **Report:** the sentence about blocked AI search crawlers names the crawlers that are blocked, storage keys that belong to no known tracker no longer count as tracking signals, and the summary names only indicator modules that ran (#1435).
 - **SEO:** structured data of an FAQ agrees with the page when its questions and answers are among the disclosures, in any order; other `<details>` on the page no longer make it a mismatch. A `name` may match the heading or the document title (#1435).
 - **SEO:** the hint to replace GIFs with a video counts animated GIFs only (#1435).
+- **Accessibility:** a finding of a keyboard or interaction test names the element it operated: selector and accessible name in the JSON (`interactive_findings[].values`), and in the PDF one entry per defect with the list of its elements. Before, eleven triggers with the same defect read as eleven equal entries without a location (#1436).
+- **Report:** a screenshot of an element that is not visible at the time of the capture is left out instead of printed as an empty picture (#1436).
 - **Batch:** departments and sub-organizations in JSON-LD that share a phone number or address are no longer reported as one entity with conflicting names, and a conflict names each value once (#1399).
 - **Batch:** `--crawl` follows a start page that redirects to another host, gives up on a page after 15 seconds, and `-m` counts only pages that pass the path filters.
 - **Batch:** `--url-file` reads the first URL after a byte order mark and ends with an error naming the line for anything that is not an http(s) URL. Before, such lines were skipped silently.

@@ -1214,7 +1214,8 @@ fn collect(
             finding.message.clone(),
             FindingScoring::new("risk", E::Risk),
             L::Interaction,
-        );
+        )
+        .selector(finding.values.selector.clone());
         {
             let (kind, values) = (finding.kind, finding.values.clone());
             c = c.text(move |en| {
