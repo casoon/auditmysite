@@ -84,6 +84,8 @@ Scans the list or sitemap but writes one single-page report per URL instead of t
 batch report. `-o` is the target directory.
 
 Each page gets its own file, named from host and path (`<site>-<path>-<date>-single-report.<ext>`).
+Pages whose paths give the same name (`/web-design` and `/web/design`), and pages whose path is too
+long for a file name, get a short hash of the URL behind the path.
 With `-f json`, `index.json` and `findings.jsonl` are written next to the page files; see
 [Technician mode](../technician-mode/), which builds on this.
 
@@ -142,6 +144,11 @@ disabled = ["heading-order"]
 mode = "full"             # off | basic | full
 journey_budget_ms = 8000
 ```
+
+A flag on the command line wins over the file, and the file wins over the default. `-o report.json`
+counts as a flag for the format, and `--modules` or `--full` replace the whole `[modules]` section. In
+`[modules]`, `performance = false` leaves that module out of the default set; as soon as one key is
+`true`, only the modules set to `true` run.
 
 A file that does not parse, names an unknown key or holds an invalid value ends the run with exit
 code `3`, so a typo in `[verdict]` cannot switch a CI gate off.

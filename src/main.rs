@@ -29,8 +29,6 @@ use auditmysite::cli::Args;
 #[tokio::main]
 async fn main() {
     let matches = Args::command().get_matches();
-    let interactive_from_cli =
-        matches.value_source("interactive") == Some(clap::parser::ValueSource::CommandLine);
     let mut args = Args::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     app::setup_logging(&args);
 
@@ -46,7 +44,7 @@ async fn main() {
         }
     };
     if let Some(ref cfg) = config {
-        cfg.apply_to_args_with_sources(&mut args, interactive_from_cli);
+        cfg.apply_to_parsed_args(&mut args, &matches);
     }
 
     let report_mode = args.report_mode;
@@ -59,8 +57,8 @@ mod tests {
     #[cfg(feature = "pdf")]
     use crate::output_paths::{default_batch_pdf_output_path, default_single_json_output_path};
     use crate::output_paths::{
-        default_single_pdf_output_path, output_directory, per_page_output_directory,
-        per_page_output_path, report_subject_from_url,
+        default_single_pdf_output_path, output_directory, page_subject_from_url,
+        per_page_output_directory, per_page_output_path, report_subject_from_url,
     };
     use crate::plan::{active_modules_label, planned_batch_outputs, planned_single_outputs};
     use crate::runners::suggested_sitemap_batch_args;
@@ -138,7 +136,7 @@ mod tests {
     fn test_per_page_output_path_uses_url_slug_and_extension() {
         let path = per_page_output_path(
             std::path::Path::new("reports"),
-            "https://www.example.com/leistungen/",
+            &page_subject_from_url("https://www.example.com/leistungen/"),
             OutputFormat::Pdf,
             ReportLevel::Standard,
         );
@@ -153,7 +151,7 @@ mod tests {
         let path = |url: &str| {
             per_page_output_path(
                 std::path::Path::new("reports"),
-                url,
+                &page_subject_from_url(url),
                 OutputFormat::Json,
                 ReportLevel::Standard,
             )
@@ -202,7 +200,7 @@ mod tests {
     fn test_per_page_output_path_uses_single_report_name_for_json() {
         let path = per_page_output_path(
             std::path::Path::new("reports"),
-            "https://www.example.com/leistungen/",
+            &page_subject_from_url("https://www.example.com/leistungen/"),
             OutputFormat::Json,
             ReportLevel::Standard,
         );
