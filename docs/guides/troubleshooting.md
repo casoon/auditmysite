@@ -24,8 +24,9 @@ Akamai, DataDome, Imperva, HUMAN). That page is not the site's content, so the U
 in a batch it is listed under `errors`. Ask the site owner to allow the auditing machine. If you
 use the headless shell, try a full Chrome first.
 
-A server error (HTTP 5xx) is handled the same way: the audit of that URL fails with “the server
-answered HTTP …” instead of scoring the error page.
+Every other page answered with an error status (HTTP 4xx such as 404 or 410, and 5xx) is handled the
+same way: the audit of that URL fails with “the server answered HTTP …” instead of scoring the error
+page.
 
 ## Timeouts
 

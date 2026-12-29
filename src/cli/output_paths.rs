@@ -36,7 +36,7 @@ pub(crate) fn output_text(
             );
         }
     } else {
-        println!("{}", content);
+        auditmysite::cli::write_stdout(format!("{content}\n").as_bytes())?;
     }
     Ok(())
 }

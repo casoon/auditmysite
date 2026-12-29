@@ -57,7 +57,8 @@ and verification for each change is in the
 - **CLI:** an `auditmysite.toml` that does not parse, names an unknown key or holds an invalid value ends the run with exit code 3. Before, the whole file was ignored with a log line, so a typo in `[verdict]` switched a CI gate off. `[budget]`, the name in the docs, is accepted for `[budgets]`.
 - **CLI:** a selection without URLs (empty sitemap or URL file, nothing left after `--include-path`/`--exclude-path`) exits with 3 instead of 1, and no longer with 0 under `--report-mode`.
 - **CLI:** `--timeout` of 10 seconds or less no longer fails every page as a timeout.
-- **Audit:** a page answered with HTTP 5xx fails its audit instead of being scored; the error page of a site that was down could score 100 and pass.
+- **Audit:** a page answered with an error status (HTTP 4xx such as 404 or 410, or 5xx) fails its audit instead of being scored; the error page of a site that was down, or of a URL that no longer exists, could score 100 and pass (#1434).
+- **CLI:** a reader that closes the pipe early (`auditmysite <URL> -f json | head`) no longer ends the run with a panic (#1434).
 - **Audit:** a rule reporting one high and several milder occurrences no longer ends the audit with a `semantic_score_cap` contract error.
 - **Accessibility:** the reflow check (1.4.10) no longer reports closed off-canvas menus, slides inside a clipping carousel, or pages with `overflow-x: hidden` as horizontal scrolling. On a page that cannot scroll sideways it reports visible text the edge cuts off.
 - **Report:** a privacy check without a finding reads "No indicator" instead of "Nothing found", which read as "no links found" for the check of the privacy policy and imprint links (#872).
