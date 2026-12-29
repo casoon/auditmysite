@@ -27,6 +27,8 @@ and verification for each change is in the
 
 ### Fixed
 
+- **Accessibility:** a finding of a keyboard or interaction test names the element it operated: selector and accessible name in the JSON (`interactive_findings[].values`), and in the PDF one entry per defect with the list of its elements. Before, eleven triggers with the same defect read as eleven equal entries without a location (#1436).
+- **Report:** a screenshot of an element that is not visible at the time of the capture is left out instead of printed as an empty picture (#1436).
 - **Batch:** departments and sub-organizations in JSON-LD that share a phone number or address are no longer reported as one entity with conflicting names, and a conflict names each value once (#1399).
 - **Batch:** sitemaps are read by an XML parser: `&amp;` in a URL is decoded, namespace prefixes are accepted, and malformed or truncated XML is an error instead of a partial URL list (#1408).
 - **Batch:** the sitemap/robots.txt conflict check matches `User-agent: *` rules the same way instead of as plain prefixes, so `Allow: /$` and wildcard or `$` rules no longer produce wrong or missed conflicts.

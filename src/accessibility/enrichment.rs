@@ -337,6 +337,14 @@ async fn describe_node_selector(
     Some((selector, dom_path))
 }
 
+/// The path of one element (`div#nav > button.toggle:nth-of-type(2)`), for
+/// findings that know their element only by its backend node id. An element in
+/// a shadow tree is located by its host.
+pub(crate) async fn element_path(page: &Page, backend_node_id: i64) -> Option<String> {
+    let node_ref = effective_node_ref(page, backend_node_id).await;
+    parent_context_selector(page, &node_ref).await
+}
+
 /// Use `Runtime.callFunctionOn` to run JS on the element and return
 /// `"parentSel > tag"` (e.g. `a.nav-link > svg`).
 async fn parent_context_selector(page: &Page, node_ref: &NodeRef) -> Option<String> {

@@ -80,11 +80,18 @@ fn finding(
 fn distinct(severity: Severity, n: usize, offset: usize) -> Vec<InteractiveFinding> {
     (0..n)
         .map(|i| {
-            finding(
-                severity,
-                InteractiveFindingKind::FocusTrapEscaped,
-                &format!("modal_{}", offset + i),
+            InteractiveFinding::new(
+                "FocusTrap",
+                InteractiveFindingKind::TabOrderBackwardJumps,
                 None,
+                severity,
+                "tab_walk".to_string(),
+                None,
+                None,
+                InteractiveFindingValues {
+                    count: Some((offset + i) as u32),
+                    ..Default::default()
+                },
             )
         })
         .collect()
@@ -154,6 +161,22 @@ fn export_journey_findings(records: &mut Vec<Value>, lang: &str, i18n: &I18n) {
         None,
     ));
     sets.push(("duplicates, uncertainty, kinds".to_string(), mixed));
+    for n in [1, 2, 7] {
+        let findings = (0..n)
+            .map(|i| {
+                let mut finding = finding(
+                    Severity::Medium,
+                    InteractiveFindingKind::DisclosureContentWithoutState,
+                    &format!("disclosure_{i}"),
+                    None,
+                );
+                finding.values.selector = Some(format!("li:nth-of-type({i}) > button"));
+                finding.values.element_name = (i > 0).then(|| format!("Menu {i}"));
+                finding
+            })
+            .collect();
+        sets.push((format!("elements={n}"), findings));
+    }
 
     for (input, findings) in &sets {
         for (journey_input, journey) in [

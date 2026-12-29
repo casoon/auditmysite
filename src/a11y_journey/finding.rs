@@ -264,9 +264,13 @@ pub enum InteractiveFindingKind {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct InteractiveFindingValues {
-    /// CSS selector of the affected element (hidden-focusable / focus-indicator kinds).
+    /// CSS selector of the affected element; for a pattern journey the trigger
+    /// it operated. Absent for a finding about the page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selector: Option<String>,
+    /// Accessible name of that trigger, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element_name: Option<String>,
     /// A generic count (tab-order jumps, unlinked form fields, generic/duplicate
     /// link texts, multiple H1s, unlabeled nav landmarks, duplicate landmarks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -574,6 +578,7 @@ mod tests {
         let has_umlaut = |s: &str| s.chars().any(|c| "äöüÄÖÜß".contains(c));
         let sample_values = InteractiveFindingValues {
             selector: Some("a#one".to_string()),
+            element_name: Some("One".to_string()),
             count: Some(2),
             examples: Some("a, b".to_string()),
             truncated: Some(true),

@@ -250,6 +250,10 @@ async fn capture_object(page: &Page, object_id: RemoteObjectId) -> Option<Vec<u8
     restore_outline(page, &object_id, &prev_outline, &prev_outline_offset).await;
 
     match shot {
+        Ok(bytes) if is_single_colour(&bytes) => {
+            info!("Element-evidence crop skipped: the element is not visible in it");
+            None
+        }
         Ok(bytes) if bytes.len() <= MAX_CROP_BYTES => Some(bytes),
         Ok(bytes) => {
             warn!(
@@ -264,6 +268,15 @@ async fn capture_object(page: &Page, object_id: RemoteObjectId) -> Option<Vec<u8
             None
         }
     }
+}
+
+/// A crop of one colour shows neither the element nor its highlight: the
+/// element is clipped, covered or transparent at the time of the capture (#1436).
+fn is_single_colour(png: &[u8]) -> bool {
+    pixel_diff::png_codec::decode_png(png).is_ok_and(|image| {
+        let pixels = image.as_view().data.as_chunks::<4>().0;
+        pixels.iter().all(|pixel| *pixel == pixels[0])
+    })
 }
 
 /// Restore the element's previous inline outline style. Best-effort — a
@@ -411,6 +424,19 @@ mod tests {
         let crop = compute_crop_rect(0.0, 0.0, 4000.0, 3000.0, 1280.0, 800.0);
         assert_eq!(crop.width, MAX_CROP_WIDTH_PX);
         assert_eq!(crop.height, MAX_CROP_HEIGHT_PX);
+    }
+
+    #[test]
+    fn a_crop_of_one_colour_shows_no_element() {
+        let png = |pixels: Vec<u8>| {
+            let image = pixel_diff::RgbaImage::new(4, 4, pixels).unwrap();
+            pixel_diff::png_codec::encode_png(image.as_view()).unwrap()
+        };
+        let mut pixels = vec![255u8; 4 * 4 * 4];
+        assert!(is_single_colour(&png(pixels.clone())));
+        pixels[20] = 0;
+        assert!(!is_single_colour(&png(pixels)));
+        assert!(!is_single_colour(b"no png"));
     }
 
     #[test]

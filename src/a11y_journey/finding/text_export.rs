@@ -124,6 +124,7 @@ pub(super) fn values() -> Vec<InteractiveFindingValues> {
     }
     out.push(InteractiveFindingValues {
         selector: Some("a#one".to_string()),
+        element_name: Some("One".to_string()),
         count: Some(2),
         examples: Some("a, b".to_string()),
         truncated: Some(true),

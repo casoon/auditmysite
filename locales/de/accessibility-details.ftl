@@ -20,6 +20,11 @@ a11y-details-journey-more = { $count ->
         [one] { $count } weiterer interaktiver Befund im JSON-Report.
        *[other] { $count } weitere interaktive Befunde im JSON-Report.
     }
+a11y-details-journey-elements = { $count ->
+        [one] Element:
+       *[other] Elemente:
+    }
+a11y-details-journey-elements-more = (+{ $count } weitere)
 a11y-details-journey-sequences = Geprüfte Journey-Sequenzen
 a11y-details-journey-steps = { $count ->
         [one] { $count } Schritt

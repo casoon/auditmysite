@@ -285,6 +285,47 @@ async fn assert_critical_in_one_viewport_caps(label_expr: &str, desktop_critical
 /// the requested URL. (The `http:` → `https:` direction needs a certificate
 /// Chrome trusts; its transport decision is pinned by the module unit tests
 /// `*_follows_the_served_document`, this test pins the capture they rely on.)
+/// Two triggers with the same defect are two findings that each name their
+/// element (#1436).
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn journey_findings_name_the_element_they_operated() {
+    let html = r#"<!doctype html><html lang=en><title>Disclosures</title><main><h1>Disclosures</h1>
+<ul><li><button aria-expanded=false>Delivery</button><p hidden>We deliver within two days.</p></li>
+<li><button aria-expanded=false>Returns</button><p hidden>You can return it for a month.</p></li></ul>
+<script>document.querySelectorAll('button').forEach(b =>
+  b.addEventListener('click', () => { const p = b.nextElementSibling; p.hidden = !p.hidden; }));</script>
+</main></html>"#;
+    let fixture = common::fixture_server::serve_html(html.to_string());
+    let config = default_config().with_interactive(auditmysite::cli::InteractiveMode::Full);
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let (report, _) = audit_page(&page, &fixture.url, &config, &manager)
+        .await
+        .unwrap();
+
+    let elements: Vec<(&str, &str)> = report
+        .interactive_findings
+        .iter()
+        .filter(|f| f.journey.starts_with("disclosure"))
+        .map(|f| {
+            (
+                f.values.selector.as_deref().unwrap_or(""),
+                f.values.element_name.as_deref().unwrap_or(""),
+            )
+        })
+        .collect();
+    assert_eq!(
+        elements,
+        [
+            ("ul > li:nth-of-type(1) > button", "Delivery"),
+            ("ul > li:nth-of-type(2) > button", "Returns"),
+        ],
+        "{:?}",
+        report.interactive_findings
+    );
+}
+
 #[tokio::test]
 #[ignore = "needs Chrome"]
 async fn foundation_redirect_chain_is_captured_once_for_all_modules() {

@@ -17,32 +17,31 @@ pub(in crate::output::pdf) fn render_a11y_journey_findings(
         .add_component(PageBreak::new())
         .add_component(Section::new(i18n.t("a11y-details-journey-title")).with_level(2));
 
-    // Collapse identical journey findings (same journey, category, message and
-    // severity) into a single row with an occurrence count. Repeated identical
-    // entries otherwise read like a render-loop bug (#358). Distinct elements
-    // carry distinct messages and are never merged.
-    let mut deduped: Vec<(&crate::audit::normalized::InteractiveFinding, usize)> = Vec::new();
+    // One row per defect with its elements (#358, #1436): the same message on
+    // eleven triggers is one entry that names the eleven. Only the settle time
+    // of the uncertainty may differ between them; the first one is printed.
+    let mut deduped: Vec<Vec<&crate::audit::normalized::InteractiveFinding>> = Vec::new();
     for f in findings {
-        if let Some(entry) = deduped.iter_mut().find(|(g, _)| {
-            g.journey == f.journey
-                && g.category == f.category
+        if let Some(group) = deduped.iter_mut().find(|group| {
+            let g = group[0];
+            g.category == f.category
                 && g.message == f.message
                 && g.severity == f.severity
-                && g.uncertainty == f.uncertainty
+                && g.uncertainty.is_some() == f.uncertainty.is_some()
         }) {
-            entry.1 += 1;
+            group.push(f);
         } else {
-            deduped.push((f, 1));
+            deduped.push(vec![f]);
         }
     }
 
     let critical_count = deduped
         .iter()
-        .filter(|(f, _)| f.severity == crate::taxonomy::Severity::Critical)
+        .filter(|group| group[0].severity == crate::taxonomy::Severity::Critical)
         .count();
     let high_count = deduped
         .iter()
-        .filter(|(f, _)| f.severity == crate::taxonomy::Severity::High)
+        .filter(|group| group[0].severity == crate::taxonomy::Severity::High)
         .count();
     let overview = if critical_count > 0 {
         i18n.t_args(
@@ -67,7 +66,9 @@ pub(in crate::output::pdf) fn render_a11y_journey_findings(
     });
 
     let shown = deduped.len().min(10);
-    for (finding, count) in &deduped[..shown] {
+    for group in &deduped[..shown] {
+        let finding = group[0];
+        let count = group.len();
         let sev = map_severity(&finding.severity);
         // Re-derive message/fix_suggestion in the run language. The stored
         // `finding.message`/`finding.fix_suggestion` are baked in canonical
@@ -87,7 +88,11 @@ pub(in crate::output::pdf) fn render_a11y_journey_findings(
             ));
         }
         let label = journey_category_label(&finding.category, i18n);
-        let title = if *count > 1 {
+        if let Some(elements) = journey_elements(group, i18n) {
+            body.push(' ');
+            body.push_str(&elements);
+        }
+        let title = if count > 1 {
             format!("{label} (×{count})")
         } else {
             label
@@ -114,6 +119,51 @@ pub(in crate::output::pdf) fn render_a11y_journey_findings(
     builder = builder.add_component(Callout::info(i18n.t("a11y-details-journey-disclaimer")));
 
     builder
+}
+
+/// Elements named per row; the JSON lists every one.
+const MAX_JOURNEY_ELEMENTS: usize = 6;
+
+/// The elements behind one row, `"Menu" (header > button.toggle)`. `None` for a
+/// finding about the page and where the message already names the element.
+fn journey_elements(
+    group: &[&crate::audit::normalized::InteractiveFinding],
+    i18n: &I18n,
+) -> Option<String> {
+    let mut elements: Vec<String> = Vec::new();
+    for finding in group {
+        let Some(selector) = finding.values.selector.as_deref() else {
+            continue;
+        };
+        if finding.message.contains(selector) {
+            continue;
+        }
+        let element = match finding.values.element_name.as_deref() {
+            Some(name) => format!(
+                "\"{}\" ({selector})",
+                crate::util::truncate_ellipsis(name.trim(), 60)
+            ),
+            None => selector.to_string(),
+        };
+        if !elements.contains(&element) {
+            elements.push(element);
+        }
+    }
+    if elements.is_empty() {
+        return None;
+    }
+    let mut list = elements[..elements.len().min(MAX_JOURNEY_ELEMENTS)].join(", ");
+    if elements.len() > MAX_JOURNEY_ELEMENTS {
+        list.push_str(", … ");
+        list.push_str(&i18n.count(
+            "a11y-details-journey-elements-more",
+            elements.len() - MAX_JOURNEY_ELEMENTS,
+        ));
+    }
+    Some(format!(
+        "{} {list}",
+        i18n.count("a11y-details-journey-elements", elements.len())
+    ))
 }
 
 /// Number of confirmed WCAG findings that carry BFSG/EAA relevance, read from
@@ -360,5 +410,51 @@ pub(in crate::output::pdf) fn bfsg_callout(
         BfsgVerdict::NotEvaluated => {
             Callout::info(crate::i18n::text("a11y-details-bfsg-not-evaluated", en))
         }
+    }
+}
+
+#[cfg(test)]
+mod journey_element_tests {
+    use super::*;
+    use crate::audit::normalized::{
+        InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues,
+    };
+    use crate::taxonomy::Severity;
+
+    fn on(selector: Option<&str>, name: Option<&str>) -> InteractiveFinding {
+        InteractiveFinding::new(
+            "StateTransition",
+            InteractiveFindingKind::DisclosureContentWithoutState,
+            None,
+            Severity::Medium,
+            "disclosure_0".to_string(),
+            None,
+            None,
+            InteractiveFindingValues {
+                selector: selector.map(String::from),
+                element_name: name.map(String::from),
+                ..Default::default()
+            },
+        )
+    }
+
+    #[test]
+    fn a_row_names_each_of_its_elements() {
+        let i18n = I18n::new("de").unwrap();
+        let (a, b, page) = (
+            on(Some("button#a"), Some("Menü")),
+            on(Some("button#b"), None),
+            on(None, None),
+        );
+        assert_eq!(
+            journey_elements(&[&a, &b, &a], &i18n).as_deref(),
+            Some("Elemente: \"Menü\" (button#a), button#b")
+        );
+        assert_eq!(journey_elements(&[&page], &i18n), None);
+        let many: Vec<_> = (0..8)
+            .map(|i| on(Some(&format!("button#n{i}")), None))
+            .collect();
+        let text = journey_elements(&many.iter().collect::<Vec<_>>(), &i18n).unwrap();
+        assert!(text.ends_with("button#n5, … (+2 weitere)"), "{text}");
     }
 }
