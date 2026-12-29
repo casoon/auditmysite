@@ -105,7 +105,19 @@ pub(super) fn build_html_conform_details(
         // One measure per rule family, at the family's highest severity.
         let mut measures: Vec<(String, crate::wcag::Severity, String)> = Vec::new();
         let mut seen: Vec<String> = Vec::new();
-        for finding in hc.findings.iter().filter(|finding| finding.is_defect()) {
+        // A check merged into another finding is fixed there (#1437).
+        let merged: Vec<&str> = normalized
+            .normalized
+            .findings
+            .iter()
+            .filter(|f| f.is_merged())
+            .filter_map(|f| f.rule_id.strip_prefix("html_conform."))
+            .collect();
+        for finding in hc
+            .findings
+            .iter()
+            .filter(|f| f.is_defect() && !merged.contains(&f.rule_id.as_str()))
+        {
             let severity = match finding.severity.as_str() {
                 "error" => crate::wcag::Severity::High,
                 _ => crate::wcag::Severity::Medium,

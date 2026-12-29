@@ -15,6 +15,7 @@ and verification for each change is in the
 
 ### Changed
 
+- **Findings:** a defect several checks report (missing `alt` or `lang`, nameless link or field, viewport, headings) is one finding to act on, with one priority and legal relevance. Its card in the PDF names every rule; in the JSON the others name it in `findings[].merged_into` and leave `summary.top_actions`. Ids, scores and legal flags are unchanged (#1437, [details](https://casoon.github.io/auditmysite/docs/OUTPUT_CONTRACT/)).
 - **CLI:** `--also-json` writes the JSON report next to `-o` for every format but `json` (SARIF, summary, AI, table), not only PDF; it warns when there is no `-o` and refuses an `-o` ending in `.json`. The GitHub Action audits once instead of twice (#1378).
 - **Dependencies:** barrierlab crates of 2026-12-27 (`a11y-*` 0.32, `html-conform` 0.10.1, `style-cascade` 0.5.1, `web-checks` 0.14). HTML conformance reports one finding per defect, so its score can rise by a few points; dimmed text under `aria-hidden="true"` is `contrast/text-undetermined` instead of a failure, and text over a gradient is also measured at the darkest point between two stops (#1391). Content MathML such as `<plus/>` is no longer reported as an unexpected element, and a no-break space directly inside `<ul>`, `<dl>` or `<select>` is reported as unexpected text (#1418).
 - **SARIF:** the log is written by the shared builder of `a11y-report`: rules are sorted by id, so `ruleIndex` values change, and `$schema` names the published OASIS schema. Results, levels and fingerprints are unchanged (#1409).

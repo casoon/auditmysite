@@ -107,6 +107,7 @@ impl Clone for FindingGroup {
                     evidence_viewport: occ.evidence_viewport,
                 })
                 .collect(),
+            sources: self.sources.clone(),
             responsible_role: self.responsible_role,
             effort: self.effort,
             execution_priority: self.execution_priority,

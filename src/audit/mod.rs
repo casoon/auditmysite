@@ -42,6 +42,9 @@ pub mod prioritization;
 mod report;
 mod risk_assessment;
 pub mod rule_docs;
+mod same_defect;
+#[cfg(all(test, feature = "pdf"))]
+pub(crate) use same_defect::repeated_defects_page;
 mod scoring;
 pub mod signal_contract;
 pub mod summary;

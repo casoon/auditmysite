@@ -65,7 +65,12 @@ pub fn format_summary(normalized: &NormalizedReport) -> anyhow::Result<String> {
     normalized.validate()?;
     let (label, medal_color) = label_and_medal(normalized.score);
 
-    let mut findings = normalized.findings.clone();
+    let mut findings: Vec<_> = normalized
+        .findings
+        .iter()
+        .filter(|f| !f.is_merged())
+        .cloned()
+        .collect();
     findings.sort_by(|a, b| {
         severity_rank(&a.severity)
             .cmp(&severity_rank(&b.severity))

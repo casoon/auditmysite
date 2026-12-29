@@ -23,7 +23,7 @@ pub const BATCH_TOP_ACTION_COUNT: usize = 8;
 /// in the batch action list (#780). A reference whose cause no primary finding
 /// of the page carries is the page's only record of that cause and is listed:
 /// the Mobile 44 px touch-target measurement when WCAG 2.5.8 (24 px) did not
-/// fire (#1039).
+/// fire (#1039). A finding merged into another is acted on there (#1437).
 pub(crate) fn batch_listed_findings(report: &NormalizedReport) -> Vec<&NormalizedFinding> {
     let charged: HashSet<&str> = report
         .findings
@@ -34,6 +34,7 @@ pub(crate) fn batch_listed_findings(report: &NormalizedReport) -> Vec<&Normalize
     report
         .findings
         .iter()
+        .filter(|f| !f.is_merged())
         .filter(|f| {
             f.contract.is_primary()
                 || (f.contract.scoring.effect
@@ -54,8 +55,8 @@ pub(crate) fn batch_listed_findings(report: &NormalizedReport) -> Vec<&Normalize
 /// Severity is the highest any page reported, as within a page (#288). The
 /// count-dependent fields are re-derived from the batch-wide count, so the
 /// expected impact no longer quotes one page's count next to the batch reach.
-/// A WCAG rule and an SEO check reporting the same defect under one title
-/// appear once, as the WCAG finding, as in the single report.
+/// A defect several checks report appears once, as its leading finding, as in
+/// the single report (#1437).
 pub fn aggregate_batch_findings(
     reports: &[NormalizedReport],
 ) -> Vec<(NormalizedFinding, Vec<String>)> {
@@ -93,15 +94,6 @@ pub fn aggregate_batch_findings(
             }
         }
     }
-
-    let wcag_titles: HashSet<String> = aggregated
-        .iter()
-        .filter(|(f, _)| f.category() == "wcag")
-        .map(|(f, _)| f.title.trim().to_lowercase())
-        .collect();
-    aggregated.retain(|(f, _)| {
-        f.category() == "wcag" || !wcag_titles.contains(&f.title.trim().to_lowercase())
-    });
 
     for (finding, _) in &mut aggregated {
         rederive_count_dependent_fields(finding);

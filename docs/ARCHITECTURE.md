@@ -182,6 +182,7 @@ src/
 │   │   ├── risk.rs      # RiskLevel, RiskAssessment types (computed in `risk_assessment.rs`)
 │   │   └── tests/       # Unit tests: findings, scores and risk, batch and origin
 │   ├── finding_contract.rs # One finding contract for every domain: domain adapters, cause/scoring responsibility, finding inventory, indexability expectation
+│   ├── same_defect.rs   # Which finding leads a defect several checks report (`merged_into`, #1437), from the defect key (`finding_contract::defect_key`) and the elements of the screen-reader issues
 │   ├── finding_text.rs  # MessageText: a finding message as a function of the language (module `*_text(kind, values, en)` bound to kind + raw values); `localized_report` / `localized_context` return the run-language copy of a report the PDF builders read (shared-rule texts, then `localize_domain_texts` for non-WCAG findings; #898, #406, #937)
 │   ├── finding_titles.rs # Titles of non-WCAG findings by rule_id from locales/*/finding-titles.ftl (English in the JSON), and their fixes from locales/*/finding-fixes.ftl (page health, mobile)
 │   ├── finding_derive.rs # Derived finding fields: priority score, assurance (confidence/verification from detection method + evidence quality), complexity/expected-impact kinds + texts, BFSG relevance

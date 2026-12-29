@@ -193,6 +193,7 @@ mod tests {
         NormalizedFinding {
             known: false,
             contract: Default::default(),
+            merged_into: Vec::new(),
             origin: Default::default(),
             providers: Default::default(),
             observed_roles: Default::default(),
