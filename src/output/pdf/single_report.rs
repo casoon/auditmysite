@@ -717,6 +717,15 @@ fn ranked_module_measures(vm: &ReportViewModel, i18n: &I18n) -> Vec<RankedModule
         }
     }
 
+    // The same defect is a key measure once, as its leading finding (#1437). A
+    // module text may add a remark to the finding's own text.
+    ranked.retain(|(_, _, measure)| {
+        !vm.findings
+            .merged_texts
+            .iter()
+            .any(|text| !text.is_empty() && measure.detail.contains(text))
+    });
+
     ranked.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
 
     // Collapse findings that resolve into the same action. Three separate CSP

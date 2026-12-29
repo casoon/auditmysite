@@ -15,7 +15,7 @@ use crate::util::truncate_url;
 use crate::wcag::Severity;
 
 use super::actions::derive_action_plan;
-use super::finding_group::finding_group_from_normalized;
+use super::finding_group::{finding_group_from_normalized, merged_sources};
 use super::helpers::{build_batch_appendix, build_batch_verdict};
 use super::topics::{derive_domain_topics, derive_topic_overlap_pairs, extract_page_topics};
 use crate::audit::prioritization::score_to_priority;
@@ -158,7 +158,11 @@ pub fn build_batch_presentation_with_normalized(
         crate::audit::normalized::aggregate_batch_findings(normalized_reports)
             .into_iter()
             .map(|(finding, urls)| {
-                finding_group_from_normalized(i18n, finding, urls, normalized_reports.len())
+                let sources = merged_sources(i18n, normalized_reports, &finding.id);
+                let mut group =
+                    finding_group_from_normalized(i18n, finding, urls, normalized_reports.len());
+                group.sources = sources;
+                group
             })
             .collect();
 

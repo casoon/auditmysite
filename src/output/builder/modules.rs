@@ -12,6 +12,7 @@ pub(super) fn derive_accessibility_lever(i18n: &I18n, normalized: &NormalizedRep
     if let Some(finding) = normalized
         .findings
         .iter()
+        .filter(|f| !f.is_merged())
         .max_by_key(|f| f.occurrence_count)
     {
         // Stored title is canonical English (#406); re-derive the localized
@@ -36,9 +37,13 @@ pub(super) fn derive_accessibility_context(i18n: &I18n, normalized: &NormalizedR
     let high = normalized
         .findings
         .iter()
-        .filter(|f| matches!(f.severity, Severity::High | Severity::Critical))
+        .filter(|f| !f.is_merged() && matches!(f.severity, Severity::High | Severity::Critical))
         .count();
-    let total = normalized.findings.len();
+    let total = normalized
+        .findings
+        .iter()
+        .filter(|f| !f.is_merged())
+        .count();
     if total == 0 {
         return i18n.t("context-accessibility-none");
     }
@@ -55,7 +60,7 @@ pub(super) fn derive_accessibility_card_context(
     let high = normalized
         .findings
         .iter()
-        .filter(|f| matches!(f.severity, Severity::High | Severity::Critical))
+        .filter(|f| !f.is_merged() && matches!(f.severity, Severity::High | Severity::Critical))
         .count();
     if high == 0 {
         i18n.t("card-accessibility-none")

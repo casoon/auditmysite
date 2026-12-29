@@ -345,6 +345,7 @@ pub(super) fn render_finding_technical(
     }
     builder = add_qa_metadata(builder, group, i18n, acronyms_expanded);
     builder = add_action_assessment(builder, group, i18n);
+    builder = add_sources(builder, group, i18n);
 
     // Findings with no real DOM evidence (e.g. SEO heading findings, whose
     // `OccurrenceDetail` has no selector at all — see `aggregate_seo_findings`)
@@ -555,6 +556,48 @@ fn add_action_assessment(
         builder = builder.add_component(assessment);
     }
     builder
+}
+
+/// The other checks that report the same defect, with what each of them
+/// observed (#1437).
+fn add_sources(
+    builder: renderreport::engine::ReportBuilder,
+    group: &FindingGroup,
+    i18n: &I18n,
+) -> renderreport::engine::ReportBuilder {
+    if group.sources.is_empty() {
+        return builder;
+    }
+    let mut kv = KeyValueList::new();
+    for source in &group.sources {
+        let observed = if source.positions.is_empty() {
+            first_sentence(&source.message).to_string()
+        } else {
+            let positions: Vec<String> = source
+                .positions
+                .iter()
+                .map(|position| location_label(position, true, i18n))
+                .collect();
+            i18n.t_args(
+                "pdf-findings-source-positions",
+                &[
+                    ("shown", FluentValue::from(positions.len() as i64)),
+                    ("total", FluentValue::from(source.occurrence_count as i64)),
+                    ("positions", FluentValue::from(positions.join("; "))),
+                ],
+            )
+        };
+        kv = kv.add(
+            super::analysis_card::source_module(source.domain, i18n),
+            format!(
+                "{} · {} · {} — {observed}",
+                source.title, source.rule_id, source.finding_id
+            ),
+        );
+    }
+    builder
+        .add_component(section_caption(&i18n.t("pdf-findings-sources")))
+        .add_component(kv)
 }
 
 /// The selector of an occurrence as a location: line and column for a

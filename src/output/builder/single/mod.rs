@@ -22,7 +22,7 @@ use self::methodology::{build_appendix_block_from_normalized, build_methodology}
 use self::module_details::build_module_details_from_normalized;
 use self::modules_block::build_modules_block_from_normalized;
 use self::positive::derive_positive_aspects_from_normalized;
-use super::finding_group::finding_group_from_normalized;
+use super::finding_group::{finding_group_from_normalized, merged_sources};
 use super::helpers::localized_module_name;
 
 use crate::audit::normalized::AuditContext;
@@ -99,18 +99,6 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
         .expect("default locale must always load");
     // Findings arrive in `action_order` from the normalization — the order
     // the JSON lists them in. The PDF keeps it rather than re-sorting.
-    //
-    // A WCAG rule and an SEO check can report the same defect (e.g. an empty
-    // heading) under the same canonical title. The PDF shows it once, as the
-    // WCAG finding with its own count; the JSON keeps both rows. Distinct
-    // rules of one category are never merged.
-    let wcag_titles: std::collections::HashSet<String> = normalized
-        .normalized
-        .findings
-        .iter()
-        .filter(|f| f.category() == "wcag")
-        .map(|f| f.title.trim().to_lowercase())
-        .collect();
     let sorted_groups: Vec<FindingGroup> = normalized
         .normalized
         .findings
@@ -120,8 +108,15 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
             ReportLevel::Standard => f.report_visibility.standard,
             ReportLevel::Technical => f.report_visibility.technical,
         })
-        .filter(|f| f.category() == "wcag" || !wcag_titles.contains(&f.title.trim().to_lowercase()))
-        .map(|f| finding_group_from_normalized(&i18n, f.clone(), Vec::new(), 1))
+        // A defect several checks report has one group, that of the leading
+        // finding, with the other checks as its sources (#1437).
+        .filter(|f| !f.is_merged())
+        .map(|f| {
+            let mut group = finding_group_from_normalized(&i18n, f.clone(), Vec::new(), 1);
+            group.sources =
+                merged_sources(&i18n, std::slice::from_ref(&normalized.normalized), &f.id);
+            group
+        })
         .collect();
 
     let score = normalized.normalized.score;
@@ -466,6 +461,13 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
                 by_severity,
                 by_tier,
                 all_findings: sorted_groups,
+                merged_texts: normalized
+                    .normalized
+                    .findings
+                    .iter()
+                    .filter(|f| f.is_merged())
+                    .flat_map(|f| f.occurrences.iter().map(|o| o.message.clone()))
+                    .collect(),
             }
         },
         diagnosis: build_diagnosis_block(&config.locale, &normalized.normalized, &audit_summary),

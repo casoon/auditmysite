@@ -1,10 +1,14 @@
+use crate::audit::finding_contract::FindingDomain;
+use crate::audit::finding_titles::display_title;
 use crate::audit::occurrence_analysis::{
     build_location_hints, build_pattern_clusters, build_representative_occurrences,
 };
 use crate::audit::prioritization::{derive_execution_priority, severity_to_priority};
 use crate::i18n::I18n;
 use crate::output::explanations::resolve_explanation;
-use crate::output::report_model::{classify_criticality_tier, Effort, FindingGroup, Role};
+use crate::output::report_model::{
+    classify_criticality_tier, Effort, FindingGroup, FindingSource, Role,
+};
 
 use super::actions::{build_narrative_arc, derive_business_impact, localized_finding_text};
 
@@ -216,7 +220,49 @@ pub(super) fn finding_group_from_normalized(
         criticality_tier,
         finding: f,
         narrative,
+        sources: Vec::new(),
     }
+}
+
+/// The findings of `reports` merged into the finding `lead_id`, one entry per
+/// rule in the order they first occur.
+pub(super) fn merged_sources(
+    i18n: &I18n,
+    reports: &[crate::audit::normalized::NormalizedReport],
+    lead_id: &str,
+) -> Vec<FindingSource> {
+    let en = i18n.locale() == "en";
+    let mut sources: Vec<FindingSource> = Vec::new();
+    for finding in reports.iter().flat_map(|report| &report.findings) {
+        if !finding.merged_into.iter().any(|id| id == lead_id) {
+            continue;
+        }
+        if let Some(source) = sources.iter_mut().find(|s| s.finding_id == finding.id) {
+            source.occurrence_count += finding.occurrence_count;
+            continue;
+        }
+        let positions = finding
+            .occurrences
+            .iter()
+            .filter(|_| finding.contract.domain == FindingDomain::HtmlConformance)
+            .filter_map(|occurrence| occurrence.selector.clone())
+            .collect();
+        sources.push(FindingSource {
+            domain: finding.contract.domain,
+            rule_id: finding.rule_id.clone(),
+            finding_id: finding.id.clone(),
+            title: display_title(&finding.rule_id, en)
+                .unwrap_or_else(|| localized_finding_text(i18n.locale(), finding).0),
+            message: finding
+                .occurrences
+                .first()
+                .map(|occurrence| occurrence.message.clone())
+                .unwrap_or_default(),
+            occurrence_count: finding.occurrence_count,
+            positions,
+        });
+    }
+    sources
 }
 
 #[cfg(test)]
@@ -238,6 +284,7 @@ mod fallback_tests {
         NormalizedFinding {
             known: false,
             contract: Default::default(),
+            merged_into: Vec::new(),
             origin: Default::default(),
             providers: Default::default(),
             observed_roles: Default::default(),
