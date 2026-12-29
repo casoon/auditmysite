@@ -1,0 +1,49 @@
+{
+  "case": "security_source_map_spa_fallback",
+  "note": "The bundle names a map, but the server answers every unknown path with 200 and the app shell: no source map is public.",
+  "response_headers": {
+    "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "geolocation=(), camera=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin"
+  },
+  "fixture": {
+    "page_body": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>App</title><script src=\"/assets/app.js\" defer></script></head><body><main><h1>App</h1></main></body></html>",
+    "routes": [
+      {
+        "path": "/assets/app.js",
+        "headers": [
+          [
+            "Content-Type",
+            "application/javascript"
+          ]
+        ],
+        "body": "console.log('app');\n//# sourceMappingURL=app.js.map\n"
+      },
+      {
+        "path": "/assets/app.js.map",
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "text/html"
+          ]
+        ],
+        "body": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>App</title><script src=\"/assets/app.js\" defer></script></head><body><main><h1>App</h1></main></body></html>"
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "rule_id": "HTTPS:missing_https",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "Source Map:public_source_map",
+      "verdict": "pass"
+    }
+  ]
+}

@@ -128,7 +128,8 @@ pub fn frame_origin(page_url: &str, sources: &[Option<&str>]) -> FrameOrigin {
     }
 }
 
-fn same_site(a: &str, b: &str) -> bool {
+/// Whether two hosts share a registrable domain, or are the same host.
+pub(crate) fn same_site(a: &str, b: &str) -> bool {
     let (a, b) = (a.to_ascii_lowercase(), b.to_ascii_lowercase());
     if a == b {
         return true;

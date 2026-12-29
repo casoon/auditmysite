@@ -48,6 +48,7 @@ impl AuditModule for SeoModule {
         // score, content profile and SERP view built at collection time read
         // the heading issues, so they are rebuilt from the replaced list.
         let url = report.url.clone();
+        let document_url = report.document_url().to_string();
         // The transport is the browser document's, taken from the shared
         // navigation capture, not from `window.location` (#775).
         let https = report.document_is_https();
@@ -62,7 +63,11 @@ impl AuditModule for SeoModule {
             );
             crate::seo::rescore(seo, report.run_context.indexability);
             seo.content_profile = Some(crate::seo::profile::build_content_profile(seo, "en"));
-            seo.serp = Some(crate::seo::serp::build_serp_analysis(seo, &url, "en"));
+            seo.serp = Some(crate::seo::serp::build_serp_analysis(
+                seo,
+                &document_url,
+                "en",
+            ));
         }
 
         let Some(seo) = report.discoverability.seo.as_mut() else {
@@ -129,6 +134,37 @@ mod tests {
             technical.https,
             technical.issues.iter().any(|i| i.issue_type == "no_https"),
         )
+    }
+
+    /// The canonical is compared with the page that was served, not with the
+    /// URL it was asked for.
+    #[test]
+    fn the_canonical_is_compared_with_the_served_page() {
+        let points_elsewhere = |served: &str, canonical: &str| {
+            let mut report = report_with("https://a.test/", &[("https://a.test/", 301)], served);
+            let seo = report.discoverability.seo.as_mut().unwrap();
+            seo.technical.has_canonical = true;
+            seo.technical.canonical_url = Some(canonical.to_string());
+            SeoModule.derive(&mut report, "en").unwrap();
+            let seo = report.discoverability.seo.as_ref().unwrap();
+            let signals = &seo.serp.as_ref().unwrap().signals;
+            signals
+                .iter()
+                .any(|s| s.label == "Canonical self-reference")
+        };
+        assert!(!points_elsewhere(
+            "https://www.a.test/",
+            "https://www.a.test/"
+        ));
+        assert!(!points_elsewhere(
+            "https://www.a.test/%C3%BCber",
+            "https://www.a.test/über"
+        ));
+        assert!(points_elsewhere("https://www.a.test/", "https://a.test/"));
+        assert!(points_elsewhere(
+            "https://www.a.test/",
+            "https://www.a.test/other"
+        ));
     }
 
     /// An `http://` entry that the server upgrades is served securely: the

@@ -435,7 +435,7 @@ Fails when the final URL of the fetched document is not https:. A certificate th
 Always applicable: every fetched URL has a scheme. Note: the corpus serves on 127.0.0.1, which Secure Contexts ('Is origin potentially trustworthy?') treats as potentially trustworthy; the check deliberately judges the scheme, since an audit of a local build stands in for the deployed site."""
 page_level = true
 always_applicable = true
-positive = ["baseline_headers_present", "cors_wildcard_credentials", "cors_wildcard_without_credentials", "csp_permissive", "no_headers_at_all", "permissions_policy_permissive", "security_cors_padded_wildcard_credentials", "security_cors_specific_origin_credentials", "security_csp_host_wildcards", "security_csp_nonce_with_unsafe_inline", "security_csp_policy_list", "security_csp_policy_list_both_weak", "security_csp_report_only", "security_csp_without_default_src", "security_frame_ancestors_without_xfo", "security_header_names_mixed_case", "security_hsts_over_plain_http", "security_permissions_policy_all_wildcards", "security_permissions_policy_mixed", "security_source_map_inline", "security_source_map_not_served", "security_source_map_page_error", "security_source_map_public", "security_source_map_stylesheet_public", "security_source_map_unreachable_asset"]
+positive = ["baseline_headers_present", "cors_wildcard_credentials", "cors_wildcard_without_credentials", "csp_permissive", "no_headers_at_all", "permissions_policy_permissive", "security_cors_padded_wildcard_credentials", "security_cors_specific_origin_credentials", "security_csp_host_wildcards", "security_csp_nonce_with_unsafe_inline", "security_csp_policy_list", "security_csp_policy_list_both_weak", "security_csp_report_only", "security_csp_without_default_src", "security_frame_ancestors_without_xfo", "security_header_names_mixed_case", "security_hsts_over_plain_http", "security_permissions_policy_all_wildcards", "security_permissions_policy_mixed", "security_source_map_inline", "security_source_map_not_a_map", "security_source_map_not_served", "security_source_map_page_error", "security_source_map_public", "security_source_map_sectioned", "security_source_map_spa_fallback", "security_source_map_stylesheet_public", "security_source_map_third_party", "security_source_map_unreachable_asset"]
 negative = ["hsts_preload_eligible", "hsts_preload_ineligible", "security_hsts_preload_one_second_short", "security_hsts_preload_without_subdomains", "security_hsts_quoted_mixed_case", "security_https_complete", "security_https_without_hsts"]
 not_applicable = []
 errored = ["security_error_status_500", "security_error_untrusted_certificate"]
@@ -575,19 +575,19 @@ automation = "automated"
 method = "analyze_security"
 source = "ECMA-426 Source Map Format (sourceMappingURL linking); OWASP WSTG-INFO-05 (review webpage content for information leakage)"
 capabilities = ["network"]
-applicability = "Applies to documents that load external scripts or stylesheets."
+applicability = "Applies to documents that load external scripts or stylesheets from their own site (same registrable domain as the served page)."
 expectation = """
-Fails when a script or stylesheet of the page names a source map (trailing sourceMappingURL comment) and that map URL answers 2xx. A named map that is not served (404) and an inline data: map pass. A page without external scripts or stylesheets: not applicable. If the page itself cannot be fetched (transport error, error status) or no asset answers, the check is not run (errored) — never 'no leak'. Method limitation: assets are taken from the served HTML, so scripts inserted after load are not inspected."""
+Fails when a script or stylesheet of the page's own site names a source map on that site (trailing sourceMappingURL comment) and that URL answers 2xx with a source map: a JSON object with version and either sources and mappings or sections, after an optional )]}' line. A named map that is not served (404, or another document answered with 200, such as the app shell of a single-page app) and an inline data: map pass. The map of a third-party file (CDN library, tag) publishes that provider's source, not the site's, and is not judged. A page without own external scripts or stylesheets: not applicable. If the page itself cannot be fetched (transport error, error status) or no asset answers, the check is not run (errored) — never 'no leak'. Method limitation: assets are taken from the served HTML, so scripts inserted after load are not inspected."""
 page_level = true
-positive = ["security_source_map_public", "security_source_map_stylesheet_public"]
-negative = ["security_source_map_inline", "security_source_map_not_served"]
-not_applicable = ["baseline_headers_present", "no_headers_at_all", "security_https_complete", "security_https_without_hsts"]
+positive = ["security_source_map_public", "security_source_map_sectioned", "security_source_map_stylesheet_public"]
+negative = ["security_source_map_inline", "security_source_map_not_a_map", "security_source_map_not_served", "security_source_map_spa_fallback"]
+not_applicable = ["baseline_headers_present", "no_headers_at_all", "security_https_complete", "security_https_without_hsts", "security_source_map_third_party"]
 errored = ["security_error_status_500", "security_error_untrusted_certificate", "security_source_map_page_error", "security_source_map_unreachable_asset"]
 
 [rule.variants]
 visibility = { not_relevant = "Assets are fetched over HTTP; rendering plays no part." }
 native_vs_aria = { not_relevant = "Scripts and stylesheets have no ARIA counterpart." }
-alternative_labels = { cases = ["security_source_map_stylesheet_public", "security_source_map_inline"] }
+alternative_labels = { cases = ["security_source_map_stylesheet_public", "security_source_map_inline", "security_source_map_sectioned"] }
 frames_shadow_dom = { not_relevant = "Only the audited document's own <script src>/<link rel=stylesheet> are read; framed documents are audited as their own pages." }
 responsive = { not_relevant = "Fetched outside the browser; no viewport is involved." }
 dynamic = { not_relevant = "Reads the served HTML, not the live DOM: scripts inserted after load are outside this method (documented limitation, see expectation)." }
@@ -598,8 +598,20 @@ status = "killed"
 [[rule.test_strength.mutations]]
 target = "src/security/sourcemap.rs"
 change = "invert the map reachability check"
-find = "        if map_resp.status().is_success() {"
-replace = "        if !map_resp.status().is_success() {"
+find = "        if !map_resp.status().is_success() {"
+replace = "        if map_resp.status().is_success() {"
+killed_by = "test:security_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "src/security/sourcemap.rs"
+change = "accept any document as a source map"
+find = "        if is_source_map(&map_body) {"
+replace = "        if true {"
+killed_by = "test:security_detection_corpus_test"
+[[rule.test_strength.mutations]]
+target = "src/security/sourcemap.rs"
+change = "treat every host as the page's own site"
+find = "        (Some(page), Some(other)) => same_site(page, other),"
+replace = "        (Some(_), Some(_)) => true,"
 killed_by = "test:security_detection_corpus_test"
 [[rule.test_strength.mutations]]
 target = "src/security/sourcemap.rs"

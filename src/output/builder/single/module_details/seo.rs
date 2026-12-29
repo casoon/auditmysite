@@ -534,8 +534,10 @@ pub(super) fn build_seo_details(
             // Re-derive SERP signals in the report locale; `s.serp` is canonical
             // English for JSON, the PDF localizes here (#406).
             serp: s.serp.as_ref().map(|_| {
+                let report = &normalized.normalized;
+                let served = report.execution.navigation.served_url();
                 let localized =
-                    crate::seo::build_serp_analysis(s, &normalized.normalized.url, locale);
+                    crate::seo::build_serp_analysis(s, served.unwrap_or(&report.url), locale);
                 build_serp_presentation(locale, &localized)
             }),
             robots: s.robots.as_ref().map(|r| build_robots_presentation(r, en)),

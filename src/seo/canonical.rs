@@ -47,9 +47,17 @@ pub(super) fn domain_mismatch_issue(primary: &str, en: bool) -> SeoIssue {
     )
 }
 
-/// Whether the canonical names a URL other than the audited one (trailing
-/// slash and case of the whole URL ignored).
+/// Whether the canonical names a URL other than the served one (trailing
+/// slash, case and percent or IDN encoding of the whole URL ignored: the
+/// browser reports its URL encoded, the attribute is as written).
 pub(super) fn points_elsewhere(canonical: &str, url: &str) -> bool {
-    let canonical = canonical.trim_end_matches('/');
-    !canonical.is_empty() && !canonical.eq_ignore_ascii_case(url.trim_end_matches('/'))
+    let encoded = |u: &str| {
+        let parsed = url::Url::parse(u).map(String::from);
+        parsed
+            .unwrap_or_else(|_| u.to_string())
+            .trim_end_matches('/')
+            .to_string()
+    };
+    let canonical = encoded(canonical);
+    !canonical.is_empty() && !canonical.eq_ignore_ascii_case(&encoded(url))
 }
