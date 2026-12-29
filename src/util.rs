@@ -129,6 +129,17 @@ pub(crate) fn truncate_ellipsis(s: &str, max: usize) -> String {
     format!("{}…", &s[..boundary])
 }
 
+/// Writes a report to stdout. A reader that has closed the pipe (`| head`) has
+/// what it wanted, so that is no error; `println!` panics on it.
+pub fn write_stdout(bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    match stdout.write_all(bytes).and_then(|()| stdout.flush()) {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

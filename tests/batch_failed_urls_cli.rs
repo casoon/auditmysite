@@ -94,28 +94,64 @@ fn an_unusable_config_file_exits_3() {
     }
 }
 
-/// A server error is a failed audit, not a page with a score: the error page
-/// of a site that is down scored 100 and passed.
+/// An error page is a failed audit, not a page with a score: the error page of
+/// a site that is down, or of a URL that is gone, scored 100 and passed.
 #[test]
 #[ignore = "needs Chrome"]
-fn a_server_error_is_not_audited() {
+fn an_error_page_is_not_audited() {
     use common::routing_server::{serve_routes, Route, Transport};
     let html = "<!DOCTYPE html><html lang=\"en\"><head><title>Error</title></head>\
-                <body><main><h1>Internal Server Error</h1></main></body></html>";
-    let server = serve_routes(vec![Route::new("/", 500, html)], Transport::Http);
+                <body><main><h1>This page does not work</h1></main></body></html>";
+    let server = serve_routes(
+        vec![
+            Route::new("/down", 500, html),
+            Route::new("/gone", 404, html),
+        ],
+        Transport::Http,
+    );
+    for (path, status) in [("/down", "HTTP 500"), ("/gone", "HTTP 404")] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut command = binary(dir.path());
+        command
+            .arg(format!("{}{path}", server.url))
+            .args(["-q", "-f", "json", "-o", "out.json"]);
+        if std::env::var("CI").is_ok() {
+            command.arg("--no-sandbox");
+        }
+        let out = command.output().expect("binary runs");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(3), "{path}: {stderr}");
+        assert!(stderr.contains(status), "{path}: {stderr}");
+        assert!(!dir.path().join("out.json").exists());
+    }
+}
+
+/// A reader that closes the pipe (`| head`) is no reason to panic.
+#[test]
+#[ignore = "needs Chrome"]
+fn a_closed_stdout_does_not_panic() {
+    let page = common::fixture_server::serve_html(
+        "<!DOCTYPE html><html lang=\"en\"><head><title>Page</title></head>\
+         <body><main><h1>Page</h1></main></body></html>"
+            .to_string(),
+    );
     let dir = tempfile::tempdir().unwrap();
     let mut command = binary(dir.path());
     command
-        .arg(format!("{}/", server.url))
-        .args(["-q", "-f", "json", "-o", "out.json"]);
+        .args([&page.url, "-q", "-f", "json", "--modules", "a11y"])
+        .args(["--interactive", "off"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
     if std::env::var("CI").is_ok() {
         command.arg("--no-sandbox");
     }
-    let out = command.output().expect("binary runs");
+    let mut child = command.spawn().expect("binary starts");
+    drop(child.stdout.take());
+    let out = child.wait_with_output().expect("binary runs");
+    page.stop();
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(3), "{stderr}");
-    assert!(stderr.contains("HTTP 500"), "{stderr}");
-    assert!(!dir.path().join("out.json").exists());
+    assert!(!stderr.contains("panicked"), "{stderr}");
+    assert_ne!(out.status.code(), Some(101), "{stderr}");
 }
 
 /// Every machine format is a document of its own on stdout, for one URL and

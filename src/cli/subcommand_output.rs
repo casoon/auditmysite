@@ -35,14 +35,12 @@ pub(crate) fn resolve_format(
 
 /// To the file, or to stdout without one.
 pub(crate) fn emit(command: &str, output: Option<&Path>, bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
     match output {
         Some(path) => std::fs::write(path, bytes).map_err(|e| AuditError::FileError {
             path: path.to_path_buf(),
             reason: e.to_string(),
         }),
-        None => std::io::stdout()
-            .write_all(bytes)
+        None => crate::util::write_stdout(bytes)
             .map_err(|e| usage(command, format!("cannot write to stdout: {e}"))),
     }
 }

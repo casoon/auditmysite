@@ -8,8 +8,9 @@
 //! ended in a CAPTCHA (355 nodes instead of 12,942) and scored 85 instead of 56.
 //!
 //! A blocked page fails the audit of its URL instead of producing a score. So
-//! does a server error (HTTP 5xx): its error page scored 100 and passed, and a
-//! site that is down passed its CI gate.
+//! does every other page answered with an error status (HTTP 4xx or 5xx): the
+//! error page scored 100 and passed, so a site that is down or a URL that no
+//! longer exists passed its CI gate.
 
 use chromiumoxide::Page;
 use serde::Deserialize;
@@ -62,8 +63,8 @@ pub(super) struct PageSignals {
 pub(super) enum NotContent {
     /// Access denial or bot challenge, with the reason.
     Blocked(String),
-    /// The server failed to answer the request (HTTP 5xx).
-    ServerError(u16),
+    /// An error page: the page is missing (HTTP 4xx) or the server failed (5xx).
+    ErrorStatus(u16),
 }
 
 impl NotContent {
@@ -71,7 +72,7 @@ impl NotContent {
         let url = url.to_string();
         match self {
             Self::Blocked(reason) => AuditError::AccessBlocked { url, reason },
-            Self::ServerError(status) => AuditError::NavigationFailed {
+            Self::ErrorStatus(status) => AuditError::NavigationFailed {
                 url,
                 reason: format!(
                     "the server answered HTTP {status}. That error page is not the site's \
@@ -84,7 +85,7 @@ impl NotContent {
 
 /// Why the page is not the site's content, or `None` for a regular page.
 pub(super) fn classify(signals: &PageSignals) -> Option<NotContent> {
-    // A bot challenge can come with a 503, so the server error is judged last.
+    // A bot challenge can come with a 503, so the error status is judged last.
     blocked_reason(signals)
         .map(NotContent::Blocked)
         .or_else(|| classify_status(signals.status))
@@ -112,8 +113,8 @@ fn blocked_reason(signals: &PageSignals) -> Option<String> {
 /// The status part of [`classify`], for callers that only know the status.
 pub(super) fn classify_status(status: Option<u16>) -> Option<NotContent> {
     blocking_status(status).map(NotContent::Blocked).or(status
-        .filter(|s| (500..600).contains(s))
-        .map(NotContent::ServerError))
+        .filter(|s| (400..600).contains(s))
+        .map(NotContent::ErrorStatus))
 }
 
 fn blocking_status(status: Option<u16>) -> Option<String> {
@@ -169,20 +170,20 @@ mod tests {
         }
     }
 
-    /// A server error is a failed audit, not a page with a score; a challenge
+    /// An error page is a failed audit, not a page with a score; a challenge
     /// served with a 503 stays a bot wall.
     #[test]
-    fn a_server_error_is_no_page_to_audit() {
-        for status in [500, 502, 503, 504] {
+    fn an_error_page_is_no_page_to_audit() {
+        for status in [400, 404, 410, 451, 500, 502, 503, 504] {
             let error = page(status, "Error", 12, &[]);
-            assert_eq!(classify(&error), Some(NotContent::ServerError(status)));
+            assert_eq!(classify(&error), Some(NotContent::ErrorStatus(status)));
             assert_eq!(
                 classify_status(Some(status)),
-                Some(NotContent::ServerError(status))
+                Some(NotContent::ErrorStatus(status))
             );
         }
         assert!(blocked(&page(503, "Just a moment...", 40, &[])).is_some());
-        let message = NotContent::ServerError(500)
+        let message = NotContent::ErrorStatus(500)
             .into_error("https://example.com/")
             .to_string();
         assert!(message.contains("HTTP 500"), "{message}");
@@ -223,10 +224,8 @@ mod tests {
     }
 
     #[test]
-    fn regular_and_not_found_pages_are_not_blocked() {
+    fn regular_pages_are_content() {
         assert_eq!(classify(&page(200, "Home", 20, &[])), None);
-        // A missing page is its own problem, not an access block.
-        assert_eq!(classify(&page(404, "Not found", 80, &[])), None);
         assert_eq!(classify(&PageSignals::default()), None);
     }
 }
