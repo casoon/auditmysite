@@ -38,8 +38,8 @@ interactive-menu-focus-not-moved-fix = Den Fokus nach dem Öffnen auf den ersten
 interactive-menu-escape-not-closing = Die Escape-Taste schließt das Menü nicht.
 interactive-menu-escape-not-closing-fix = Einen keydown-Handler ergänzen, der das Menü bei Escape schließt und den Fokus zum Auslöser zurückgibt.
 interactive-tabs-selection-not-moved = Die Pfeiltasten-Navigation verschiebt die Auswahl nicht zwischen den Tabs. Tastaturnutzer können die Tab-Liste nicht bedienen.
-interactive-tabs-selection-not-moved-fix = Das Roving-Tabindex-Muster implementieren: Pfeil-rechts verschiebt Fokus und aria-selected zum nächsten Tab.
-interactive-tabs-focus-not-on-tab = Nach Pfeil-rechts in der Tab-Liste steht der Fokus nicht auf einem Tab-Element.
+interactive-tabs-selection-not-moved-fix = Das Roving-Tabindex-Muster implementieren: Pfeil-rechts (in einer vertikalen Tab-Liste Pfeil-runter) verschiebt Fokus und aria-selected zum nächsten Tab.
+interactive-tabs-focus-not-on-tab = Nach der Pfeiltaste in der Tab-Liste steht der Fokus nicht auf einem Tab-Element.
 interactive-tabs-focus-not-on-tab-fix = Sicherstellen, dass die Pfeiltasten-Navigation im Roving-Tabindex-Muster auch den Fokus (nicht nur die Auswahl) zum nächsten Tab verschiebt.
 interactive-disclosure-not-opened = Das Betätigen des Disclosure-Auslösers klappt ihn nicht auf: weder sein eigener Aufklappzustand noch der Accessibility-Tree ändern sich.
 interactive-disclosure-not-opened-fix = aria-expanded="true|false" am betätigten Element umschalten und den gesteuerten Bereich einblenden.

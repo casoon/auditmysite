@@ -30,8 +30,19 @@
 //!
 //! Beobachtet ist nicht angesagt: dass der Browser den Anlass hatte, heißt
 //! nicht, dass ein Screenreader die Meldung vorgelesen hat.
+//!
+//! # The browser's own validation message
+//!
+//! A form with `required` and without `novalidate` is stopped by the browser:
+//! it focuses the first invalid field and shows its own message, which
+//! assistive technology reads. That is an announced error, so neither
+//! `FormErrorSilentFailure` nor `FormErrorInvalidWithoutLiveRegion` applies.
+//! `js/native_validation_watch.js` observes whether the message was shown.
 
-use chromiumoxide::cdp::js_protocol::runtime::EvaluateParams;
+use chromiumoxide::cdp::browser_protocol::dom::{BackendNodeId, ResolveNodeParams};
+use chromiumoxide::cdp::js_protocol::runtime::{
+    CallFunctionOnParams, EvaluateParams, RemoteObject, RemoteObjectId,
+};
 use chromiumoxide::Page;
 
 use super::{eval_bool, eval_string};
@@ -51,6 +62,47 @@ async fn eval_int(page: &Page, js: &str) -> Option<i64> {
         .ok()?;
     let result = page.execute(params).await.ok()?;
     result.result.result.value?.as_i64()
+}
+
+async fn call_on(
+    page: &Page,
+    object: RemoteObjectId,
+    function: &str,
+    by_value: bool,
+) -> Option<RemoteObject> {
+    let call = CallFunctionOnParams::builder()
+        .function_declaration(function.to_string())
+        .object_id(object)
+        .return_by_value(by_value)
+        .build()
+        .ok()?;
+    Some(page.execute(call).await.ok()?.result.result)
+}
+
+/// Starts watching for the browser's validation message next to the submit
+/// trigger. The returned page function answers whether it was shown.
+async fn watch_native_validation(page: &Page, trigger_id: i64) -> Option<RemoteObjectId> {
+    let resolve = ResolveNodeParams::builder()
+        .backend_node_id(BackendNodeId::new(trigger_id))
+        .build();
+    let trigger = page.execute(resolve).await.ok()?.result.object.object_id?;
+    call_on(
+        page,
+        trigger,
+        include_str!("js/native_validation_watch.js"),
+        false,
+    )
+    .await?
+    .object_id
+}
+
+/// Whether the browser showed its validation message. `None` when the page
+/// gave no answer, for example because the submit navigated.
+async fn native_message_shown(page: &Page, watch: RemoteObjectId) -> Option<bool> {
+    call_on(page, watch, "function () { return this(); }", true)
+        .await?
+        .value?
+        .as_bool()
 }
 
 /// Check whether a live announcement appeared after submit.
@@ -117,14 +169,16 @@ pub async fn test(
     });
 
     // Capture the URL before submit so we can later distinguish a silently
-    // swallowed error from a navigation (HTML5 native validation / server-side
-    // validation page both change the URL).
+    // swallowed error from a navigation (a server-side validation page
+    // changes the URL).
     let initial_href = eval_string(page, "window.location.href").await;
 
     // Click submit trigger without filling required fields.
     let Some(trigger_id) = candidate.trigger_backend_id else {
         return Ok((trace, findings));
     };
+
+    let watch = watch_native_validation(page, trigger_id).await;
 
     if let Err(e) = pointer::synthetic_click_backend(page, trigger_id).await {
         tracing::warn!("form_error: click on backend node {trigger_id} failed: {e}");
@@ -139,6 +193,11 @@ pub async fn test(
     });
 
     let _ = stability::settle_after_action(page).await;
+
+    let native_message = match watch {
+        Some(watch) => native_message_shown(page, watch).await,
+        None => None,
+    };
 
     // Check error state after submit.
     let (live_after, invalid_after, linked_after) = check_error_state(page).await?;
@@ -178,8 +237,13 @@ pub async fn test(
         focus: focus_sel,
         result: Some(format!(
             "announced:{announced}, assertive:{assertive}, events:{}, \
-             aria_invalid:{new_invalid}, linked:{linked_after}, focus_on_body:{focus_on_body}",
-            events.len()
+             aria_invalid:{new_invalid}, linked:{linked_after}, focus_on_body:{focus_on_body}, \
+             native_message:{}",
+            events.len(),
+            match native_message {
+                Some(shown) => shown.to_string(),
+                None => "unknown".to_string(),
+            }
         )),
         snapshot_label: Some("after_submit_click".to_string()),
     });
@@ -207,14 +271,14 @@ pub async fn test(
         ));
     }
 
-    // If neither live region nor aria-invalid appeared, the form submits
-    // silently — errors are not announced at all.
-    if !announced && !new_invalid {
-        // Could be: (a) form performs HTML5 native validation or navigates to a
-        // server-side validation/success page (OK — the error is not silently
-        // swallowed), or (b) the form silently swallows the error (bad). We
-        // distinguish the two by comparing the URL against the pre-submit value:
-        // a changed URL means a navigation happened, so we do not flag it.
+    // If neither live region, aria-invalid nor the browser's own message
+    // appeared, the form submits silently — errors are not announced at all.
+    if !announced && !new_invalid && native_message != Some(true) {
+        // Could be: (a) form navigates to a server-side validation/success page
+        // (OK — the error is not silently swallowed), or (b) the form silently
+        // swallows the error (bad). We distinguish the two by comparing the URL
+        // against the pre-submit value: a changed URL means a navigation
+        // happened, so we do not flag it.
         let url_changed = match (
             &initial_href,
             eval_string(page, "window.location.href").await,
@@ -242,8 +306,19 @@ pub async fn test(
             return Ok((trace, findings));
         }
 
-        // No navigation and neither aria-invalid nor a live region appeared:
-        // the form swallowed the error silently.
+        if native_message.is_none() {
+            trace.steps.push(JourneyStep {
+                action: "check_error_state".to_string(),
+                target: None,
+                focus: None,
+                result: Some("native_message_not_observable".to_string()),
+                snapshot_label: Some("after_submit_click".to_string()),
+            });
+            return Ok((trace, findings));
+        }
+
+        // No navigation and neither aria-invalid, a live region nor the
+        // browser's message appeared: the form swallowed the error silently.
         findings.push(InteractiveFinding::new(
             "FormError",
             InteractiveFindingKind::FormErrorSilentFailure,
@@ -257,8 +332,8 @@ pub async fn test(
         return Ok((trace, findings));
     }
 
-    // aria-invalid appeared but no live announcement.
-    if new_invalid && !announced && observing {
+    // aria-invalid appeared but nothing announced the error.
+    if new_invalid && !announced && observing && native_message != Some(true) {
         findings.push(InteractiveFinding::new(
             "FormError",
             InteractiveFindingKind::FormErrorInvalidWithoutLiveRegion,

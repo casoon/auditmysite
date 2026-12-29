@@ -56,7 +56,7 @@ fn known_sites() -> BTreeMap<&'static str, (usize, Coverage)> {
     BTreeMap::from([
         (
             "src/a11y_journey/form_error.rs",
-            (1, Via(&["accessibility_journey.form_error"], &["src/a11y_journey/mod.rs"])),
+            (2, Via(&["accessibility_journey.form_error"], &["src/a11y_journey/mod.rs"])),
         ),
         ("src/a11y_journey/mod.rs", (2, Via(JOURNEYS, &["src/audit/pipeline/mod.rs"]))),
         (

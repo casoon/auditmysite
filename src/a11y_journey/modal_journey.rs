@@ -31,13 +31,14 @@
 //!
 //! - **Modal**: der Fokus gehört hinein und soll drin bleiben.
 //!   `FocusTrapNotEntered` und `FocusTrapEscaped` gelten.
-//! - **Nicht modal**: der Fokus darf den Dialog verlassen, der Hintergrund
-//!   bleibt bedienbar. Das ist ein anderes Muster, kein Mangel — und wird
-//!   deshalb nicht gemeldet.
-//! - **Nicht modal, aber der Fokus kommt trotzdem nicht heraus**: das ist der
-//!   Befund, den `FocusTrapBackgroundNotHidden` benennt. Die Tastatur ist
-//!   gefangen, während der Hintergrund für assistive Technik weiter lesbar
-//!   danebensteht.
+//! - **Not modal**: focus may leave, and the APG also lets the dialog contain
+//!   its tab sequence. Neither is a defect.
+//! - **Not modal, and focus cannot leave** (WCAG 2.1.2): Escape does not close
+//!   the dialog, and both Tab and Shift+Tab come back to an element they had
+//!   already reached without leaving it. Only then
+//!   `FocusTrapEscapeNotClosing` and `FocusTrapBackgroundNotHidden` apply.
+//!   "Still inside after three Tabs" is no evidence: a dialog with more than
+//!   three controls is still inside then, too.
 //!
 //! Die vorherige Fassung meldete jeden nicht-modalen Dialog als High-Befund.
 
@@ -46,14 +47,18 @@ use chromiumoxide::Page;
 use crate::a11y_journey::finding::{
     InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, JourneyStep, JourneyTrace,
 };
-use crate::accessibility::{AXSnapshot, AXTreeDiff};
+use crate::accessibility::{AXSnapshot, AXTree, AXTreeDiff};
 use crate::error::Result;
-use crate::interaction::{keyboard, pointer, stability};
+use crate::interaction::{focus, keyboard, pointer, stability};
 use crate::patterns::JourneyCandidate;
 use crate::taxonomy::Severity;
 
 /// Wie oft nach dem Öffnen Tab gedrückt wird, um den Fokus-Einschluss zu prüfen.
 const TAB_STEPS: usize = 3;
+
+/// Tab stops followed per direction before containment in a non-modal dialog
+/// stays undetermined. Keeps the walk within the journey timeout.
+const MAX_CONTAINMENT_STEPS: usize = 30;
 
 fn is_dialog(role: Option<&str>) -> bool {
     matches!(role, Some("dialog") | Some("alertdialog"))
@@ -101,6 +106,67 @@ fn still_open(snapshot: &AXSnapshot, dialog: i64) -> bool {
         // Aus dem Baum verschwunden: geschlossen.
         None => false,
     }
+}
+
+/// Whether the page behind the dialog is still there to operate: the trigger
+/// is exposed, focusable and outside the dialog. Only then does a tab cycle
+/// that never passes it show that the dialog holds the focus; with an inert
+/// background the browser itself cycles through the dialog.
+fn background_operable(tree: &AXTree, trigger: i64, dialog: i64) -> bool {
+    tree.node_by_backend_id(trigger)
+        .is_some_and(|n| !n.ignored && n.get_property_bool("focusable").unwrap_or(false))
+        && !tree.is_within(trigger, dialog)
+}
+
+/// Whether focus on `focused` closes a cycle through `visited`.
+///
+/// Staying on the same element does so only for a button or link: a date
+/// field, a media player or a frame has several tab stops of its own while
+/// `document.activeElement` stays the same.
+fn closes_cycle(tree: &AXTree, visited: &[i64], focused: i64) -> bool {
+    if visited.last() != Some(&focused) {
+        return visited.contains(&focused);
+    }
+    matches!(
+        tree.node_by_backend_id(focused)
+            .and_then(|n| n.role.as_deref()),
+        Some("button" | "link")
+    )
+}
+
+/// Follows Tab (or Shift+Tab) from the current focus until it leaves the
+/// dialog (`Some(false)`) or comes full circle inside it (`Some(true)`).
+/// `None` when neither happened within [`MAX_CONTAINMENT_STEPS`].
+async fn focus_stays_inside(
+    page: &Page,
+    tree: &AXTree,
+    dialog: i64,
+    backwards: bool,
+) -> Result<Option<bool>> {
+    let mut visited: Vec<i64> = Vec::new();
+    visited.extend(focus::capture_focus_backend_id(page).await);
+    for _ in 0..MAX_CONTAINMENT_STEPS {
+        if backwards {
+            keyboard::press_shift_tab(page).await?;
+        } else {
+            keyboard::press_tab(page).await?;
+        }
+        stability::settle(page).await?;
+        let mut focused = focus::capture_focus_backend_id(page).await;
+        if focused.is_some() && focused.as_ref() == visited.last() {
+            // A script that moves the focus itself may still be on its way.
+            let _ = stability::settle_after_action(page).await;
+            focused = focus::capture_focus_backend_id(page).await;
+        }
+        let Some(focused) = focused.filter(|id| tree.is_within(*id, dialog)) else {
+            return Ok(Some(false));
+        };
+        if closes_cycle(tree, &visited, focused) {
+            return Ok(Some(true));
+        }
+        visited.push(focused);
+    }
+    Ok(None)
 }
 
 async fn snapshot(page: &Page, label: &str) -> Option<AXSnapshot> {
@@ -268,9 +334,10 @@ pub async fn test(
         return Ok((trace, findings));
     }
 
-    // 3. Hält der Fokus über Tab-Schritte im Dialog?
+    // 3. Hält der Fokus über Tab-Schritte im Dialog? Erwartet wird das
+    //    nur von einem modalen.
     let mut escaped = false;
-    for step in 1..=TAB_STEPS {
+    for step in (1..=TAB_STEPS).take_while(|_| modal) {
         if let Err(e) = keyboard::press_tab(page).await {
             tracing::warn!("modal: Tab {step} fehlgeschlagen: {e}");
             break;
@@ -301,29 +368,12 @@ pub async fn test(
         }
     }
     // Ein modaler Dialog, den der Fokus verlässt: der Einschluss fehlt.
-    if modal && escaped {
+    if escaped {
         finding(
             InteractiveFindingKind::FocusTrapEscaped,
             "FocusTrap",
             Severity::High,
             None,
-            &mut findings,
-        );
-    }
-
-    // Der umgekehrte Fall, und der eigentliche Sinn dieser Befundart: der
-    // Dialog schließt den Fokus ein, meldet sich aber nicht als modal. Dann
-    // ist die Tastatur gefangen, während der Hintergrund für assistive
-    // Technik weiter lesbar danebensteht.
-    //
-    // Nicht gemeldet wird der schlichte nicht-modale Dialog, den der Fokus
-    // erwartungsgemäß verlässt — das ist ein anderes Muster, kein Mangel.
-    if !modal && !escaped && entered == Some(true) {
-        finding(
-            InteractiveFindingKind::FocusTrapBackgroundNotHidden,
-            "FocusTrap",
-            Severity::High,
-            Some("after_open_click".to_string()),
             &mut findings,
         );
     }
@@ -364,13 +414,47 @@ pub async fn test(
     });
 
     if open_after_escape {
-        finding(
-            InteractiveFindingKind::FocusTrapEscapeNotClosing,
-            "FocusTrap",
-            Severity::High,
-            Some("after_escape".to_string()),
-            &mut findings,
-        );
+        let mut trapped = !modal && background_operable(&after_escape.tree, trigger_id, dialog);
+        for (action, backwards) in [("tab", false), ("shift_tab", true)] {
+            if !trapped {
+                break;
+            }
+            let inside = focus_stays_inside(page, &after_escape.tree, dialog, backwards).await?;
+            trace.steps.push(JourneyStep {
+                action: action.to_string(),
+                target: Some(format!("backend_node:{dialog}")),
+                focus: focus::capture_focus(page).await?.selector,
+                result: Some(
+                    match inside {
+                        Some(true) => "focus_cycles_in_dialog",
+                        Some(false) => "focus_left_dialog",
+                        None => "containment_not_determined",
+                    }
+                    .to_string(),
+                ),
+                snapshot_label: None,
+            });
+            trapped = inside == Some(true);
+        }
+        // With the focus outside, the dialog never received the key.
+        if (modal && !escaped) || trapped {
+            finding(
+                InteractiveFindingKind::FocusTrapEscapeNotClosing,
+                "FocusTrap",
+                Severity::High,
+                Some("after_escape".to_string()),
+                &mut findings,
+            );
+        }
+        if trapped {
+            finding(
+                InteractiveFindingKind::FocusTrapBackgroundNotHidden,
+                "FocusTrap",
+                Severity::High,
+                Some("after_escape".to_string()),
+                &mut findings,
+            );
+        }
         return Ok((trace, findings));
     }
 
@@ -531,6 +615,36 @@ mod tests {
     fn fehlender_fokus_ist_keine_aussage() {
         let tree = vec![node("d", 10, "dialog", None)];
         assert_eq!(focus_within(&snap(tree, None), 10), None);
+    }
+
+    #[test]
+    fn a_cycle_is_a_return_to_an_earlier_element() {
+        let tree = AXTree::from_nodes(vec![
+            node("b", 1, "button", None),
+            node("t", 2, "textbox", None),
+            node("d", 3, "Date", None),
+        ]);
+        assert!(!closes_cycle(&tree, &[1, 2], 3), "a new element");
+        assert!(closes_cycle(&tree, &[1, 2, 3], 1), "back at the first");
+        assert!(closes_cycle(&tree, &[1], 1), "a button is one tab stop");
+        assert!(!closes_cycle(&tree, &[3], 3), "a date field has several");
+    }
+
+    #[test]
+    fn the_background_is_operable_only_with_an_exposed_trigger_outside() {
+        let button = |parent| with_bool(node("t", 1, "button", parent), "focusable", true);
+        let dialog = || node("d", 10, "dialog", None);
+        let tree = |trigger| AXTree::from_nodes(vec![dialog(), trigger]);
+        assert!(background_operable(&tree(button(None)), 1, 10));
+        assert!(!background_operable(&tree(button(Some("d"))), 1, 10));
+        let mut ignored = button(None);
+        ignored.ignored = true;
+        assert!(!background_operable(&tree(ignored), 1, 10));
+        assert!(!background_operable(
+            &tree(node("t", 1, "button", None)),
+            1,
+            10
+        ));
     }
 
     #[test]
