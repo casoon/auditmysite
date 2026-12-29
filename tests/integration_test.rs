@@ -4170,3 +4170,157 @@ async fn probes_read_html_values_without_regard_to_case() {
     page.close().await.unwrap();
     fixture.stop();
 }
+
+/// Bytes, types and coverage of the page below, as the mobile pass (the one
+/// the report publishes) measured them.
+async fn performance_of_the_cacheable_page(
+    page_script: &'static str,
+) -> auditmysite::audit::PerformanceResults {
+    use common::routing_server::{serve_routes, Route, Transport};
+    // Two stylesheets, an image with no extension, two scripts; everything
+    // may be cached for an hour.
+    fn asset(path: &str, mime: &str, body: String) -> Route {
+        Route::new(path, 200, body)
+            .header("Content-Type", mime)
+            .header("Cache-Control", "max-age=3600")
+            .header("Timing-Allow-Origin", "*")
+    }
+    let other = serve_routes(
+        vec![asset(
+            "/theme",
+            "text/css",
+            format!("p{{color:#111}}/*{}*/", "t".repeat(CSS_BYTES)),
+        )],
+        Transport::Http,
+    );
+    let css = format!(
+        "@import '{}/theme';main{{background:url(/hero?w=2);min-height:9px}}/*{}*/",
+        other.url,
+        "s".repeat(CSS_BYTES)
+    );
+    let svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><!--{}--></svg>",
+        "i".repeat(IMAGE_BYTES)
+    );
+    let statements = |n: usize| "document.title += '';".repeat(n);
+    let half_used = format!(
+        "function used(){{{}}}used();function unused(){{{}}}",
+        statements(100),
+        statements(300)
+    );
+    let html = format!(
+        "<!doctype html><html lang=en><head><title>Weight</title>\
+         <meta name=viewport content='width=device-width'>\
+         <link rel=stylesheet href='/style.css?ver=1'></head><body><main><h1>Weight</h1>\
+         <p>Text.</p></main><script src='/half.js?v=2'></script>\
+         <script src='/all.js'></script><script>{page_script}</script></body></html>"
+    );
+    let server = serve_routes(
+        vec![
+            asset("/", "text/html", html),
+            asset("/style.css", "text/css", css),
+            asset("/hero", "image/svg+xml", svg),
+            asset("/half.js", "text/javascript", half_used),
+            asset("/all.js", "text/javascript", statements(100)),
+            asset(
+                "/sw.js",
+                "text/javascript",
+                "addEventListener('install', e => e.waitUntil(caches.open('v')\
+                 .then(c => c.addAll(['/', '/style.css?ver=1', '/half.js?v=2', '/all.js']))\
+                 .then(() => skipWaiting())));\
+                 addEventListener('activate', e => e.waitUntil(clients.claim()));\
+                 addEventListener('fetch', e => e.respondWith(\
+                 caches.match(e.request).then(r => r || fetch(e.request))));"
+                    .to_string(),
+            ),
+        ],
+        Transport::Http,
+    );
+    let config = default_config().with_modules(ModuleSet::none().with(Module::Performance));
+    let manager = ci_browser().await;
+    let page = manager.new_page().await.unwrap();
+    let (report, _) = audit_page(&page, &server.url, &config, &manager)
+        .await
+        .unwrap();
+    page.close().await.unwrap();
+    manager.close().await.unwrap();
+    report.performance.expect("performance was measured")
+}
+
+const CSS_BYTES: usize = 20_000;
+const IMAGE_BYTES: usize = 50_000;
+
+/// The published sizes come from the mobile pass, which loads the page a
+/// second time: they are those of a first visit, not of the browser cache.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_is_that_of_a_cold_load() {
+    let weight = performance_of_the_cacheable_page("")
+        .await
+        .content_weight
+        .expect("content weight");
+    assert!(
+        weight.transfer_bytes >= weight.total_bytes && weight.total_bytes > 90_000,
+        "uncompressed resources travel in full: {weight:?}"
+    );
+    assert_eq!(weight.compression_ratio().round() as u32, 1);
+}
+
+/// The desktop pass installs the page's service worker; the mobile pass must
+/// not read its cache as the weight of the page.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_ignores_the_cache_of_a_service_worker() {
+    let weight = performance_of_the_cacheable_page("navigator.serviceWorker.register('/sw.js')")
+        .await
+        .content_weight
+        .expect("content weight");
+    assert!(
+        weight.transfer_bytes >= weight.total_bytes && weight.total_bytes > 90_000,
+        "{weight:?}"
+    );
+}
+
+/// The stylesheet with a query and the imported one without an extension are
+/// CSS; the background image of the stylesheet is an image.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn content_weight_sorts_resources_by_what_they_are() {
+    let types = performance_of_the_cacheable_page("")
+        .await
+        .content_weight
+        .expect("content weight")
+        .breakdown;
+    assert_eq!(types.css.count, 2, "{types:?}");
+    assert!(types.css.bytes >= 2 * CSS_BYTES as u64 && types.css.bytes < IMAGE_BYTES as u64);
+    assert_eq!(types.images.count, 1, "{types:?}");
+    assert!(types.images.bytes >= IMAGE_BYTES as u64);
+    assert_eq!(types.javascript.count, 2, "{types:?}");
+    assert_eq!(types.html.count, 1, "{types:?}");
+}
+
+/// A function nobody called is unused although the script around it ran; a
+/// script that ran in full has nothing unused.
+#[tokio::test]
+#[ignore = "needs Chrome"]
+async fn unused_javascript_counts_functions_that_never_ran() {
+    let coverage = performance_of_the_cacheable_page("")
+        .await
+        .coverage
+        .expect("coverage");
+    let script = |name: &str| {
+        coverage
+            .unused_js
+            .scripts
+            .iter()
+            .find(|s| s.url.contains(name))
+            .unwrap_or_else(|| panic!("{name}: {:?}", coverage.unused_js))
+    };
+    let half = script("/half.js");
+    assert!(
+        (24.0..27.0).contains(&half.used_pct),
+        "one of four statement blocks ran: {half:?}"
+    );
+    let all = script("/all.js");
+    assert_eq!((all.used_pct, all.unused_bytes), (100.0, 0), "{all:?}");
+}

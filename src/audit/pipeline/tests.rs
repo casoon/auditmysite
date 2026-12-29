@@ -1,5 +1,5 @@
 use super::super::module::ModuleData;
-use super::assembly::reconcile_image_alt_count;
+use super::assembly::{measured_html_conform_score, reconcile_image_alt_count};
 use super::*;
 use crate::accessibility::AXTree;
 use crate::audit::ModuleSet;

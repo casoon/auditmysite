@@ -38,7 +38,8 @@ use chromiumoxide::cdp::js_protocol::debugger::{
     EnableParams as DebuggerEnableParams, EventScriptParsed, GetScriptSourceParams,
 };
 use chromiumoxide::cdp::js_protocol::profiler::{
-    EnableParams as ProfilerEnableParams, StartPreciseCoverageParams, TakePreciseCoverageParams,
+    CoverageRange, EnableParams as ProfilerEnableParams, StartPreciseCoverageParams,
+    TakePreciseCoverageParams,
 };
 use chromiumoxide::cdp::js_protocol::runtime::ScriptId;
 use chromiumoxide::listeners::EventStream;
@@ -438,35 +439,12 @@ pub async fn take_coverage_results(
             continue;
         }
 
-        // Determine covered byte ranges from all function ranges
-        let mut covered_ranges: Vec<(i64, i64)> = Vec::new();
-        let mut script_end: i64 = 0;
-        for func in ranges {
-            for range in &func.ranges {
-                if range.count > 0 {
-                    covered_ranges.push((range.start_offset, range.end_offset));
-                }
-                if range.end_offset > script_end {
-                    script_end = range.end_offset;
-                }
-            }
-        }
-
+        let ranges: Vec<&CoverageRange> = ranges.iter().flat_map(|f| &f.ranges).collect();
+        let script_end = ranges.iter().map(|r| r.end_offset).max().unwrap_or(0);
         if script_end <= 0 {
             continue;
         }
-
-        // Merge covered ranges and compute used bytes
-        covered_ranges.sort_by_key(|r| r.0);
-        let mut used_bytes: i64 = 0;
-        let mut cursor = 0i64;
-        for (start, end) in covered_ranges {
-            let start = start.max(cursor);
-            if end > start {
-                used_bytes += end - start;
-                cursor = end;
-            }
-        }
+        let used_bytes = used_length(ranges);
 
         let script_bytes = script_end as u64;
         let unused = script_bytes.saturating_sub(used_bytes as u64);
@@ -660,6 +638,34 @@ pub async fn take_coverage_results(
     })
 }
 
+/// How much of a script ran, from the ranges of all its functions. They nest:
+/// the range of the whole script contains its functions, a function its blocks
+/// and inner functions. The innermost range decides, so a function nobody
+/// called is unused although the script around it ran.
+fn used_length(mut ranges: Vec<&CoverageRange>) -> i64 {
+    // Outer before inner; equal ranges keep V8's order, which is the same.
+    ranges.sort_by_key(|r| (r.start_offset, std::cmp::Reverse(r.end_offset)));
+    let mut used = 0;
+    let mut open: Vec<&CoverageRange> = Vec::new();
+    for range in ranges {
+        while open
+            .last()
+            .is_some_and(|outer| outer.end_offset <= range.start_offset)
+        {
+            open.pop();
+        }
+        let length = range.end_offset - range.start_offset;
+        let outer_ran = open.last().is_some_and(|outer| outer.count > 0);
+        match (outer_ran, range.count > 0) {
+            (false, true) => used += length,
+            (true, false) => used -= length,
+            _ => {}
+        }
+        open.push(range);
+    }
+    used
+}
+
 /// Style rules in a stylesheet, the unit Chrome reports usage for: every
 /// style rule, also inside `@media`/`@supports`/`@layer` blocks and nested
 /// rules; `@keyframes`, `@font-face` and other at-rules are not style rules.
@@ -753,6 +759,32 @@ mod tests {
     }
 
     use super::*;
+
+    fn used(ranges: &[(i64, i64, i64)]) -> i64 {
+        let ranges: Vec<CoverageRange> = ranges
+            .iter()
+            .map(|&(start, end, count)| CoverageRange::new(start, end, count))
+            .collect();
+        used_length(ranges.iter().collect())
+    }
+
+    /// The range of the script (0..100) ran in every case.
+    #[test]
+    fn the_innermost_range_decides_what_ran() {
+        assert_eq!(used(&[(0, 100, 1)]), 100, "no functions");
+        assert_eq!(used(&[(0, 100, 1), (10, 40, 0)]), 70, "never called");
+        assert_eq!(used(&[(0, 100, 1), (10, 40, 1)]), 100, "called");
+        // A called function with a block that did not run and, in it, a
+        // hoisted function that did.
+        assert_eq!(
+            used(&[(0, 100, 1), (10, 60, 1), (20, 50, 0), (30, 40, 1)]),
+            80
+        );
+        // Neighbours, one of them never called; the order does not matter.
+        assert_eq!(used(&[(60, 90, 0), (10, 60, 1), (0, 100, 1)]), 70);
+        // The script is one function that was never called.
+        assert_eq!(used(&[(0, 100, 1), (0, 100, 0)]), 0);
+    }
 
     #[test]
     fn test_unused_js_zero_bytes() {
