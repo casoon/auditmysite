@@ -82,6 +82,10 @@ and verification for each change is in the
 - **Audit:** a rule reporting one high and several milder occurrences no longer ends the audit with a `semantic_score_cap` contract error.
 - **Accessibility:** the reflow check (1.4.10) no longer reports closed off-canvas menus, slides inside a clipping carousel, or pages with `overflow-x: hidden` as horizontal scrolling. On a page that cannot scroll sideways it reports visible text the edge cuts off.
 - **Report:** a privacy check without a finding reads "No indicator" instead of "Nothing found", which read as "no links found" for the check of the privacy policy and imprint links (#872).
+- **Report:** next steps follow the rule of the finding instead of words in its text; an invalid role no longer leads to "Mark page structure with landmarks".
+- **AI format:** a task whose rule has a recommendation carries it in `fix`, which was empty for most rules.
+- **Table:** severity groups and "more finding(s)" count findings, and "Top issue rules" shows the real number of occurrences per rule.
+- **Accessibility:** findings of the shared rules carry a code suggestion again, and an image still waiting for its lazy-load script is a review instead of a violation.
 - **Baseline:** screen-reader findings recorded in the baseline no longer fail the run through the legal flag.
 
 ## [2.5.2] - 2026-12-20
