@@ -371,7 +371,7 @@ pub(super) fn estimate_carbon(transfer_bytes: u64) -> CarbonEstimate {
 }
 
 /// Digital Carbon Ratings for the model v4 (percentiles of the HTTP Archive).
-/// https://sustainablewebdesign.org/digital-carbon-ratings/
+/// <https://sustainablewebdesign.org/digital-carbon-ratings/>
 fn carbon_rating(grams: f64) -> &'static str {
     if grams <= 0.040 {
         "A+"
