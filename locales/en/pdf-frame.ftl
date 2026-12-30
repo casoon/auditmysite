@@ -34,7 +34,7 @@ pdf-frame-part3-audience = Marketing, SEO specialists, and product owners. Read 
 
 ## Confidence notes
 pdf-frame-confidence-title = Notes on report confidence
-pdf-frame-confidence-base = Automated findings are reliable for detectable patterns, but context-dependent WCAG criteria, semantic content quality and user journeys still require manual verification. Indicator modules such as AI visibility, content visibility and UX are best-effort signals, not guarantees.
+pdf-frame-confidence-base = Automated findings are reliable for detectable patterns, but context-dependent WCAG criteria, semantic content quality and user journeys still require manual verification. Values marked as an indicator are best-effort signals, not guarantees.
 pdf-frame-confidence-caveats-title = Audit caveats
 
 ## Audit flag titles

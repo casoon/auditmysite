@@ -4191,7 +4191,11 @@ async fn shared_rule_findings_get_their_code_fix_and_the_lazy_load_grading() {
     let fixture = common::fixture_server::serve_html(
         r##"<!doctype html><html lang="en"><head><title>Code fixes of shared rules</title></head>
 <body><main><h1>Code fixes</h1>
-<img class="plain" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<img class="plain" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E">
+<img class="border" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E">
+<img class="spacer" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="200" height="20">
+<a href="/next"><img class="arrow" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E"></a>
+<a href="/more">More <img class="more" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E"></a>
 <img class="lazyload" data-src="/later.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
 <img class="lazyloaded" data-src="/now.png" src="/now.png" width="40" height="40">
 <svg role="img" width="20" height="20"><use href="#x"></use></svg>
@@ -4220,12 +4224,20 @@ async fn shared_rule_findings_get_their_code_fix_and_the_lazy_load_grading() {
             .map(|v| v.suggested_code.clone())
     };
 
-    for selector in ["img.plain", "img.lazyloaded"] {
+    // A graphic too small to show anything gets an empty `alt`, unless it is
+    // the name of its link (#1435).
+    for (selector, start) in [
+        ("img.plain", r#"<img alt="Image description" "#),
+        ("img.lazyloaded", r#"<img alt="Image description" "#),
+        ("img.border", r#"<img alt="" "#),
+        ("img.spacer", r#"<img alt="" "#),
+        ("img.arrow", r#"<img alt="Image description" "#),
+        ("img.more", r#"<img alt="" "#),
+    ] {
         let code = of("images/alt-missing", selector)
             .unwrap_or_else(|| panic!("{selector} is no violation"));
         assert!(
-            code.as_deref()
-                .is_some_and(|c| c.starts_with(r#"<img alt="Image description" "#)),
+            code.as_deref().is_some_and(|c| c.starts_with(start)),
             "{selector}: {code:?}"
         );
     }

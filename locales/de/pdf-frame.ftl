@@ -34,7 +34,7 @@ pdf-frame-part3-audience = Marketing, SEO-Spezialisten und Product Owner. Dieser
 
 ## Confidence notes
 pdf-frame-confidence-title = Hinweise zur Aussagekraft
-pdf-frame-confidence-base = Automatisierte Befunde sind belastbar für erkennbare Muster, aber kontextabhängige WCAG-Kriterien, semantische Inhaltsqualität und Nutzerwege benötigen weiterhin manuelle Prüfung. Indikator-Module wie KI-Sichtbarkeit, Content Visibility und UX sind Hinweiswerte, keine Garantien.
+pdf-frame-confidence-base = Automatisierte Befunde sind belastbar für erkennbare Muster, aber kontextabhängige WCAG-Kriterien, semantische Inhaltsqualität und Nutzerwege benötigen weiterhin manuelle Prüfung. Als Indikator gekennzeichnete Werte sind Hinweise, keine Garantien.
 pdf-frame-confidence-caveats-title = Audit-Hinweise
 
 ## Audit flag titles

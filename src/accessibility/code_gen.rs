@@ -28,6 +28,8 @@ enum CodeFix {
     Template(&'static str),
     /// An attribute on the element itself.
     Attribute(&'static str, &'static str),
+    /// The `alt` of an image: a description, or empty for an ornament.
+    ImageAlt,
     /// A `<label>` in front of the native form field.
     FieldLabel,
     /// The `autocomplete` token, where the field's type names it.
@@ -41,10 +43,7 @@ enum CodeFix {
 /// or a correct role cannot be read off it, and a placeholder there would be
 /// as wrong as the finding (#QA-039).
 const CODE_FIXES: &[(&str, CodeFix)] = &[
-    (
-        "images/alt-missing",
-        CodeFix::Attribute("alt", "Image description"),
-    ),
+    ("images/alt-missing", CodeFix::ImageAlt),
     (
         "images/area-alt-missing",
         CodeFix::Attribute("alt", "Description"),
@@ -118,11 +117,21 @@ pub(crate) fn reads_element(rule_id: &str) -> bool {
 /// # Arguments
 /// * `rule_id` – taxonomy rule id, e.g. `"images/alt-missing"`.
 /// * `html` – Outer HTML of the problematic element, if available.
-pub(crate) fn generate_suggested_code(rule_id: &str, html: Option<&str>) -> Option<String> {
+/// * `ornament` – The element is an image too small to be described
+///   (`js/is_ornament.js`).
+pub(crate) fn generate_suggested_code(
+    rule_id: &str,
+    html: Option<&str>,
+    ornament: bool,
+) -> Option<String> {
     let code = match (code_fix(rule_id)?, html) {
         (CodeFix::Template(code), _) => code.to_string(),
         (_, None) => return None,
         (CodeFix::Attribute(name, value), Some(html)) => set_attribute(html, name, value),
+        (CodeFix::ImageAlt, Some(html)) => {
+            let alt = if ornament { "" } else { "Image description" };
+            set_attribute(html, "alt", alt)
+        }
         (CodeFix::FieldLabel, Some(html)) => label_field(html)?,
         (CodeFix::Autocomplete, Some(html)) => {
             let field_type = attribute(html, "type")?.1;
@@ -206,7 +215,8 @@ mod tests {
     use super::*;
 
     fn code(rule_id: &str, html: &str) -> String {
-        generate_suggested_code(rule_id, Some(html)).unwrap_or_else(|| panic!("{rule_id}: none"))
+        generate_suggested_code(rule_id, Some(html), false)
+            .unwrap_or_else(|| panic!("{rule_id}: none"))
     }
 
     /// A rule id that is renamed or removed must not leave its fix unreachable.
@@ -227,6 +237,30 @@ mod tests {
         assert_eq!(
             code("images/alt-missing", r#"<img src="/a>b.jpg" class="hero">"#),
             r#"<img alt="Image description" src="/a>b.jpg" class="hero">"#
+        );
+    }
+
+    /// A border graphic is not described but left out (#1435). Only an image
+    /// takes the empty `alt`: the name of an image button stays a description.
+    #[test]
+    fn an_ornament_gets_an_empty_alt() {
+        assert_eq!(
+            generate_suggested_code(
+                "images/alt-missing",
+                Some(r#"<img src="./img/border_top.gif">"#),
+                true
+            )
+            .as_deref(),
+            Some(r#"<img alt="" src="./img/border_top.gif">"#)
+        );
+        assert_eq!(
+            generate_suggested_code(
+                "images/input-alt-missing",
+                Some(r#"<input type="image" src="/go.gif">"#),
+                true
+            )
+            .as_deref(),
+            Some(r#"<input alt="Description" type="image" src="/go.gif">"#)
         );
     }
 
@@ -279,7 +313,8 @@ mod tests {
         assert_eq!(
             generate_suggested_code(
                 "names/required-missing",
-                Some(r#"<div role="switch" tabindex="0"></div>"#)
+                Some(r#"<div role="switch" tabindex="0"></div>"#),
+                false
             ),
             None
         );
@@ -297,7 +332,8 @@ mod tests {
         assert_eq!(
             generate_suggested_code(
                 "forms/autocomplete-invalid",
-                Some(r#"<input type="text" autocomplete="vorname">"#)
+                Some(r#"<input type="text" autocomplete="vorname">"#),
+                false
             ),
             None
         );
@@ -310,7 +346,7 @@ mod tests {
             ("document/lang-missing", "<html lang="),
         ] {
             assert!(!reads_element(rule_id));
-            assert!(generate_suggested_code(rule_id, None)
+            assert!(generate_suggested_code(rule_id, None, false)
                 .unwrap()
                 .contains(tag));
         }
@@ -327,7 +363,7 @@ mod tests {
             "contrast/text-insufficient",
         ] {
             assert_eq!(
-                generate_suggested_code(rule_id, Some("<button role=\"buton\">Go</button>")),
+                generate_suggested_code(rule_id, Some("<button role=\"buton\">Go</button>"), false),
                 None,
                 "{rule_id}"
             );

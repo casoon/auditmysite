@@ -29,10 +29,11 @@ and verification for each change is in the
 ### Fixed
 
 - **Performance:** a JS or CSS file is reported as unminified by its source (comments, indentation, line breaks) and with exactly these bytes as the saving. Before, a compression ratio of 4:1 was enough, which minified CSS under Brotli reaches; a file whose source the browser does not hand out is not judged (#1435).
-- **Performance:** the CO2e estimate follows the Sustainable Web Design Model v4 with its ratings (148 g instead of 358 g per GB), so the grams per view drop by more than half (#1435).
-- **Report:** the sentence about blocked AI search crawlers names the crawlers that are blocked, storage keys that belong to no known tracker no longer count as tracking signals, and the summary names only indicator modules that ran (#1435).
+- **Performance:** the CO2e estimate follows the Sustainable Web Design Model v4 with its ratings (148 g instead of 358 g per GB), so the grams per view drop by more than half; the JSON names version and source (#1435).
+- **Report:** the sentence about blocked AI search crawlers names the crawlers that are blocked, storage keys that belong to no known tracker no longer count as tracking signals, and the summary and the note on report confidence name only indicator modules that ran (#1435).
 - **SEO:** structured data of an FAQ agrees with the page when its questions and answers are among the disclosures, in any order; other `<details>` on the page no longer make it a mismatch. A `name` may match the heading or the document title (#1435).
 - **SEO:** the hint to replace GIFs with a video counts animated GIFs only (#1435).
+- **Accessibility:** the suggested fix for an image without `alt` is `alt=""` when the image is too small to show anything (a side of at most 10 px, or a one-pixel spacer), instead of `alt="Image description"`. An image that is the only content of a link or button still gets a description (#1435).
 - **Accessibility:** a finding of a keyboard or interaction test names the element it operated: selector and accessible name in the JSON (`interactive_findings[].values`), and in the PDF one entry per defect with the list of its elements. Before, eleven triggers with the same defect read as eleven equal entries without a location (#1436).
 - **Report:** a screenshot of an element that is not visible at the time of the capture is left out instead of printed as an empty picture (#1436).
 - **Batch:** departments and sub-organizations in JSON-LD that share a phone number or address are no longer reported as one entity with conflicting names, and a conflict names each value once (#1399).
