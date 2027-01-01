@@ -30,7 +30,7 @@ exclude = [
 [dependencies]
 # Browser automation via Chrome DevTools Protocol
 chromiumoxide = { version = "0.9", default-features = false }
-base64 = "0.22"
+base64 = "0.23"
 
 # Async runtime
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util", "fs", "signal"] }
@@ -120,7 +120,7 @@ schemars = { version = "1", optional = true }
 # Not on crates.io (`publish = false`); pinned by revision. A dev-dependency does not reach `cargo publish`.
 a11y-corpus = { git = "https://github.com/casoon/barrierlab", rev = "72897bf0aab4d6666c614fe2b49502dc1cc253be" }
 tempfile = "3"
-jsonschema = { version = "0.65", default-features = false }
+jsonschema = { version = "0.68", default-features = false }
 lopdf = "0.48"
 insta = { version = "1", features = ["json"] }
 # TLS side of the HTTPS fixture server in tests/common/routing_server.rs
