@@ -1259,6 +1259,9 @@ pub struct CrawlDiagnostics {
     pub broken_internal_links: Vec<BrokenLink>,
     /// Number of unique external links that were status-checked
     pub checked_external_links: usize,
+    /// Number of unique external links skipped due to the check cap (#1444)
+    #[serde(default)]
+    pub unchecked_external_links: usize,
     /// Broken external links (4xx/5xx or fetch failure)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub broken_external_links: Vec<BrokenLink>,
@@ -2284,6 +2287,7 @@ mod tests {
             checked_internal_links: 0,
             broken_internal_links: vec![],
             checked_external_links: 0,
+            unchecked_external_links: 0,
             broken_external_links: vec![],
             redirect_chains: vec![],
         });
