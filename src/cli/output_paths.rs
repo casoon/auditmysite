@@ -191,6 +191,10 @@ pub(crate) fn per_page_output_path(
         OutputFormat::Ai => PathBuf::from(format!("{subject}-{date}-single-report-ai.json")),
         OutputFormat::Summary => PathBuf::from(format!("{subject}-{date}-summary.json")),
         OutputFormat::Sarif => PathBuf::from(format!("{subject}-{date}-single-report.sarif")),
+        OutputFormat::Csv => PathBuf::from(format!("{subject}-{date}-single-report.csv")),
+        OutputFormat::Gitlab => {
+            PathBuf::from(format!("{subject}-{date}-single-report-gitlab.json"))
+        }
     };
     match filename.file_name() {
         Some(name) => base_dir.join(name),

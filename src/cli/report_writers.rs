@@ -16,8 +16,8 @@ use auditmysite::error::{AuditError, Result};
 use auditmysite::output::report_model::ReportConfig;
 use auditmysite::output::technician;
 use auditmysite::output::{
-    export_snapshot_yaml, export_sr_audit, format_ai_json_with_annotations, format_sarif,
-    format_summary, UnifiedReport,
+    export_snapshot_yaml, export_sr_audit, format_ai_json_with_annotations, format_csv,
+    format_gitlab_code_quality, format_sarif, format_summary, UnifiedReport,
 };
 #[cfg(feature = "pdf")]
 use auditmysite::output::{
@@ -259,6 +259,21 @@ fn output_single_report_with(
                 })?;
             output_text(&output, &args.output, "SARIF", args.quiet)?;
         }
+        OutputFormat::Csv => {
+            let output =
+                format_csv(&[&normalized.normalized]).map_err(|e| AuditError::OutputError {
+                    reason: e.to_string(),
+                })?;
+            output_text(&output, &args.output, "CSV", args.quiet)?;
+        }
+        OutputFormat::Gitlab => {
+            let output = format_gitlab_code_quality(&[&normalized.normalized]).map_err(|e| {
+                AuditError::OutputError {
+                    reason: e.to_string(),
+                }
+            })?;
+            output_text(&output, &args.output, "GitLab Code Quality", args.quiet)?;
+        }
     }
     if let Some(json_path) = also_json_sidecar_path(args) {
         output_text(&single_json()?, &Some(json_path), "JSON", args.quiet)?;
@@ -423,6 +438,36 @@ pub(crate) fn output_batch_report(
                 reason: e.to_string(),
             })?;
             output_text(&output, &args.output, "SARIF batch", args.quiet)?;
+        }
+        OutputFormat::Csv => {
+            let normalized_reports = batch_report
+                .reports
+                .iter()
+                .map(normalize_checked)
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            let refs: Vec<_> = normalized_reports.iter().map(|n| &n.normalized).collect();
+            let output = format_csv(&refs).map_err(|e| AuditError::OutputError {
+                reason: e.to_string(),
+            })?;
+            output_text(&output, &args.output, "CSV batch", args.quiet)?;
+        }
+        OutputFormat::Gitlab => {
+            let normalized_reports = batch_report
+                .reports
+                .iter()
+                .map(normalize_checked)
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            let refs: Vec<_> = normalized_reports.iter().map(|n| &n.normalized).collect();
+            let output =
+                format_gitlab_code_quality(&refs).map_err(|e| AuditError::OutputError {
+                    reason: e.to_string(),
+                })?;
+            output_text(
+                &output,
+                &args.output,
+                "GitLab Code Quality batch",
+                args.quiet,
+            )?;
         }
     }
     if let Some(json_path) = also_json_sidecar_path(args) {

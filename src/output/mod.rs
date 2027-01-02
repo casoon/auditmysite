@@ -4,7 +4,9 @@
 
 pub mod ai;
 pub mod builder;
+pub mod csv;
 pub mod explanations;
+pub mod gitlab;
 mod json;
 mod localized;
 pub mod module;
@@ -22,6 +24,8 @@ pub mod technician;
 pub mod terminal;
 
 pub use ai::{format_ai_json, format_ai_json_with_annotations};
+pub use csv::format_csv;
+pub use gitlab::format_gitlab_code_quality;
 pub use json::{
     format_json_batch, format_json_cached, format_json_normalized, format_json_replay,
     UnifiedReport,

@@ -9,9 +9,6 @@
 //! the evidence goes.
 //!
 //! Explicitly NOT caught (deliberate scope boundary, not a bug):
-//! - CSS-in-JS / hashed class names that differ per page or build
-//!   (`css-x8f2ka`) — normalization does not touch alphanumeric hashes, so
-//!   these stay separate patterns.
 //! - The same template markup wrapped in page-specific classes that produce
 //!   genuinely different selectors.
 //! - Markup evidence beyond the per-finding occurrence sample: a page whose
@@ -73,6 +70,7 @@ pub fn detect_root_causes(reports: &[NormalizedReport]) -> Vec<RootCause> {
     use a11y_report::{normalize_selector, CauseConfidence};
 
     struct Acc {
+        id: String,
         rule_id: String,
         title: String,
         wcag_criterion: String,
@@ -91,6 +89,11 @@ pub fn detect_root_causes(reports: &[NormalizedReport]) -> Vec<RootCause> {
         for finding in report.findings.iter().filter(|f| f.category() == "wcag") {
             for pattern in &finding.patterns {
                 let normalized = normalize_selector(&pattern.selector);
+                let grouping_key = format!(
+                    "{}\0{}",
+                    finding.rule_id,
+                    normalize_selector_for_grouping(&pattern.selector)
+                );
                 let snippets: Vec<&str> = finding
                     .occurrences
                     .iter()
@@ -101,7 +104,8 @@ pub fn detect_root_causes(reports: &[NormalizedReport]) -> Vec<RootCause> {
                     .filter_map(|o| o.html_snippet.as_deref())
                     .filter(|h| !h.trim().is_empty())
                     .collect();
-                let acc = by_id.entry(pattern.id.clone()).or_insert_with(|| Acc {
+                let acc = by_id.entry(grouping_key).or_insert_with(|| Acc {
+                    id: pattern.id.clone(),
                     rule_id: finding.rule_id.clone(),
                     title: finding.title.clone(),
                     wcag_criterion: finding.wcag_criterion.clone(),
@@ -139,7 +143,7 @@ pub fn detect_root_causes(reports: &[NormalizedReport]) -> Vec<RootCause> {
     let mut causes: Vec<RootCause> = by_id
         .into_iter()
         .filter(|(_, acc)| acc.urls.len() >= 2)
-        .map(|(id, acc)| {
+        .map(|(_, acc)| {
             let url_count = acc.urls.len();
             let coverage = url_count as f64 / total_pages.max(1) as f64 * 100.0;
             let thresholds_met = url_count >= MIN_DISTINCT_PAGES && coverage >= MIN_COVERAGE_PCT;
@@ -151,7 +155,7 @@ pub fn detect_root_causes(reports: &[NormalizedReport]) -> Vec<RootCause> {
                 _ => CauseConfidence::Open,
             };
             RootCause {
-                id,
+                id: acc.id,
                 rule_id: acc.rule_id,
                 title: acc.title,
                 wcag_criterion: acc.wcag_criterion,
@@ -173,6 +177,62 @@ pub fn detect_root_causes(reports: &[NormalizedReport]) -> Vec<RootCause> {
             .then_with(|| a.id.cmp(&b.id))
     });
     causes
+}
+
+/// Normalize a selector for cross-page root-cause grouping (#1446): on top
+/// of `a11y_report::normalize_selector`, replace build-hashed CSS-in-JS and
+/// CSS-module class tokens (such as `.css-elgqkp`, `.sc-abc123-0`, or
+/// `.card__a1b2c`) with stable placeholders so the same component rendered
+/// under different build hashes produces one root cause.
+fn normalize_selector_for_grouping(selector: &str) -> String {
+    let mut out = String::with_capacity(selector.len());
+    let mut chars = selector.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '.' {
+            let mut ident = String::new();
+            while let Some(&next) = chars.peek() {
+                if next.is_ascii_alphanumeric() || matches!(next, '-' | '_') {
+                    ident.push(next);
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            out.push('.');
+            out.push_str(&normalize_class_token(&ident));
+        } else {
+            out.push(ch);
+        }
+    }
+    a11y_report::normalize_selector(&out)
+}
+
+fn looks_like_hash(token: &str) -> bool {
+    token.len() >= 5 && token.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn normalize_class_token(ident: &str) -> String {
+    if let Some(rest) = ident.strip_prefix("css-") {
+        if looks_like_hash(rest) {
+            return "css-*".to_string();
+        }
+    }
+    if let Some(rest) = ident.strip_prefix("sc-") {
+        let head = rest.split('-').next().unwrap_or("");
+        if looks_like_hash(head) {
+            return "sc-*".to_string();
+        }
+    }
+    if let Some((prefix, suffix)) = ident.rsplit_once("__") {
+        if !prefix.is_empty()
+            && suffix.len() >= 5
+            && suffix.bytes().any(|b| b.is_ascii_digit())
+            && suffix.bytes().all(|b| b.is_ascii_alphanumeric())
+        {
+            return format!("{prefix}__*");
+        }
+    }
+    ident.to_string()
 }
 
 fn is_specific_selector(selector: &str) -> bool {
@@ -375,5 +435,17 @@ mod tests {
             page_with("https://e.x/b", Some("a.elsewhere"), None),
         ];
         assert!(detect_root_causes(&batch).is_empty());
+    }
+
+    #[test]
+    fn hashed_css_classes_group_into_one_root_cause() {
+        let batch = vec![
+            page_with("https://e.x/a", Some("div.css-elgqkp > a"), Some(NAV)),
+            page_with("https://e.x/b", Some("div.css-9x8y7z > a"), Some(NAV)),
+        ];
+        let causes = detect_root_causes(&batch);
+        assert_eq!(causes.len(), 1);
+        assert_eq!(causes[0].url_count, 2);
+        assert_eq!(causes[0].occurrence_count, 2);
     }
 }

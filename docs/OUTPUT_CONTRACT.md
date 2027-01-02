@@ -157,6 +157,8 @@ Every path that publishes a decision reads the stored one and validates before w
 | Batch JSON | `BatchSummary.decision`, per-page decisions | `validate_batch` |
 | Summary feed (`--format summary`) | `verdict`, `verdictReasons` | `validate` |
 | SARIF | findings only; refuses invalid reports | `validate` |
+| CSV (`-f csv`) | one row per occurrence (`id,rule,criterion,severity,url,selector,message,fix`), RFC 4180 quoted and safe against formula injection (`=`, `+`, `-`, `@`, `\t`, `\r` prefixed with `'`) | `validate` |
+| GitLab Code Quality (`-f gitlab`) | JSON array of Code Climate issues (`type`, `check_name`, `description`, `fingerprint`, `severity`: `blocker`/`critical`/`major`/`minor`, `location.path` pseudo-path `audited-pages/<host>/<path>`, `location.lines.begin: 1`) | `validate` |
 | Terminal (single, batch) | stored decision | `validate` / `validate_batch` before rendering (CLI); `terminal_prints_the_stored_decision` checks the rendered verdict |
 | Studio response and history | `decision` (verdict, reasons, profile) | Studio validates in its own repository; this crate checks nothing on that path (projection only) |
 | PDF / Typst input | `ReportViewModel.summary.ci_verdict` from the stored decision | `validate` / `validate_batch` |
