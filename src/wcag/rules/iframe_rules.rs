@@ -74,6 +74,7 @@ pub async fn check_same_origin_iframes_with_page(page: &Page) -> Vec<Violation> 
 /// nur noch hier erzeugt. Ohne diese Deklaration koennte auditmysite eine
 /// Kennung melden, die im Inventar nicht vorkommt.
 const IFRAME_HTML_HAS_LANG_AXE_ID: &str = "html-has-lang";
+const IFRAME_FOCUSABLE_CONTENT_AXE_ID: &str = "frame-focusable-content";
 
 fn build_violation(finding: &serde_json::Value, page_url: &str) -> Option<Violation> {
     let rule_id = finding.get("rule_id")?.as_str()?;
@@ -105,6 +106,14 @@ fn build_violation(finding: &serde_json::Value, page_url: &str) -> Option<Violat
             Severity::Medium,
             "Add a lang attribute to the html element inside the iframe (e.g. lang=\"en\").",
             "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
+        ),
+        IFRAME_FOCUSABLE_CONTENT_AXE_ID => (
+            "2.1.1",
+            "Keyboard",
+            WcagLevel::A,
+            Severity::High,
+            "Remove the negative tabindex from the iframe so keyboard users can reach its interactive content.",
+            "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
         ),
         _ => return None,
     };
@@ -161,5 +170,19 @@ mod tests {
         assert!(third.provider.is_some());
         assert_eq!(third.frame_host.as_deref(), Some("www.youtube.com"));
         assert_eq!(third.selector.as_deref(), Some("iframe#news [frame] html"));
+    }
+
+    #[test]
+    fn frame_with_negative_tabindex_and_interactive_content_maps_to_2_1_1() {
+        let finding = serde_json::json!({
+            "rule_id": "frame-focusable-content", "rule": "2.1.1", "severity": "high",
+            "message": "Iframe containing interactive elements is excluded from sequential tab navigation (negative tabindex)",
+            "iframe_selector": "iframe#widget", "iframe_src": "https://www.example.com/widget",
+            "selector": "", "snippet": ""
+        });
+        let v = build_violation(&finding, "https://www.example.com/").unwrap();
+        assert_eq!(v.rule, "2.1.1");
+        assert_eq!(v.severity, Severity::High);
+        assert_eq!(v.rule_id.as_deref(), Some("frame-focusable-content"));
     }
 }

@@ -961,6 +961,10 @@ fn render_check_status(
                     ("total", total as i64),
                 ],
             ),
+        )
+        .add(
+            i18n.t("single-report-status-blind-spots"),
+            i18n.t("single-report-status-blind-spots-value"),
         );
     builder.add_component(list).add_component(
         Label::new(i18n.t("single-report-status-conformance"))
@@ -2547,6 +2551,7 @@ pub(super) mod risk_and_strength_tests {
                 high: 0,
                 blocking_issues: 0,
                 keyboard_blocking: 0,
+                captcha_count: 0,
             },
             ManagementRiskKind::Conversion {
                 accessibility: 95,
@@ -2599,6 +2604,7 @@ pub(super) mod risk_and_strength_tests {
                 high: 1,
                 blocking_issues: 0,
                 keyboard_blocking: 0,
+                captcha_count: 0,
             },
             ManagementRiskKind::Seo {
                 score: Some(50),

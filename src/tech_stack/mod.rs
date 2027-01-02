@@ -47,6 +47,7 @@ pub enum TechCategory {
     StaticSiteGenerator,
     Ecommerce,
     JsLibrary,
+    AccessibilityOverlay,
 }
 
 impl TechCategory {
@@ -58,6 +59,7 @@ impl TechCategory {
             TechCategory::StaticSiteGenerator => "Static Site Generator",
             TechCategory::Ecommerce => "E-Commerce",
             TechCategory::JsLibrary => "JS Library",
+            TechCategory::AccessibilityOverlay => "Accessibility Overlay",
         }
     }
 }
@@ -142,6 +144,42 @@ fn technologies_from(val: &serde_json::Value) -> Vec<DetectedTech> {
     detect!("vue", "Vue.js", TechCategory::JsLibrary, false);
     detect!("angular", "Angular", TechCategory::Framework, true);
     detect!("svelte", "Svelte", TechCategory::JsLibrary, false);
+    detect!(
+        "eye_able",
+        "Eye-Able",
+        TechCategory::AccessibilityOverlay,
+        false
+    );
+    detect!(
+        "pojo_accessibility",
+        "One Click Accessibility (pojo-accessibility)",
+        TechCategory::AccessibilityOverlay,
+        false
+    );
+    detect!(
+        "userway",
+        "UserWay",
+        TechCategory::AccessibilityOverlay,
+        false
+    );
+    detect!(
+        "accessibe",
+        "accessiBe",
+        TechCategory::AccessibilityOverlay,
+        false
+    );
+    detect!(
+        "equalweb",
+        "EqualWeb",
+        TechCategory::AccessibilityOverlay,
+        false
+    );
+    detect!(
+        "audioeye",
+        "AudioEye",
+        TechCategory::AccessibilityOverlay,
+        false
+    );
 
     detected
 }
@@ -193,5 +231,26 @@ mod tests {
         );
         assert_eq!(TechCategory::Ecommerce.label(), "E-Commerce");
         assert_eq!(TechCategory::JsLibrary.label(), "JS Library");
+        assert_eq!(
+            TechCategory::AccessibilityOverlay.label(),
+            "Accessibility Overlay"
+        );
+    }
+
+    #[test]
+    fn detects_accessibility_overlays_from_js_payload() {
+        let payload = serde_json::json!({
+            "eye_able": { "signals": ["cdn.eye-able.com script URL"] },
+            "pojo_accessibility": { "signals": ["#pojo-a11y-toolbar element"] }
+        });
+        let detected = super::technologies_from(&payload);
+        assert_eq!(detected.len(), 2);
+        assert_eq!(detected[0].name, "Eye-Able");
+        assert_eq!(detected[0].category, TechCategory::AccessibilityOverlay);
+        assert_eq!(
+            detected[1].name,
+            "One Click Accessibility (pojo-accessibility)"
+        );
+        assert_eq!(detected[1].category, TechCategory::AccessibilityOverlay);
     }
 }

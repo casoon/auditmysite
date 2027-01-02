@@ -290,6 +290,10 @@ rule-document-lang-missing = Missing language declaration
     .user-impact = Screen readers read aloud with incorrect pronunciation.
     .technical-impact = The <html> element has no lang attribute or an empty one, so the document language is undefined and a screen reader falls back to its default voice and mispronounces the text.
 
+rule-frame-focusable-content = Iframe with interactive content excluded from tab order
+    .user-impact = Keyboard users cannot reach interactive controls inside the embedded frame.
+    .technical-impact = A same-origin <iframe> has a negative tabindex attribute and contains focusable elements, excluding them from sequential keyboard navigation.
+
 rule-html-has-lang = Missing language declaration
     .user-impact = Screen readers read aloud with incorrect pronunciation.
     .technical-impact = The <html> element of a document inside a same-origin <iframe> has no lang attribute (the main document is reported by the document language rule), so a screen reader reads the embedded content with its default voice.
@@ -566,6 +570,10 @@ rule-tables-headers-attr-invalid = Invalid headers reference in a table cell
 rule-tables-data-undetermined = Check table header cells for data cells
     .user-impact = If the rows stay empty, screen readers announce a header that structures no data.
     .technical-impact = A <th> could not be matched to data cells because the table rows were not rendered at test time (lazy or scripted content), so the header and data association stays unverified.
+
+rule-tables-header-empty = Empty table header cell
+    .user-impact = Screen readers skip empty header cells or announce an unlabeled heading; a column appears unlabelled.
+    .technical-impact = A header cell (<th>) contains neither text nor a named control. An empty corner cell above row headers should be a <td>.
 
 rule-tables-header-without-data = Table header without data cells
     .user-impact = Screen readers announce a header that structures no data.

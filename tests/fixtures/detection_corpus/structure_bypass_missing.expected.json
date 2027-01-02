@@ -8,6 +8,10 @@
     {
       "rule_id": "html-has-lang",
       "verdict": "pass"
+    },
+    {
+      "rule_id": "frame-focusable-content",
+      "verdict": "pass"
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "case": "content_table_header_cells",
+  "expectations": [
+    {
+      "rule_id": "tables/header-empty",
+      "selector": "th#empty",
+      "verdict": "needs_review",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "tables/header-without-data",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "tables/headers-attr-invalid",
+      "verdict": "pass"
+    }
+  ]
+}

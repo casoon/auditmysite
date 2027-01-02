@@ -190,10 +190,13 @@
       "rule_type": "atomic",
       "status": "active",
       "wcag_sc": [],
-      "coverage": "none",
-      "internal_rules": [],
+      "coverage": "partial",
+      "internal_rules": [
+        "media/audio-autoplay",
+        "media/audio-autoplay-measured"
+      ],
       "related_rules": [],
-      "gap": "candidate"
+      "note": "Autoplay audio playback is measured in the browser, but the exact 3-second duration threshold is not yet isolated from general autoplay; mapped as partial until confirmed against the ACT test cases."
     },
     {
       "act_id": "4c31df",
@@ -201,10 +204,13 @@
       "rule_type": "atomic",
       "status": "active",
       "wcag_sc": [],
-      "coverage": "none",
-      "internal_rules": [],
+      "coverage": "partial",
+      "internal_rules": [
+        "media/audio-autoplay",
+        "media/audio-autoplay-measured"
+      ],
       "related_rules": [],
-      "gap": "candidate"
+      "note": "The shared autoplay rules check for a pause/mute control mechanism (review if present, since effectiveness is not measured); mapped as partial until confirmed against the ACT test cases."
     },
     {
       "act_id": "efbfc7",
@@ -388,10 +394,12 @@
       "wcag_sc": [
         "3.1.2"
       ],
-      "coverage": "none",
-      "internal_rules": [],
+      "coverage": "partial",
+      "internal_rules": [
+        "language/part-invalid"
+      ],
       "related_rules": [],
-      "gap": "candidate"
+      "note": "Shared rule language/part-invalid validates lang attributes on sub-elements against known language tags; mapped as partial until confirmed against the ACT test cases."
     },
     {
       "act_id": "46ca7f",
@@ -989,10 +997,12 @@
       "wcag_sc": [
         "4.1.2"
       ],
-      "coverage": "none",
-      "internal_rules": [],
+      "coverage": "partial",
+      "internal_rules": [
+        "aria/presentational-children-focusable"
+      ],
       "related_rules": [],
-      "gap": "candidate"
+      "note": "Shared rule aria/presentational-children-focusable checks focusable descendants inside roles with presentational children; mapped as partial until confirmed against the ACT test cases."
     },
     {
       "act_id": "ffbc54",

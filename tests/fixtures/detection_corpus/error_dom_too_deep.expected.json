@@ -8,6 +8,10 @@
     {
       "rule_id": "motion/long-animation",
       "verdict": "errored"
+    },
+    {
+      "rule_id": "tables/header-empty",
+      "verdict": "errored"
     }
   ]
 }

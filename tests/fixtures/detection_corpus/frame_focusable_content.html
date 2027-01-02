@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Iframe excluded from tab order</title>
+</head>
+<body>
+  <main>
+    <h1>Embedded widget</h1>
+    <iframe
+      id="trapped-frame"
+      title="Interactive widget"
+      tabindex="-1"
+      width="320"
+      height="160"
+      srcdoc="<!DOCTYPE html><html lang='en'><body><button type='button'>Submit</button></body></html>"
+    ></iframe>
+  </main>
+</body>
+</html>

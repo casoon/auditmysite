@@ -8,6 +8,10 @@
     {
       "rule_id": "media-alt",
       "verdict": "needs_review"
+    },
+    {
+      "rule_id": "tables/header-empty",
+      "verdict": "not_applicable"
     }
   ]
 }

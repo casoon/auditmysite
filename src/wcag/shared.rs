@@ -576,6 +576,11 @@ pub const SHARED_RULES: &[SharedRule] = &[
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
     },
     SharedRule {
+        id: "tables/header-empty",
+        name: "Info and Relationships (Empty Header Cell)",
+        help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
+    },
+    SharedRule {
         id: "tables/data-undetermined",
         name: "Info and Relationships (Header Without Data)",
         help_url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",

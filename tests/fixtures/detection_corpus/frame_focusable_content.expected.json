@@ -1,0 +1,11 @@
+{
+  "case": "frame_focusable_content",
+  "expectations": [
+    {
+      "rule_id": "frame-focusable-content",
+      "selector": "iframe#trapped-frame [frame]",
+      "verdict": "violation",
+      "occurrences": 1
+    }
+  ]
+}

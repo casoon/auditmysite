@@ -30,6 +30,10 @@
       "verdict": "errored"
     },
     {
+      "rule_id": "frame-focusable-content",
+      "verdict": "errored"
+    },
+    {
       "rule_id": "css-overflow-hidden",
       "verdict": "errored"
     },

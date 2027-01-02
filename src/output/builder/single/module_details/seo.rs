@@ -179,11 +179,6 @@ pub(super) fn build_seo_details(
                     use crate::seo::schema_rules::SchemaFeatureAvailability;
 
                     let status = match assessment.availability {
-                        SchemaFeatureAvailability::Limited => format!(
-                            "{} - {}",
-                            crate::seo::schema_rules::status_text(assessment, en),
-                            i18n.t("pdf-seo-schema-rule-limited")
-                        ),
                         SchemaFeatureAvailability::ContextDependent => format!(
                             "{} - {}",
                             crate::seo::schema_rules::status_text(assessment, en),

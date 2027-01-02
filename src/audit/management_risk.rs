@@ -80,6 +80,8 @@ pub enum ManagementRiskKind {
         high: usize,
         blocking_issues: usize,
         keyboard_blocking: usize,
+        /// `auth/captcha` findings detected inside login/contact forms (#1463).
+        captcha_count: usize,
     },
     Conversion {
         accessibility: u32,
@@ -285,33 +287,46 @@ impl ManagementRiskKind {
                 high,
                 blocking_issues,
                 keyboard_blocking,
+                captcha_count,
             } => {
-                if *critical == 0 && *high == 0 && *blocking_issues == 0 {
-                    return text("audit-risk-assistive-none", en);
-                }
-                // Blockers are counted per occurrence and can be medium
-                // findings, so they are no subset of the critical/high count
-                // ("0 critical and 0 high findings, 3 of them …" on gov.uk).
-                if *blocking_issues == 0 {
-                    return text_args(
+                let base = if *critical == 0 && *high == 0 && *blocking_issues == 0 {
+                    text("audit-risk-assistive-none", en)
+                } else if *blocking_issues == 0 {
+                    // Blockers are counted per occurrence and can be medium
+                    // findings, so they are no subset of the critical/high count
+                    // ("0 critical and 0 high findings, 3 of them …" on gov.uk).
+                    text_args(
                         "audit-risk-assistive-findings",
                         &[("critical", number(*critical)), ("high", number(*high))],
                         en,
-                    );
+                    )
+                } else {
+                    let controls = blocking_controls_text(*blocking_issues, *keyboard_blocking, en);
+                    let consequence =
+                        blocking_consequence_text(*blocking_issues, *keyboard_blocking, en);
+                    text_args(
+                        "audit-risk-assistive-blocking",
+                        &[
+                            ("critical", number(*critical)),
+                            ("high", number(*high)),
+                            ("controls", FluentValue::from(controls)),
+                            ("consequence", FluentValue::from(consequence)),
+                        ],
+                        en,
+                    )
+                };
+                if *captcha_count > 0 {
+                    text_args(
+                        "audit-risk-assistive-captcha",
+                        &[
+                            ("base", FluentValue::from(base)),
+                            ("count", number(*captcha_count)),
+                        ],
+                        en,
+                    )
+                } else {
+                    base
                 }
-                let controls = blocking_controls_text(*blocking_issues, *keyboard_blocking, en);
-                let consequence =
-                    blocking_consequence_text(*blocking_issues, *keyboard_blocking, en);
-                text_args(
-                    "audit-risk-assistive-blocking",
-                    &[
-                        ("critical", number(*critical)),
-                        ("high", number(*high)),
-                        ("controls", FluentValue::from(controls)),
-                        ("consequence", FluentValue::from(consequence)),
-                    ],
-                    en,
-                )
             }
             ManagementRiskKind::Conversion {
                 blocking_issues,
@@ -566,6 +581,12 @@ pub fn build_management_risk_kinds(reports: &[NormalizedReport]) -> Vec<Manageme
     // A dimension that would only restate a module score is not a risk row:
     // the score is on the cover already. Conversion, SEO and trust appear only
     // with the findings that justify them (#1139).
+    let captcha_count: usize = reports
+        .iter()
+        .flat_map(|r| r.findings.iter())
+        .filter(|f| f.rule_id == "auth/captcha")
+        .map(|f| f.occurrence_count.max(1))
+        .sum();
     let mut kinds = vec![
         ManagementRiskKind::Legal {
             legal_flags,
@@ -580,6 +601,7 @@ pub fn build_management_risk_kinds(reports: &[NormalizedReport]) -> Vec<Manageme
             high,
             blocking_issues,
             keyboard_blocking,
+            captcha_count,
         },
     ];
     if blocking_issues > 0 {
@@ -834,6 +856,7 @@ mod tests {
                 high: 2,
                 blocking_issues: 7,
                 keyboard_blocking: 0,
+                captcha_count: 0,
             },
             ManagementRiskKind::Conversion {
                 accessibility: 49,
@@ -881,6 +904,7 @@ mod tests {
             high: 1,
             blocking_issues: 3,
             keyboard_blocking: 1,
+            captcha_count: 0,
         };
         assert_eq!(
             kind.rationale(true),

@@ -146,6 +146,7 @@ static RULE_AREAS: &[(&str, ScoreArea)] = &[
     ("lists/item-outside-list", Semantics),
     ("tables/data-undetermined", Semantics),
     ("tables/header-without-data", Semantics),
+    ("tables/header-empty", Semantics),
     ("tables/header-missing", Semantics),
     ("tables/headers-attr-invalid", Semantics),
     ("tables/name-missing", Semantics),
@@ -247,6 +248,7 @@ static RULE_AREAS: &[(&str, ScoreArea)] = &[
     ("headings/h1-multiple", HeadingStructure),
     // ── 3.1.x — Sprache ──
     ("document/lang-missing", Semantics),
+    ("frame-focusable-content", Keyboard),
     ("html-has-lang", Semantics),
     ("document/lang-mismatch", Semantics),
     ("language/part-undetermined", Semantics),

@@ -290,6 +290,10 @@ rule-document-lang-missing = Fehlende Sprachangabe
     .user-impact = Screenreader liest mit falscher Aussprache vor.
     .technical-impact = Das <html>-Element hat kein lang-Attribut oder ein leeres, daher ist die Dokumentsprache undefiniert und ein Screenreader fällt auf seine Standardstimme zurück und spricht den Text falsch aus.
 
+rule-frame-focusable-content = Iframe mit interaktivem Inhalt aus Tab-Reihenfolge ausgeschlossen
+    .user-impact = Tastaturnutzer können Bedienelemente innerhalb des eingebetteten Rahmens nicht erreichen.
+    .technical-impact = Ein <iframe> gleichen Ursprungs hat ein negatives tabindex-Attribut und enthält fokussierbare Elemente, sodass sie in der sequenziellen Tastaturnavigation übersprungen werden.
+
 rule-html-has-lang = Fehlende Sprachangabe
     .user-impact = Screenreader liest mit falscher Aussprache vor.
     .technical-impact = Das <html>-Element eines Dokuments in einem <iframe> gleichen Ursprungs hat kein lang-Attribut (das Hauptdokument meldet die Regel zur Dokumentsprache), daher liest ein Screenreader den eingebetteten Inhalt mit seiner Standardstimme.
@@ -566,6 +570,10 @@ rule-tables-headers-attr-invalid = Ungültiger Headers-Verweis in Tabellenzelle
 rule-tables-data-undetermined = Tabellenkopfzellen auf Datenzellen prüfen
     .user-impact = Bleiben die Zeilen leer, kündigen Screenreader eine Kopfzelle an, die keine Daten gliedert.
     .technical-impact = Ein <th> ließ sich keinen Datenzellen zuordnen, weil die Tabellenzeilen zum Prüfzeitpunkt nicht gerendert waren (nachgeladene oder skriptgenerierte Inhalte), daher bleibt die Zuordnung von Überschrift und Daten ungeprüft.
+
+rule-tables-header-empty = Leere Tabellenkopfzelle
+    .user-impact = Screenreader überspringen leere Kopfzellen oder lesen eine leere Überschrift vor; eine Spalte wirkt unbeschriftet.
+    .technical-impact = Eine Kopfzelle (<th>) enthält weder Text noch ein benanntes Bedienelement. Eine leere Eckzelle über Zeilenköpfen gehört in ein <td>.
 
 rule-tables-header-without-data = Tabellenkopf ohne Datenzellen
     .user-impact = Screenreader kündigen eine Überschrift an, die keine Daten strukturiert.

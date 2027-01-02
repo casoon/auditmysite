@@ -7,9 +7,21 @@
 
 use crate::audit::finding_contract::represents_screen_reader_issue;
 use crate::audit::normalized::{
-    InteractiveFinding, NormalizedFinding, RiskAssessment, RiskLevel, SeverityCounts,
+    InteractiveFinding, InteractiveFindingKind, NormalizedFinding, RiskAssessment, RiskLevel,
+    SeverityCounts,
 };
 use crate::taxonomy::Severity;
+
+/// Interactive journey findings that prove a control cannot be left or
+/// operated by keyboard (WCAG 2.1.2 / 2.1.1), distinct from soft focus/UX
+/// hints such as `FocusTrapEscaped`.
+pub(super) fn is_confirmed_interactive_keyboard_blocker(kind: InteractiveFindingKind) -> bool {
+    matches!(
+        kind,
+        InteractiveFindingKind::FocusTrapEscapeNotClosing
+            | InteractiveFindingKind::QuantityStepperKeyboardInoperable
+    )
+}
 
 pub(super) fn compute_risk_assessment(
     findings: &[NormalizedFinding],
@@ -106,8 +118,17 @@ pub(super) fn compute_risk_assessment(
             keyboard_unlisted += unlisted;
         }
     }
-    let blocking_issues = blocking_elements.len() + blocking_unlisted;
-    let keyboard_blocking_issues = keyboard_elements.len() + keyboard_unlisted;
+    let interactive_keyboard_blockers = interactive_findings
+        .iter()
+        .filter(|f| {
+            matches!(f.severity, Severity::High | Severity::Critical)
+                && is_confirmed_interactive_keyboard_blocker(f.kind)
+        })
+        .count();
+    let blocking_issues =
+        blocking_elements.len() + blocking_unlisted + interactive_keyboard_blockers;
+    let keyboard_blocking_issues =
+        keyboard_elements.len() + keyboard_unlisted + interactive_keyboard_blockers;
     let interactive_critical_issues = interactive_findings
         .iter()
         .filter(|f| f.severity == Severity::Critical)
@@ -352,5 +373,43 @@ mod blocking_tests {
         ] {
             assert!(!is_missing_name_or_role(id), "{id}");
         }
+    }
+
+    #[test]
+    fn confirmed_interactive_keyboard_blockers_count_toward_blocking_issues() {
+        use super::{compute_risk_assessment, is_confirmed_interactive_keyboard_blocker};
+        use crate::audit::normalized::{
+            InteractiveFinding, InteractiveFindingKind, InteractiveFindingValues, SeverityCounts,
+        };
+        use crate::taxonomy::Severity;
+
+        assert!(is_confirmed_interactive_keyboard_blocker(
+            InteractiveFindingKind::FocusTrapEscapeNotClosing
+        ));
+        assert!(is_confirmed_interactive_keyboard_blocker(
+            InteractiveFindingKind::QuantityStepperKeyboardInoperable
+        ));
+        assert!(!is_confirmed_interactive_keyboard_blocker(
+            InteractiveFindingKind::FocusTrapEscaped
+        ));
+
+        let finding = InteractiveFinding {
+            category: "FocusTrap".to_string(),
+            kind: InteractiveFindingKind::FocusTrapEscapeNotClosing,
+            maps_to_finding: None,
+            severity: Severity::Critical,
+            journey: "modal".to_string(),
+            before_snapshot_label: None,
+            after_snapshot_label: None,
+            message: "Dialog traps focus and does not close on Escape.".to_string(),
+            fix_suggestion: None,
+            values: InteractiveFindingValues::default(),
+            uncertainty: None,
+        };
+        let risk =
+            compute_risk_assessment(&[], &SeverityCounts::default(), &[finding], None, 100, 100);
+        assert_eq!(risk.blocking_issues, 1);
+        assert_eq!(risk.keyboard_blocking_issues, 1);
+        assert_eq!(risk.interactive_critical_issues, 1);
     }
 }

@@ -181,6 +181,7 @@ pub(crate) fn risk_kinds() -> Vec<(String, ManagementRiskKind)> {
                     high,
                     blocking_issues,
                     keyboard_blocking,
+                    captcha_count: 0,
                 },
             ));
         }
