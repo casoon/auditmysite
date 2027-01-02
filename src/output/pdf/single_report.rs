@@ -961,6 +961,10 @@ fn render_check_status(
                     ("total", total as i64),
                 ],
             ),
+        )
+        .add(
+            i18n.t("single-report-status-blind-spots"),
+            i18n.t("single-report-status-blind-spots-value"),
         );
     builder.add_component(list).add_component(
         Label::new(i18n.t("single-report-status-conformance"))
