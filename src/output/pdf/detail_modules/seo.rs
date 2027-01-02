@@ -472,15 +472,15 @@ pub(in crate::output::pdf) fn render_robots(
         ])
         .with_title(i18n.t("pdf-robots-crawler-rules"));
 
-        for (ua, class, allows, disallows, status) in &robots.bot_rows {
+        for (uas, class, allows, disallows, status) in group_robots_bot_rows(&robots.bot_rows) {
             let status = match status {
                 RobotsRowStatus::FullyBlocked => i18n.t("pdf-robots-status-fully-blocked"),
                 RobotsRowStatus::PartiallyBlocked => i18n.t("pdf-robots-status-partially-blocked"),
                 RobotsRowStatus::Allowed => i18n.t("pdf-robots-allowed"),
             };
             table = table.add_row(vec![
-                ua.clone(),
-                class.clone(),
+                uas,
+                class,
                 allows.to_string(),
                 disallows.to_string(),
                 status,
@@ -777,6 +777,37 @@ pub(in crate::output::pdf) fn render_seo_profile(
     builder
 }
 
+/// Groups robots.txt bot rows that share the same rule (class, allow count,
+/// disallow count, status) into a single row so ~50 bots with identical rules
+/// do not stretch across two pages (#1439).
+fn group_robots_bot_rows(
+    rows: &[(String, String, usize, usize, RobotsRowStatus)],
+) -> Vec<(String, String, usize, usize, RobotsRowStatus)> {
+    let mut grouped: Vec<(Vec<String>, String, usize, usize, RobotsRowStatus)> = Vec::new();
+    for (ua, class, allows, disallows, status) in rows {
+        if let Some(entry) = grouped
+            .iter_mut()
+            .find(|(_, c, a, d, s)| c == class && a == allows && d == disallows && s == status)
+        {
+            entry.0.push(ua.clone());
+        } else {
+            grouped.push((
+                vec![ua.clone()],
+                class.clone(),
+                *allows,
+                *disallows,
+                *status,
+            ));
+        }
+    }
+    grouped
+        .into_iter()
+        .map(|(uas, class, allows, disallows, status)| {
+            (uas.join(", "), class, allows, disallows, status)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -787,5 +818,38 @@ mod tests {
         assert_eq!(failed.callout_type, Callout::warning("x").callout_type);
         let executed = html_validator_callout("executed", "ok", "HTML validation");
         assert_eq!(executed.callout_type, Callout::info("x").callout_type);
+    }
+
+    #[test]
+    fn robots_bot_rows_with_same_rule_are_grouped() {
+        let rows = vec![
+            (
+                "GPTBot".into(),
+                "AI Training".into(),
+                0,
+                1,
+                RobotsRowStatus::FullyBlocked,
+            ),
+            (
+                "ClaudeBot".into(),
+                "AI Training".into(),
+                0,
+                1,
+                RobotsRowStatus::FullyBlocked,
+            ),
+            (
+                "Googlebot".into(),
+                "Search".into(),
+                1,
+                0,
+                RobotsRowStatus::Allowed,
+            ),
+        ];
+        let grouped = group_robots_bot_rows(&rows);
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(grouped[0].0, "GPTBot, ClaudeBot");
+        assert_eq!(grouped[0].4, RobotsRowStatus::FullyBlocked);
+        assert_eq!(grouped[1].0, "Googlebot");
+        assert_eq!(grouped[1].4, RobotsRowStatus::Allowed);
     }
 }

@@ -91,8 +91,14 @@ pdf-analysis-profile-also-below = { $names } { $several ->
 pdf-analysis-profile-broad-unnamed = Multiple technical areas are affected simultaneously and require structural corrections.
 pdf-analysis-profile-broad-named = Multiple technical areas are affected simultaneously. In particular, { $names } require structural corrections.
 pdf-analysis-profile-few = { $found } — too few to identify a recurring pattern.
-pdf-analysis-profile-concentration = { $total } occurrences were detected. About { $pct }% of them fall on just { $top } findings. Most affected: { $title }.
-pdf-analysis-profile-leverage = The { $top } most significant causes account for about { $pct }% of the { $total } occurrences detected — addressing those first has the biggest leverage on the list below.
+pdf-analysis-profile-concentration = { $total } occurrences were detected. About { $pct }% of them fall on { $top ->
+        [one] just 1 finding
+       *[other] just { $top } findings
+    }. Most affected: { $title }.
+pdf-analysis-profile-leverage = { $top ->
+        [one] The most significant cause accounts
+       *[other] The { $top } most significant causes account
+    } for about { $pct }% of the { $total } occurrences detected — addressing those first has the biggest leverage on the list below.
 
 ## Root causes
 pdf-analysis-causes-none = No accessibility findings were detected, so no root cause analysis is necessary.
