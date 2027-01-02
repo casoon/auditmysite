@@ -81,7 +81,7 @@ html5ever = "0.40"
 markup5ever_rcdom = "0.40"
 
 # Deep HTML5 spec-conformance checking (RelaxNG + Schematron), scored module
-html-conform = "0.10.1"
+html-conform = "=0.11.0"
 
 # i18n (Project Fluent)
 fluent-bundle = "0.16"
@@ -96,21 +96,21 @@ image = { version = "0.25", default-features = false, features = ["png"], option
 
 # Content hashing for duplicate-asset detection (#551, performance::coverage).
 sha2 = "0.11"
-a11y-perception = "0.3.1"
-a11y-report = { version = "0.32.1", features = ["sarif"] }
-web-checks = { version = "0.14.0", features = ["sitemap"] }
+a11y-perception = "0.3.2"
+a11y-report = { version = "0.33.0", features = ["sarif"] }
+web-checks = { version = "0.15.2", features = ["sitemap"] }
 # Registrable domain (eTLD+1) for the same-site test of a frame against its page
 # (finding origin, #1109); neither web-checks nor the crate had one.
 psl = "2.1"
-accname = "0.32.1"
-a11y-dom = "0.32.1"
-a11y-rules = "0.32.1"
-csp-parse = "0.1.2"
-stylesheet-parse = "0.2.0"
-style-cascade = "0.5.1"
+accname = "0.33.0"
+a11y-dom = "0.33.0"
+a11y-rules = "0.33.0"
+csp-parse = "0.2.0"
+stylesheet-parse = "0.3.0"
+style-cascade = "0.6.0"
 # Visual audit suite (screenshot decode, backdrop sampling, geometry rules).
-pixel-diff = { version = "0.1.1", features = ["png"] }
-visual-audit = "0.2.0"
+pixel-diff = { version = "0.1.2", features = ["png"] }
+visual-audit = "0.3.0"
 
 rmcp = { version = "3.13", default-features = false, features = ["server", "macros", "transport-io"], optional = true }
 schemars = { version = "1", optional = true }

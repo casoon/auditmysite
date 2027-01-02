@@ -146,6 +146,7 @@ static RULE_AREAS: &[(&str, ScoreArea)] = &[
     ("lists/item-outside-list", Semantics),
     ("tables/data-undetermined", Semantics),
     ("tables/header-without-data", Semantics),
+    ("tables/header-empty", Semantics),
     ("tables/header-missing", Semantics),
     ("tables/headers-attr-invalid", Semantics),
     ("tables/name-missing", Semantics),

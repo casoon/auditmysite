@@ -1806,6 +1806,22 @@ pub static RULES: &[Rule] = &[
         report_visibility: VIS_ALL,
     },
     Rule {
+        id: "tables/header-empty",
+        dimension: Dimension::Accessibility,
+        subcategory: Subcategory::StructureSemantics,
+        issue_class: IssueClass::Missing,
+        severity: Severity::Medium,
+        external_ref: Some("WCAG 1.3.1"),
+        external_level: Some("A"),
+        axe_id: Some("empty-table-header"),
+        score_impact: ScoreImpact {
+            base_penalty: 0.0,
+            max_penalty: 0.0,
+            occurrence_scaling: Scaling::Fixed,
+        },
+        report_visibility: VIS_STANDARD,
+    },
+    Rule {
         id: "aria/tabpanel-missing",
         dimension: Dimension::Accessibility,
         subcategory: Subcategory::TechnicalRobustness,

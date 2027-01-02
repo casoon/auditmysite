@@ -511,7 +511,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
         Box::new(|s, _| {
             for availability in [
                 SchemaFeatureAvailability::General,
-                SchemaFeatureAvailability::Limited,
                 SchemaFeatureAvailability::ContextDependent,
                 SchemaFeatureAvailability::Retired,
             ] {

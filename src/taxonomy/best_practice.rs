@@ -254,6 +254,7 @@ pub const BEST_PRACTICE_DECISIONS: &[BestPracticeDecision] = &[
         false,
         None,
     ),
+    row("tables/header-empty", Review, Barrierlab, true, false, None),
     row(
         "viz/caption-missing",
         Fail,
