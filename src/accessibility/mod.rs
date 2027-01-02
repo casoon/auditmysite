@@ -14,6 +14,7 @@ mod enrichment;
 mod extractor;
 pub(crate) mod js_helpers;
 pub mod probes;
+pub mod readability;
 pub mod snapshot;
 
 pub use a11y_perception::{AXNode, AXProperty, AXTree, AXValue, NameSource, RelatedNode};
