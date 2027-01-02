@@ -583,10 +583,6 @@ fn severity_rank(severity: crate::wcag::Severity) -> u8 {
 
 /// A module measure with what the cross-module ranking needs (#1133).
 struct RankedModuleMeasure {
-    /// 0 = critical … 3 = low.
-    severity: u8,
-    /// Points the module costs the site-quality score; the module's own lever.
-    cost: u32,
     measure: TopMeasure,
     /// Further measures of the same kind collapsed into this one.
     extra: usize,
@@ -737,7 +733,7 @@ fn ranked_module_measures(vm: &ReportViewModel, i18n: &I18n) -> Vec<RankedModule
     // misconfigurations are three findings but one measure — listing them
     // individually filled a five-slot management list with one topic.
     let mut collapsed: Vec<RankedModuleMeasure> = Vec::new();
-    for (severity, cost, measure) in ranked {
+    for (_severity, _cost, measure) in ranked {
         let same = |kept: &RankedModuleMeasure| {
             kept.measure.module == measure.module && kept.measure.title == measure.title
         };
@@ -746,12 +742,7 @@ fn ranked_module_measures(vm: &ReportViewModel, i18n: &I18n) -> Vec<RankedModule
                 entry.extra += 1;
             }
         } else {
-            collapsed.push(RankedModuleMeasure {
-                severity,
-                cost,
-                measure,
-                extra: 0,
-            });
+            collapsed.push(RankedModuleMeasure { measure, extra: 0 });
         }
     }
     collapsed
@@ -767,55 +758,59 @@ fn is_accessibility_rule(rule_id: &str) -> bool {
 /// The measures the key-measures list names, in order, with the number of
 /// further findings collapsed into each. The single source for that list and
 /// for the action plan, which carries a card for every entry (#902-8).
+///
+/// Every entry is backed by a real finding with an id, a severity and a reach
+/// (`occurrence_count > 0`) (#1438). Ad-hoc module notes without a finding id
+/// (such as "Performance: the core metrics are stable", "SEO: title", or
+/// "Mobile: viewport") are excluded.
 pub(super) fn top_measures(vm: &ReportViewModel, i18n: &I18n) -> Vec<(TopMeasure, usize)> {
     use crate::audit::prioritization::is_mandatory;
 
     let accessibility = module_label_accessibility(i18n);
-    let mut candidates: Vec<Candidate> = vm
+    let module_label = |dimension: &str| -> String {
+        let key = format!("module-{}", dimension.to_lowercase().replace(' ', "-"));
+        let translated = i18n.t(&key);
+        if translated == key {
+            dimension.to_string()
+        } else {
+            translated
+        }
+    };
+    let candidates: Vec<Candidate> = vm
         .findings
-        .top_findings
+        .all_findings
         .iter()
-        // Only accessibility groups carry the "Accessibility" label and a
-        // written recommendation; HTML conformance, security and SEO
-        // findings enter through `ranked_module_measures` under their own
-        // module name. Labelling them "Barrierefreiheit — Unsafe inline
-        // script: " (empty text) was a mislabel.
-        .filter(|group| is_accessibility_rule(&group.finding.rule_id))
-        .map(|group| Candidate {
-            severity: severity_rank(group.finding.severity),
-            optional: u8::from(!is_mandatory(
-                group.finding.category(),
-                &group.finding.wcag_level,
-            )),
-            reach: group.finding.occurrence_count,
-            leverage: group.finding.priority_score,
-            measure: TopMeasure {
-                module: accessibility.clone(),
-                title: group.title.clone(),
-                detail: group.recommendation.clone(),
-                from_findings: true,
-                finding: Some(MeasureFinding {
-                    id: group.finding.id.clone(),
-                    rule_id: group.finding.rule_id.clone(),
-                    occurrences: group.finding.occurrence_count,
-                    priority: group.priority,
-                }),
-            },
-            extra: 0,
+        .filter(|group| !group.finding.id.is_empty() && group.finding.occurrence_count > 0)
+        .map(|group| {
+            let is_a11y = is_accessibility_rule(&group.finding.rule_id);
+            let module = if is_a11y {
+                accessibility.clone()
+            } else {
+                module_label(&group.finding.dimension)
+            };
+            Candidate {
+                severity: severity_rank(group.finding.severity),
+                optional: u8::from(
+                    !(is_a11y && is_mandatory(group.finding.category(), &group.finding.wcag_level)),
+                ),
+                reach: group.finding.occurrence_count,
+                leverage: group.finding.priority_score,
+                measure: TopMeasure {
+                    module,
+                    title: group.title.clone(),
+                    detail: group.recommendation.clone(),
+                    from_findings: true,
+                    finding: Some(MeasureFinding {
+                        id: group.finding.id.clone(),
+                        rule_id: group.finding.rule_id.clone(),
+                        occurrences: group.finding.occurrence_count,
+                        priority: group.priority,
+                    }),
+                },
+                extra: 0,
+            }
         })
         .collect();
-    candidates.extend(
-        ranked_module_measures(vm, i18n)
-            .into_iter()
-            .map(|ranked| Candidate {
-                severity: ranked.severity,
-                optional: 1,
-                reach: 1 + ranked.extra,
-                leverage: ranked.cost as f32,
-                measure: ranked.measure,
-                extra: ranked.extra,
-            }),
-    );
 
     rank_measures(candidates)
 }

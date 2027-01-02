@@ -83,6 +83,9 @@ fn module_customer_context(
         _ => None,
     };
     let context_key = match module_key {
+        "performance" if scored.is_some_and(|s| s >= 75) => {
+            Some("pdf-details-context-performance-good")
+        }
         "performance" => Some("pdf-details-context-performance"),
         "seo" => Some("pdf-details-context-seo"),
         // The composite's own chapter opener already states what the value combines;

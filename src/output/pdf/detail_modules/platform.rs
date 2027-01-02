@@ -72,7 +72,7 @@ pub(in crate::output::pdf) fn render_security(
                 if sec
                     .ssl_info
                     .iter()
-                    .any(|(k, v)| k.contains("HTTPS") && v == "Ja")
+                    .any(|(k, v)| k.contains("HTTPS") && v == &i18n.t("pdf-sec-https-yes"))
                 {
                     i18n.t("pdf-sec-https-yes")
                 } else {

@@ -250,11 +250,31 @@ fn number(value: usize) -> FluentValue<'static> {
 
 /// `urgent_occurrences` is the total occurrence count of all critical/high findings.
 /// Dominance is determined by occurrence share, not group count.
+/// WCAG and other primary findings take precedence over low-weight HTML conformance
+/// findings (#1438), so outdated HTML attributes do not lead the summary when
+/// substantive findings exist.
 fn detect_dominant_issue(
     findings: &[NormalizedFinding],
-    urgent_occurrences: usize,
+    _urgent_occurrences: usize,
     locale: &str,
 ) -> Option<DominantIssue> {
+    let primary: Vec<&NormalizedFinding> = findings
+        .iter()
+        .filter(|f| !f.rule_id.starts_with("html_conform."))
+        .collect();
+    if !primary.is_empty() {
+        return detect_dominant_in_pool(&primary, locale);
+    }
+    let fallback: Vec<&NormalizedFinding> = findings.iter().collect();
+    detect_dominant_in_pool(&fallback, locale)
+}
+
+fn detect_dominant_in_pool(findings: &[&NormalizedFinding], locale: &str) -> Option<DominantIssue> {
+    let urgent_occurrences: usize = findings
+        .iter()
+        .filter(|f| matches!(f.severity, Severity::Critical | Severity::High))
+        .map(|f| f.occurrence_count)
+        .sum();
     // Phase 1: dominance among critical/high findings (threshold ≥ 45 %).
     if urgent_occurrences > 0 {
         let mut rule_counts: HashMap<&str, (&NormalizedFinding, usize, usize)> = HashMap::new();
@@ -282,7 +302,7 @@ fn detect_dominant_issue(
         }
     }
 
-    // Phase 2: when no critical/high dominance is found, check all findings.
+    // Phase 2: when no critical/high dominance is found, check all findings in the pool.
     // Higher threshold (≥ 60 %) because medium/low findings have less individual weight.
     let all_occurrences: usize = findings.iter().map(|f| f.occurrence_count).sum();
     if all_occurrences == 0 {
@@ -831,5 +851,26 @@ mod tests {
         let report = make_report(100, vec![]);
         let summary = analyze(&report);
         assert_eq!(summary.issue_pattern, IssuePattern::Minimal);
+    }
+
+    /// #1438: many outdated HTML attributes must not make HTML conformance the
+    /// single dominant issue when WCAG findings exist.
+    #[test]
+    fn wcag_comes_before_html_conformance_in_dominant_issue() {
+        let findings = vec![
+            make_finding(
+                "html_conform.obsolete_attr",
+                "Obsolete attribute",
+                Severity::Low,
+                265,
+            ),
+            make_finding("color-contrast", "Contrast", Severity::High, 10),
+        ];
+        let report = make_report(55, findings);
+        let summary = analyze(&report);
+        let d = summary
+            .dominant_issue
+            .expect("expected dominant WCAG issue");
+        assert_eq!(d.rule_id, "color-contrast");
     }
 }

@@ -90,6 +90,7 @@ pdf-findings-perspective-customer-impact = Customer impact
 pdf-details-weakness-clear = The score indicates a clear weakness in this area.
 pdf-details-weakness-visible = The score indicates visible improvement potential in this area.
 pdf-details-context-performance = Visitors may experience delays, unstable rendering or unnecessary data transfer before the page feels usable.
+pdf-details-context-performance-good = The measured loading and stability values are in the good range.
 pdf-details-context-seo = Search engines and AI systems need clear titles, headings, structured data and enough readable content to understand the page.
 pdf-details-context-security = Security headers and HTTPS signals influence visible trust and reduce avoidable browser-side risk in the checked scope. Which headers a page needs depends on the application; an alternative protection counts where the check accepts it (a CSP frame-ancestors directive replaces X-Frame-Options), and Referrer-Policy, Permissions-Policy and the cross-origin policies are reported as depending on architecture or deployment.
 pdf-details-context-html-conform = Clean, spec-conformant HTML helps browsers, assistive technologies and search engines parse and render the page reliably.

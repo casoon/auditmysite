@@ -233,6 +233,7 @@ pub(in crate::output::pdf) fn render_seo(
     // problems the section had just listed. On casoon.de (2026-09-19, SEO 85)
     // it followed a table of five oversized images.
     let seo_section_is_clean = seo.meta_issues.is_empty()
+        && seo.technical_issues.is_empty()
         && seo
             .image_efficiency
             .as_ref()
@@ -318,15 +319,10 @@ pub(in crate::output::pdf) fn render_page_health(
 ) -> renderreport::engine::ReportBuilder {
     builder = builder.add_component(Section::new(i18n.t("section-page-health")).with_level(3));
 
-    // No significant health issues (no High/Critical) → state it explicitly,
-    // even when minor notes or reference data (URL analysis) still follow, so
-    // "checked and clean" reads differently from "not checked" (#446 re-scope).
-    // Severity strings are canonical (low/medium/high/critical).
-    let has_significant = ph
-        .issues
-        .iter()
-        .any(|(_, _, sev)| matches!(sev.as_str(), "high" | "critical"));
-    if !has_significant {
+    // Only claim "no significant issues found" when there are no issues in the
+    // table below (#1438). Printing it directly above medium/low issues
+    // contradicted the list right underneath.
+    if ph.issues.is_empty() {
         builder = builder.add_component(clean_section_note(i18n));
     }
 
