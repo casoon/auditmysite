@@ -453,6 +453,42 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
             );
             let by_severity = build_severity_tiers(&config.locale, &sorted_groups);
             let by_tier = build_criticality_groups(&config.locale, &sorted_groups);
+            let wcag_concentration = {
+                let mut wcag_findings: Vec<&crate::audit::normalized::NormalizedFinding> =
+                    normalized
+                        .normalized
+                        .findings
+                        .iter()
+                        .filter(|f| {
+                            !f.is_merged() && f.occurrence_count > 0 && !f.wcag_criterion.is_empty()
+                        })
+                        .collect();
+                if wcag_findings.is_empty() {
+                    None
+                } else {
+                    wcag_findings.sort_by_key(|f| std::cmp::Reverse(f.occurrence_count));
+                    let total_occurrences: usize =
+                        wcag_findings.iter().map(|f| f.occurrence_count).sum();
+                    let top_n = wcag_findings.len().min(4);
+                    let top_occurrences: usize = wcag_findings[..top_n]
+                        .iter()
+                        .map(|f| f.occurrence_count)
+                        .sum();
+                    let concentration_pct =
+                        (top_occurrences as f64 * 100.0 / total_occurrences as f64).round() as i64;
+                    let top1_title = crate::audit::finding_titles::localized_finding_text(
+                        &config.locale,
+                        wcag_findings[0],
+                    )
+                    .0;
+                    Some(crate::output::report_model::ProblemConcentrationData {
+                        total_occurrences,
+                        top_n,
+                        concentration_pct,
+                        top1_title,
+                    })
+                }
+            };
             FindingsBlock {
                 summary: finding_summary,
                 evidence,
@@ -468,6 +504,7 @@ pub fn build_view_model(normalized: &AuditContext<'_>, config: &ReportConfig) ->
                     .filter(|f| f.is_merged())
                     .flat_map(|f| f.occurrences.iter().map(|o| o.message.clone()))
                     .collect(),
+                wcag_concentration,
             }
         },
         diagnosis: build_diagnosis_block(&config.locale, &normalized.normalized, &audit_summary),

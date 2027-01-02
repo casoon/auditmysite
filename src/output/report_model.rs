@@ -527,6 +527,17 @@ impl EvidenceClasses {
     }
 }
 
+/// Canonical problem concentration computed over all non-merged WCAG findings
+/// before report-level visibility filtering (#1438), so quick, executive,
+/// standard and technical reports always print identical counts and share.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProblemConcentrationData {
+    pub total_occurrences: usize,
+    pub top_n: usize,
+    pub concentration_pct: i64,
+    pub top1_title: String,
+}
+
 /// Grouped findings, already sorted by impact
 pub struct FindingsBlock {
     pub summary: FindingSummary,
@@ -545,6 +556,8 @@ pub struct FindingsBlock {
     /// Texts of the findings merged into another one: a module issue with such
     /// a text is no measure of its own (#1437).
     pub merged_texts: Vec<String>,
+    /// Level-independent WCAG concentration stats (#1438).
+    pub wcag_concentration: Option<ProblemConcentrationData>,
 }
 
 /// Module detail presentations (unchanged from before)

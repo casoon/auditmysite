@@ -56,6 +56,17 @@ struct ProblemConcentration {
 }
 
 fn compute_problem_concentration(vm: &ReportViewModel) -> Option<ProblemConcentration> {
+    // Prefer the canonical, level-independent concentration computed before
+    // report-level visibility filtering (#1438), so quick, executive, standard
+    // and technical PDFs always print identical numbers.
+    if let Some(c) = &vm.findings.wcag_concentration {
+        return Some(ProblemConcentration {
+            total_occurrences: c.total_occurrences,
+            top_n: c.top_n,
+            concentration_pct: c.concentration_pct,
+            top1_title: c.top1_title.clone(),
+        });
+    }
     // WCAG-only (`all_findings` also carries SEO findings, #406/report_model
     // doc comment) — matches `vm.severity.total` ("N WCAG occurrences" on the
     // cover/executive dashboard), so this sentence's total can't silently
@@ -557,6 +568,27 @@ mod tests {
         assert!(desc_en.contains("Very good technical condition"));
     }
 
+    /// #1438: quick, executive and standard reports print identical
+    /// concentration numbers when backed by the canonical pre-filter stats.
+    #[test]
+    fn concentration_uses_canonical_stats_independent_of_visible_findings() {
+        let mut vm = test_report_view_model();
+        let i18n_en = I18n::new("en").unwrap();
+        vm.findings.all_findings.clear();
+        vm.findings.wcag_concentration = Some(ProblemConcentrationData {
+            total_occurrences: 46,
+            top_n: 4,
+            concentration_pct: 93,
+            top1_title: "Missing alt text".to_string(),
+        });
+        let note = build_problem_concentration_note(&vm, &i18n_en).expect("note");
+        assert!(note.contains("46"), "{note}");
+        assert!(note.contains("93"), "{note}");
+        let leverage = build_overall_leverage_note(&vm, &i18n_en).expect("leverage");
+        assert!(leverage.contains("46"), "{leverage}");
+        assert!(leverage.contains("93"), "{leverage}");
+    }
+
     #[test]
     fn problem_profile_corporate_site_scenario_is_konzentriert_systemisch() {
         let mut vm = test_report_view_model();
@@ -590,6 +622,7 @@ mod tests {
         f2.finding.occurrence_count = 30;
         f2.finding.wcag_criterion = "4.1.2".into();
         vm.findings.all_findings = vec![f1, f2];
+        vm.findings.wcag_concentration = None;
 
         let kind = classify_problem_profile(&vm);
         assert_eq!(kind, ProblemProfileKind::KonzentriertSystemisch);
