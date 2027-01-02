@@ -986,6 +986,38 @@ change = "2 targeted mutation(s) of the shared rule (disable, invert, shift thre
 killed_by = "barrierlab:crates/a11y-rules/tests/korpus.rs (xtask/mutate.py --id frames/name-missing)"
 
 [[rule]]
+id = "frame-focusable-content"
+errored = ["error_page_scripts_sabotaged"]
+automation = "automated"
+method = "page"
+source = "WCAG 2.2 SC 2.1.1 Keyboard; ACT akn7bn (Iframe with interactive elements is not excluded from tab-order)"
+capabilities = ["dom", "frames", "computed_style", "geometry"]
+applicability = "Rendered same-origin iframe elements (also in open shadow roots): not display:none/visibility:hidden, not aria-hidden, not role=none/presentation, larger than 1x1 px, carrying a negative tabindex."
+expectation = """
+Fails when a rendered same-origin iframe has a negative tabindex and its
+contentDocument contains interactive focusable elements (links with href,
+enabled form controls, or elements with non-negative tabindex). Removing the
+negative tabindex restores sequential keyboard access to the embedded controls."""
+page_level = false
+ambient = false
+positive = ["frame_focusable_content"]
+negative = ["structure_bypass_missing"]
+not_applicable = ["structure_outline_clean", "structure_bypass_review"]
+
+[rule.variants]
+visibility = { not_relevant = "Hidden or collapsed frames are excluded by the same computed-style and size guard as html-has-lang." }
+native_vs_aria = { not_relevant = "Applies to iframe/frame elements carrying a negative tabindex attribute." }
+alternative_labels = { not_relevant = "Keyboard reachability check; accessible names do not affect tab order." }
+frames_shadow_dom = { not_relevant = "Same-origin frames inside open shadow roots are collected by the same collector." }
+responsive = { not_relevant = "Tabindex exclusion is independent of viewport width." }
+dynamic = { not_relevant = "Evaluates the current DOM tabindex and frame content." }
+thresholds = { not_relevant = "Binary negative-tabindex and presence-of-interactive-element check." }
+
+[rule.test_strength]
+status = "not_mutable"
+reason = "Unit-tested in src/wcag/rules/iframe_rules.rs and covered by the frame_focusable_content detection corpus fixture."
+
+[[rule]]
 id = "html-has-lang"
 errored = ["error_page_scripts_sabotaged"]
 automation = "automated"

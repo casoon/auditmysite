@@ -365,6 +365,37 @@ change = "2 targeted mutation(s) of the shared rule (disable, invert, shift thre
 killed_by = "barrierlab:crates/a11y-rules/tests/korpus.rs (xtask/mutate.py --id tables/header-without-data)"
 
 [[rule]]
+id = "tables/header-empty"
+errored = ["error_dom_too_deep"]
+shared_tests = ["barrierlab:crates/a11y-rules/tests/korpus.rs::korpus_faelle (KORPUS_ID=tables/header-empty)"]
+automation = "automated"
+review_only = true
+method = "shared"
+source = "WCAG 2.2 SC 1.3.1 Info and Relationships; HTML §4.9 tabular data (best-practice review from a11y-rules 0.33+)"
+capabilities = ["dom", "computed_style"]
+applicability = "Every rendered table header cell (<th>) with no text, accessible name or control."
+expectation = """
+Reports a review hint when a <th> contains neither text nor a named control.
+Not a 1.3.1 violation: HTML drops empty cells from the header list, so no data
+association is lost; an empty corner cell above row headers belongs in a <td>."""
+positive = ["content_table_header_cells"]
+negative = ["content_tables_ok"]
+not_applicable = ["content_plain_article"]
+
+[rule.variants]
+visibility = { not_relevant = "Applies to rendered table header cells." }
+native_vs_aria = { not_relevant = "Checks native <th> elements." }
+alternative_labels = { not_relevant = "An accessible name or named control satisfies the cell." }
+frames_shadow_dom = { not_relevant = "Same-origin frames run through the shared rule engine." }
+responsive = { not_relevant = "Reads markup structure rather than viewport layout." }
+dynamic = { not_relevant = "Evaluates the current DOM table cells." }
+thresholds = { not_relevant = "Binary empty vs. non-empty header cell check." }
+
+[rule.test_strength]
+status = "not_mutable"
+reason = "Shared rule in a11y-rules 0.33+; mutation entry tracked upstream in barrierlab."
+
+[[rule]]
 id = "tables/data-undetermined"
 errored = ["error_dom_too_deep"]
 shared_tests = ["barrierlab:crates/a11y-rules/tests/korpus.rs::korpus_faelle (KORPUS_ID=tables/data-undetermined)"]

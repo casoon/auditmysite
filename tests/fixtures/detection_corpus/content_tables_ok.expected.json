@@ -1,0 +1,9 @@
+{
+  "case": "content_tables_ok",
+  "expectations": [
+    {
+      "rule_id": "tables/header-empty",
+      "verdict": "absent"
+    }
+  ]
+}

@@ -12,6 +12,10 @@
     {
       "rule_id": "html-has-lang",
       "verdict": "not_applicable"
+    },
+    {
+      "rule_id": "frame-focusable-content",
+      "verdict": "not_applicable"
     }
   ]
 }

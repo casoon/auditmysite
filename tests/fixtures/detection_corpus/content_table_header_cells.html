@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Loans by branch</title>
+    <style>
+        body { font-size: 16px; }
+        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header>
+        <p>City Library</p>
+        <nav aria-label="Main"><a href="/" aria-current="page">Home</a> <a href="/visit">Visit</a></nav>
+    </header>
+    <main id="main">
+        <h1>Loans by branch</h1>
+        <!-- The corner above the row headers is an empty <th>. HTML drops empty cells from
+             the header list, so nothing is lost: best practice. -->
+        <table id="corner">
+            <caption>Loans in 2025</caption>
+            <tr><th id="empty"></th><th scope="col">Books</th><th scope="col">Films</th></tr>
+            <tr><th scope="row">North</th><td>310</td><td>42</td></tr>
+            <tr><th scope="row">South</th><td>280</td><td>57</td></tr>
+        </table>
+        <table id="corner-td">
+            <caption>Loans in 2024</caption>
+            <tr><td></td><th scope="col">Books</th><th scope="col">Films</th></tr>
+            <tr><th scope="row">North</th><td>295</td><td>61</td></tr>
+        </table>
+        <!-- Two row headers per row, no scope and no headers attribute: the algorithm of
+             HTML assigns both to every data cell of the row. -->
+        <table id="two-row-headers">
+            <caption>Loans by branch and floor</caption>
+            <tr><th>Branch</th><th>Floor</th><th>Books</th><th>Films</th></tr>
+            <tr><th>North</th><th>Ground</th><td>200</td><td>42</td></tr>
+            <tr><th>North</th><th>First</th><td>110</td><td>0</td></tr>
+        </table>
+    </main>
+    <footer><p>City Library, 1 Market Square</p></footer>
+</body>
+</html>
