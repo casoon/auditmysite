@@ -268,9 +268,10 @@ pub async fn audit_robots_txt(
     // noindex-in-sitemap check: only run when page is noindex and we have a canonical URL
     if is_noindex && audit.fetched {
         if let Some(canon) = canonical_url {
-            let checked = match audit.sitemaps.first() {
-                None => Collected::NotApplicable("no_sitemap_declared"),
-                Some(sitemap_url) => check_noindex_in_sitemap(sitemap_url, canon).await,
+            let checked = if audit.sitemaps.is_empty() {
+                Collected::NotApplicable("no_sitemap_declared")
+            } else {
+                check_noindex_in_sitemaps(&audit.sitemaps, canon).await
             };
             audit.noindex_in_sitemap = log.record(&SITEMAP_NOINDEX, checked).into_value();
         }
@@ -368,6 +369,41 @@ async fn fetch_robots_txt(url: &str, locale: &str) -> Collected<RobotsAudit> {
 const MAX_NOINDEX_URL_SETS: usize = 50;
 /// Time limit of one noindex check over all sitemap documents.
 const NOINDEX_SITEMAP_BUDGET: Duration = Duration::from_secs(20);
+
+/// Check all `Sitemap:` URLs declared in `robots.txt` (#1444), deduplicated.
+/// Returns `Measured(true)` as soon as any sitemap lists `canonical_url`,
+/// `Failed` if any sitemap could not be fully read and none matched, and
+/// `Measured(false)` only when every declared sitemap was read without a match.
+async fn check_noindex_in_sitemaps(
+    sitemap_urls: &[String],
+    canonical_url: &str,
+) -> Collected<bool> {
+    let mut seen = std::collections::HashSet::new();
+    let mut first_failure: Option<&'static str> = None;
+    for sitemap_url in sitemap_urls {
+        if !seen.insert(sitemap_url.as_str()) {
+            continue;
+        }
+        match check_noindex_in_sitemap(sitemap_url, canonical_url).await {
+            Collected::Measured(true) => return Collected::Measured(true),
+            Collected::Measured(false) => {}
+            Collected::Failed(r) => {
+                if first_failure.is_none() {
+                    first_failure = Some(r);
+                }
+            }
+            other => {
+                if first_failure.is_none() {
+                    return other;
+                }
+            }
+        }
+    }
+    match first_failure {
+        Some(r) => Collected::Failed(r),
+        None => Collected::Measured(false),
+    }
+}
 
 /// Read the declared sitemap, with the children of an index, and check whether
 /// it lists `canonical_url`. A sitemap that could not be read, or not to its

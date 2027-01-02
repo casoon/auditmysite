@@ -155,7 +155,12 @@ fn unique_internal_targets(crawl: &CrawlResult) -> Vec<String> {
     targets
 }
 
-fn unique_external_targets(crawl: &CrawlResult) -> Vec<String> {
+/// Maximum number of unique external links checked per crawl (#1444).
+const MAX_EXTERNAL_LINK_CHECKS: usize = 100;
+/// Maximum concurrent external link requests across all hosts.
+const MAX_EXTERNAL_CONCURRENCY: usize = 16;
+
+fn unique_external_targets(crawl: &CrawlResult) -> (Vec<String>, usize) {
     let mut unique = HashSet::new();
     for page in &crawl.pages {
         for target in &page.external_links_out {
@@ -164,9 +169,50 @@ fn unique_external_targets(crawl: &CrawlResult) -> Vec<String> {
     }
     let mut targets: Vec<String> = unique.into_iter().collect();
     targets.sort();
-    // Cap at 100 external checks to keep runtime reasonable
-    targets.truncate(100);
-    targets
+    let total = targets.len();
+    targets.truncate(MAX_EXTERNAL_LINK_CHECKS);
+    let unchecked = total.saturating_sub(targets.len());
+    (targets, unchecked)
+}
+
+async fn check_links_bounded(
+    client: &Client,
+    targets: &[String],
+) -> HashMap<String, LinkCheckResult> {
+    use std::sync::Arc;
+    use tokio::sync::Semaphore;
+
+    let global = Arc::new(Semaphore::new(MAX_EXTERNAL_CONCURRENCY));
+    let mut per_host: HashMap<String, Arc<Semaphore>> = HashMap::new();
+    let mut handles = Vec::with_capacity(targets.len());
+
+    for target in targets {
+        let host = Url::parse(target)
+            .ok()
+            .and_then(|u| u.host_str().map(|h| h.to_ascii_lowercase()))
+            .unwrap_or_default();
+        let host_sem = per_host
+            .entry(host)
+            .or_insert_with(|| Arc::new(Semaphore::new(2)))
+            .clone();
+        let global_sem = global.clone();
+        let client = client.clone();
+        let url = target.clone();
+        handles.push(tokio::spawn(async move {
+            let _global = global_sem.acquire_owned().await.ok();
+            let _host = host_sem.acquire_owned().await.ok();
+            let res = check_link(&client, &url).await;
+            (url, res)
+        }));
+    }
+
+    let mut results = HashMap::with_capacity(targets.len());
+    for handle in handles {
+        if let Ok((url, res)) = handle.await {
+            results.insert(url, res);
+        }
+    }
+    results
 }
 
 pub async fn analyze_crawl_links(crawl: &CrawlResult) -> CrawlDiagnostics {
@@ -224,12 +270,9 @@ pub async fn analyze_crawl_links(crawl: &CrawlResult) -> CrawlDiagnostics {
         }
     }
 
-    // ── External links ──────────────────────────────────────────────────────
-    let unique_external = unique_external_targets(crawl);
-    let mut external_results: HashMap<String, LinkCheckResult> = HashMap::new();
-    for target in &unique_external {
-        external_results.insert(target.clone(), check_link(&client, target).await);
-    }
+    // ── External links (bounded parallel per host, #1444) ───────────────────
+    let (unique_external, unchecked_external_links) = unique_external_targets(crawl);
+    let external_results = check_links_bounded(&client, &unique_external).await;
 
     let mut broken_external_links = Vec::new();
 
@@ -291,6 +334,7 @@ pub async fn analyze_crawl_links(crawl: &CrawlResult) -> CrawlDiagnostics {
         checked_internal_links: unique_internal.len(),
         broken_internal_links,
         checked_external_links: unique_external.len(),
+        unchecked_external_links,
         broken_external_links,
         redirect_chains,
     }
@@ -298,6 +342,45 @@ pub async fn analyze_crawl_links(crawl: &CrawlResult) -> CrawlDiagnostics {
 
 /// Time limit of one page fetch of the crawl.
 const PAGE_FETCH_TIMEOUT_SECS: u64 = 15;
+
+/// Fetch `robots.txt` for `origin` and return `(disallows, allows)` rules for
+/// `User-agent: *` (RFC 9309). Returns empty lists when missing or unreachable.
+async fn fetch_robots_rules(client: &Client, origin: &Url) -> (Vec<String>, Vec<String>) {
+    let Ok(robots_url) = origin.join("/robots.txt") else {
+        return (Vec::new(), Vec::new());
+    };
+    let Ok(resp) = client.get(robots_url).send().await else {
+        return (Vec::new(), Vec::new());
+    };
+    if !resp.status().is_success() {
+        return (Vec::new(), Vec::new());
+    }
+    let Ok(body) = resp.text().await else {
+        return (Vec::new(), Vec::new());
+    };
+    let parsed = web_checks::robots::parse(&body);
+    let mut disallows = Vec::new();
+    let mut allows = Vec::new();
+    for group in parsed.groups {
+        if group.user_agent == "*" {
+            disallows.extend(group.disallows);
+            allows.extend(group.allows);
+        }
+    }
+    (disallows, allows)
+}
+
+fn path_allowed_by_robots(url: &Url, disallows: &[String], allows: &[String]) -> bool {
+    if disallows.is_empty() {
+        return true;
+    }
+    let mut path = url.path().to_string();
+    if let Some(q) = url.query() {
+        path.push('?');
+        path.push_str(q);
+    }
+    !web_checks::robots::path_is_disallowed(disallows, allows, &path)
+}
 
 /// Discovers the pages of the site `seed_url` leads to, breadth first: at most
 /// `max_urls` of them (0 = no limit), `max_depth` links away from the start.
@@ -309,10 +392,23 @@ pub async fn crawl_site(seed_url: &str, max_urls: usize, max_depth: usize) -> Re
 
 /// [`crawl_site`], with `max_urls` counting only the pages `selected` keeps.
 /// The other pages are followed for their links and are part of the result.
+/// Respects `robots.txt` by default (#1444).
 pub async fn crawl_site_matching(
     seed_url: &str,
     max_urls: usize,
     max_depth: usize,
+    selected: impl Fn(&str) -> bool,
+) -> Result<CrawlResult> {
+    crawl_site_with_robots(seed_url, max_urls, max_depth, true, selected).await
+}
+
+/// [`crawl_site_matching`] with explicit control over whether `robots.txt` is
+/// respected (#1444).
+pub(super) async fn crawl_site_with_robots(
+    seed_url: &str,
+    max_urls: usize,
+    max_depth: usize,
+    respect_robots: bool,
     selected: impl Fn(&str) -> bool,
 ) -> Result<CrawlResult> {
     let seed = Url::parse(seed_url)?;
@@ -327,11 +423,16 @@ pub async fn crawl_site_matching(
     let effective_max_urls = if max_urls == 0 { usize::MAX } else { max_urls };
 
     info!(
-        "Starting crawl from {} (max_urls={}, max_depth={})",
-        seed_url, effective_max_urls, max_depth
+        "Starting crawl from {} (max_urls={}, max_depth={}, respect_robots={})",
+        seed_url, effective_max_urls, max_depth, respect_robots
     );
 
     let client = build_browser_client(PAGE_FETCH_TIMEOUT_SECS)?;
+    let (mut robots_disallows, mut robots_allows) = if respect_robots {
+        fetch_robots_rules(&client, &seed).await
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let mut queue = VecDeque::new();
     let mut visited = HashSet::new();
     let mut pages = Vec::new();
@@ -346,6 +447,15 @@ pub async fn crawl_site_matching(
         if !visited.insert(current.as_str().to_string()) {
             continue;
         }
+        if respect_robots {
+            if let Ok(parsed) = Url::parse(&current) {
+                if depth > 0 && !path_allowed_by_robots(&parsed, &robots_disallows, &robots_allows)
+                {
+                    debug!("Skipping robots.txt disallowed URL: {}", current);
+                    continue;
+                }
+            }
+        }
 
         let (final_url, html) = match fetch_html(&client, current.as_str()).await {
             Ok(fetched) => fetched,
@@ -358,7 +468,11 @@ pub async fn crawl_site_matching(
         // The start page may redirect to another host (example.com to
         // www.example.com): the site is where it ends.
         if depth == 0 {
-            host = final_url.host_str().unwrap_or(&host).to_string();
+            let new_host = final_url.host_str().unwrap_or(&host).to_string();
+            if respect_robots && new_host != host {
+                (robots_disallows, robots_allows) = fetch_robots_rules(&client, &final_url).await;
+            }
+            host = new_host;
             current = normalize_discovered_url(final_url.clone())?;
             visited.insert(current.clone());
         }
@@ -719,5 +833,45 @@ mod tests {
                 "https://www.casoon.de/contact".to_string()
             ]
         );
+    }
+
+    #[test]
+    fn external_targets_report_unchecked_count_above_cap() {
+        let external_links_out: Vec<String> = (0..125)
+            .map(|i| format!("https://ext-{i}.example/page"))
+            .collect();
+        let crawl = CrawlResult {
+            seed_url: "https://example.com".to_string(),
+            pages: vec![CrawlNode {
+                url: "https://example.com".to_string(),
+                depth: 0,
+                links_out: vec![],
+                external_links_out,
+            }],
+        };
+        let (checked, unchecked) = unique_external_targets(&crawl);
+        assert_eq!(checked.len(), MAX_EXTERNAL_LINK_CHECKS);
+        assert_eq!(unchecked, 25);
+    }
+
+    #[test]
+    fn robots_path_filter_blocks_disallowed_and_keeps_allowed() {
+        let disallows = vec!["/admin/".to_string(), "/private".to_string()];
+        let allows = vec!["/admin/public".to_string()];
+        assert!(!path_allowed_by_robots(
+            &Url::parse("https://example.com/admin/settings").unwrap(),
+            &disallows,
+            &allows
+        ));
+        assert!(path_allowed_by_robots(
+            &Url::parse("https://example.com/admin/public").unwrap(),
+            &disallows,
+            &allows
+        ));
+        assert!(path_allowed_by_robots(
+            &Url::parse("https://example.com/about").unwrap(),
+            &disallows,
+            &allows
+        ));
     }
 }

@@ -150,6 +150,7 @@ fn batch_texts_follow_the_run_language() {
             checked_internal_links: 1,
             broken_internal_links: vec![link(false)],
             checked_external_links: 1,
+            unchecked_external_links: 0,
             broken_external_links: vec![link(true)],
             redirect_chains: vec![],
         });
