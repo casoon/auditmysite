@@ -71,9 +71,9 @@ One id per rule: the detector id (`contrast/text-insufficient`) is also the `rul
 | Coverage | ACT rules |
 | --- | ---: |
 | `full` | 24 |
-| `partial` | 22 |
+| `partial` | 24 |
 | `unclear` | 5 |
-| `none` | 43 |
+| `none` | 41 |
 
 ## Full coverage
 
@@ -130,6 +130,8 @@ One id per rule: the detector id (`contrast/text-insufficient`) is also the `rul
 | `f51b46` | Video element auditory content has captions | `media/video-captions-missing`, `video-caption` | `media/video-captions-missing` reports a video without a caption or subtitle track as a review; `video-caption` checks that an existing track file loads same-origin as a caption file: a video whose tracks all fail there is a review, cross-origin tracks and third-party embeds stay untested. Neither decides whether the audio needs captions. |
 | `de46e4` | Element with lang attribute has valid language tag | `language/part-invalid` | Shared rule validates `lang` attributes on sub-elements against known language tags; mapped as partial until confirmed against the ACT test cases. |
 | `307n5z` | Element with presentational children has no focusable content | `aria/presentational-children-focusable` | Shared rule checks focusable descendants inside roles with presentational children; mapped as partial until confirmed against the ACT test cases. |
+| `aaa1bf` | Audio or video element that plays automatically has no audio that lasts more than 3 seconds | `media/audio-autoplay`, `media/audio-autoplay-measured` | Autoplay audio playback is measured in the browser, but the exact 3-second duration threshold is not yet isolated from general autoplay; mapped as partial until confirmed against the ACT test cases. |
+| `4c31df` | Audio or video element that plays automatically has a control mechanism | `media/audio-autoplay`, `media/audio-autoplay-measured` | The shared autoplay rules check for a pause/mute control mechanism (review if present, since effectiveness is not measured); mapped as partial until confirmed against the ACT test cases. |
 
 ## Unclear
 
@@ -147,8 +149,6 @@ ACT rules without an internal counterpart that can be checked automatically (`ga
 
 | ACT | Name | Success criteria |
 | --- | --- | --- |
-| `aaa1bf` | Audio or video element that plays automatically has no audio that lasts more than 3 seconds | - |
-| `4c31df` | Audio or video element that plays automatically has a control mechanism | - |
 | `047fe0` | Document has heading for non-repeated content | - |
 | `ye5d6e` | Document has an instrument to move focus to non-repeated content | - |
 | `b40fd1` | Document has a landmark with non-repeated content | - |

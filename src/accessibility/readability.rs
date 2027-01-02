@@ -93,6 +93,35 @@ pub fn is_generic_form_error(message: &str) -> bool {
     GENERIC_FORM_ERRORS.contains(&normalized.as_str())
 }
 
+/// Summary of readability review hints collected from body text blocks (#1465).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ReadabilitySummary {
+    /// Count of extended ALL-CAPS blocks (excludes short acronyms).
+    pub all_caps_blocks: usize,
+    /// Count of dense multi-sentence blocks exceeding `LONG_SENTENCE_AVG_THRESHOLD`.
+    pub long_sentence_blocks: usize,
+    /// Highest average words per sentence observed among flagged blocks.
+    pub max_avg_words_per_sentence: f32,
+}
+
+/// Evaluates a slice of visible text blocks (e.g. nav labels, headings,
+/// paragraphs) using `is_all_caps_text_block` and `long_sentence_hint`.
+pub fn summarize_text_blocks(blocks: &[&str]) -> ReadabilitySummary {
+    let mut summary = ReadabilitySummary::default();
+    for block in blocks {
+        if is_all_caps_text_block(block) {
+            summary.all_caps_blocks += 1;
+        }
+        if let Some((_, avg)) = long_sentence_hint(block) {
+            summary.long_sentence_blocks += 1;
+            if avg > summary.max_avg_words_per_sentence {
+                summary.max_avg_words_per_sentence = avg;
+            }
+        }
+    }
+    summary
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +168,19 @@ mod tests {
         ] {
             assert!(!is_generic_form_error(msg), "expected actionable: {msg:?}");
         }
+    }
+
+    #[test]
+    fn summarize_text_blocks_aggregates_all_caps_and_long_sentences() {
+        let blocks = [
+            "BARRIEREFREIE WERKZEUGE ANZEIGEN",
+            "WCAG 2.2 AA",
+            "Dies ist ein sehr langer und verschachtelter Satz mit zahlreichen Nebensätzen die das Lesen für viele Menschen mit Leseschwäche oder kognitiven Einschränkungen deutlich erschweren können und viel Konzentration erfordern. Und hier folgt noch ein zweiter ebenso langer und unnötig komplizierter Satz der ohne Punkt und Pause über viele weitere Wörter hinweg durchläuft bevor er endlich endet.",
+            "Kurzer Satz. Leicht lesbar.",
+        ];
+        let s = summarize_text_blocks(&blocks);
+        assert_eq!(s.all_caps_blocks, 1);
+        assert_eq!(s.long_sentence_blocks, 1);
+        assert!(s.max_avg_words_per_sentence > LONG_SENTENCE_AVG_THRESHOLD);
     }
 }
