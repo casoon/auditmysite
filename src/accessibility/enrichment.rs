@@ -48,21 +48,19 @@ pub async fn enrich_violations_with_page(
     for violation in violations.iter_mut() {
         let rule_id = violation.rule_id.clone().unwrap_or_default();
         let located = violation.selector.is_some();
-        let raw_html = if located {
+        let node_ref = if located {
             // The rule found the element in the DOM; it is only read when the
             // code fix is made from it.
-            match violation
+            violation
                 .backend_node_id
                 .filter(|_| reads_element(&rule_id))
-            {
-                Some(id) => get_outer_html(page, &NodeRef::Backend(id)).await,
-                None => None,
-            }
+                .map(NodeRef::Backend)
         } else {
-            match locate_violation(page, violation, ax_tree).await {
-                Some(node_ref) => get_outer_html(page, &node_ref).await,
-                None => None,
-            }
+            locate_violation(page, violation, ax_tree).await
+        };
+        let raw_html = match &node_ref {
+            Some(node_ref) => get_outer_html(page, node_ref).await,
+            None => None,
         };
 
         if let Some(html) = &raw_html {
@@ -71,7 +69,12 @@ pub async fn enrich_violations_with_page(
             }
         }
         if violation.suggested_code.is_none() {
-            violation.suggested_code = generate_suggested_code(&rule_id, raw_html.as_deref());
+            let ornament = match &node_ref {
+                Some(node_ref) if rule_id == IMAGE_ALT_RULE => is_ornament(page, node_ref).await,
+                _ => false,
+            };
+            violation.suggested_code =
+                generate_suggested_code(&rule_id, raw_html.as_deref(), ornament);
         }
         if !located {
             if let Some(html) = raw_html {
@@ -161,7 +164,8 @@ pub(crate) fn is_page_level_placeholder_node_id(node_id: &str) -> bool {
     !node_id.is_empty() && !node_id.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// The rule whose finding is a review while the image is not loaded.
+/// The rule for `<img>` without `alt`: its finding is a review while the image is
+/// not loaded, and its code fix depends on what the image can show.
 const IMAGE_ALT_RULE: &str = "images/alt-missing";
 
 /// Attributes from which a lazy-load script takes an image's real source.
@@ -349,11 +353,31 @@ pub(crate) async fn element_path(page: &Page, backend_node_id: i64) -> Option<St
 /// Use `Runtime.callFunctionOn` to run JS on the element and return
 /// `"parentSel > tag"` (e.g. `a.nav-link > svg`).
 async fn parent_context_selector(page: &Page, node_ref: &NodeRef) -> Option<String> {
-    let object_id = resolve_object_id(page, node_ref).await?;
+    // Returns a precise path up to 3 levels deep, including :nth-of-type when
+    // siblings of the same tag exist.
+    call_on_element(
+        page,
+        node_ref,
+        include_str!("js/parent_context_selector.js"),
+    )
+    .await?
+    .as_str()
+    .filter(|s| !s.is_empty())
+    .map(str::to_string)
+}
 
-    // Run JS on the element: returns a precise path up to 3 levels deep,
-    // including :nth-of-type when siblings of the same tag exist.
-    let js = include_str!("js/parent_context_selector.js");
+/// Whether the image is an ornament whose fix is an empty `alt`; false when it
+/// cannot be measured.
+async fn is_ornament(page: &Page, node_ref: &NodeRef) -> bool {
+    call_on_element(page, node_ref, include_str!("js/is_ornament.js"))
+        .await
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+/// The value the function `js` returns with the element as `this`.
+async fn call_on_element(page: &Page, node_ref: &NodeRef, js: &str) -> Option<serde_json::Value> {
+    let object_id = resolve_object_id(page, node_ref).await?;
 
     let call = match CallFunctionOnParams::builder()
         .function_declaration(js)
@@ -374,14 +398,7 @@ async fn parent_context_selector(page: &Page, node_ref: &NodeRef) -> Option<Stri
         .map_err(|e| warn!("Runtime.callFunctionOn failed: {}", e))
         .ok()?;
 
-    result
-        .result
-        .result
-        .value
-        .as_ref()
-        .and_then(serde_json::Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
+    result.result.result.value.clone()
 }
 
 /// Call CDP `DOM.getOuterHTML` for the given node.

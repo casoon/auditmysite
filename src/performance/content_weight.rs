@@ -403,7 +403,9 @@ pub(super) fn estimate_carbon(transfer_bytes: u64) -> CarbonEstimate {
     CarbonEstimate {
         grams_co2e_per_view: grams,
         rating: carbon_rating(grams).to_string(),
-        model: "Sustainable Web Design Model v4: transfer_bytes * 0.3 kWh/GB * 494 gCO2e/kWh"
+        model: "Sustainable Web Design Model v4 \
+                (https://sustainablewebdesign.org/estimating-digital-emissions/): \
+                transfer_bytes * 0.3 kWh/GB * 494 gCO2e/kWh"
             .to_string(),
     }
 }
@@ -538,6 +540,12 @@ mod tests {
 
         assert!((estimate.grams_co2e_per_view - 148.2).abs() < 0.01);
         assert_eq!(estimate.rating, "F");
+        assert_eq!(
+            estimate.model,
+            "Sustainable Web Design Model v4 \
+             (https://sustainablewebdesign.org/estimating-digital-emissions/): \
+             transfer_bytes * 0.3 kWh/GB * 494 gCO2e/kWh"
+        );
     }
 
     #[test]
