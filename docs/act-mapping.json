@@ -991,10 +991,12 @@
       "wcag_sc": [
         "4.1.2"
       ],
-      "coverage": "none",
-      "internal_rules": [],
+      "coverage": "partial",
+      "internal_rules": [
+        "aria/presentational-children-focusable"
+      ],
       "related_rules": [],
-      "gap": "candidate"
+      "note": "Shared rule aria/presentational-children-focusable checks focusable descendants inside roles with presentational children; mapped as partial until confirmed against the ACT test cases."
     },
     {
       "act_id": "ffbc54",

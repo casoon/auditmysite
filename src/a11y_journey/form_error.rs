@@ -213,6 +213,9 @@ pub async fn test(
     let assertive = events
         .iter()
         .any(|e| e.is_announcement() && e.politeness == "assertive");
+    let generic_error = events.iter().any(|e| {
+        e.is_announcement() && crate::accessibility::readability::is_generic_form_error(&e.text)
+    });
     // Der Container kam erst nach dem Absenden ins Dokument — eine eigene,
     // schwächere Aussage als „es wurde angekündigt".
     let late_insertion = announced && live_after && !live_before;
@@ -236,9 +239,9 @@ pub async fn test(
         target: None,
         focus: focus_sel,
         result: Some(format!(
-            "announced:{announced}, assertive:{assertive}, events:{}, \
-             aria_invalid:{new_invalid}, linked:{linked_after}, focus_on_body:{focus_on_body}, \
-             native_message:{}",
+            "announced:{announced}, assertive:{assertive}, generic_error:{generic_error}, \
+             events:{}, aria_invalid:{new_invalid}, linked:{linked_after}, \
+             focus_on_body:{focus_on_body}, native_message:{}",
             events.len(),
             match native_message {
                 Some(shown) => shown.to_string(),
