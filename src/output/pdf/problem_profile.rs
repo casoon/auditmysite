@@ -459,10 +459,16 @@ pub(super) fn build_problem_concentration_note(
     Some(i18n.t_args(
         "pdf-analysis-profile-concentration",
         &[
-            ("total", c.total_occurrences.to_string()),
-            ("pct", c.concentration_pct.to_string()),
-            ("top", c.top_n.to_string()),
-            ("title", c.top1_title),
+            (
+                "total",
+                fluent_bundle::FluentValue::from(c.total_occurrences.to_string()),
+            ),
+            (
+                "pct",
+                fluent_bundle::FluentValue::from(c.concentration_pct.to_string()),
+            ),
+            ("top", fluent_bundle::FluentValue::from(c.top_n as i64)),
+            ("title", fluent_bundle::FluentValue::from(c.top1_title)),
         ],
     ))
 }
@@ -484,9 +490,15 @@ pub(super) fn build_overall_leverage_note(vm: &ReportViewModel, i18n: &I18n) -> 
     Some(i18n.t_args(
         "pdf-analysis-profile-leverage",
         &[
-            ("top", c.top_n.to_string()),
-            ("pct", c.concentration_pct.to_string()),
-            ("total", c.total_occurrences.to_string()),
+            ("top", fluent_bundle::FluentValue::from(c.top_n as i64)),
+            (
+                "pct",
+                fluent_bundle::FluentValue::from(c.concentration_pct.to_string()),
+            ),
+            (
+                "total",
+                fluent_bundle::FluentValue::from(c.total_occurrences.to_string()),
+            ),
         ],
     ))
 }
@@ -587,6 +599,34 @@ mod tests {
         let leverage = build_overall_leverage_note(&vm, &i18n_en).expect("leverage");
         assert!(leverage.contains("46"), "{leverage}");
         assert!(leverage.contains("93"), "{leverage}");
+    }
+
+    /// #1439: singular/plural phrasing via Fluent when top_n == 1.
+    #[test]
+    fn concentration_and_leverage_use_singular_for_one_cause() {
+        let mut vm = test_report_view_model();
+        let i18n_de = I18n::new("de").unwrap();
+        let i18n_en = I18n::new("en").unwrap();
+        vm.findings.wcag_concentration = Some(ProblemConcentrationData {
+            total_occurrences: 12,
+            top_n: 1,
+            concentration_pct: 100,
+            top1_title: "Kontrast unzureichend".to_string(),
+        });
+        let de_c = build_problem_concentration_note(&vm, &i18n_de).expect("de concentration");
+        assert!(de_c.contains("nur 1 Befund."), "{de_c}");
+        assert!(!de_c.contains("Befunde"), "{de_c}");
+        let de_l = build_overall_leverage_note(&vm, &i18n_de).expect("de leverage");
+        assert!(de_l.contains("Die wichtigste Ursache erklärt"), "{de_l}");
+        assert!(!de_l.contains("Die 1 wichtigsten"), "{de_l}");
+
+        let en_c = build_problem_concentration_note(&vm, &i18n_en).expect("en concentration");
+        assert!(en_c.contains("just 1 finding."), "{en_c}");
+        let en_l = build_overall_leverage_note(&vm, &i18n_en).expect("en leverage");
+        assert!(
+            en_l.contains("The most significant cause accounts"),
+            "{en_l}"
+        );
     }
 
     #[test]

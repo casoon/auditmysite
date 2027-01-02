@@ -86,8 +86,14 @@ pdf-analysis-profile-also-below = { $names } { $several ->
 pdf-analysis-profile-broad-unnamed = Mehrere technische Bereiche sind gleichzeitig betroffen und benötigen strukturelle Korrekturen.
 pdf-analysis-profile-broad-named = Mehrere technische Bereiche sind gleichzeitig betroffen. Besonders { $names } benötigen strukturelle Korrekturen.
 pdf-analysis-profile-few = { $found } — zu wenige, um ein wiederkehrendes Muster abzuleiten.
-pdf-analysis-profile-concentration = { $total } Vorkommen wurden erkannt. Rund { $pct } % davon entfallen auf nur { $top } Befunde. Besonders betroffen: { $title }.
-pdf-analysis-profile-leverage = Die { $top } wichtigsten Ursachen erklären rund { $pct } % der { $total } erkannten Vorkommen — ihre Behebung hat die größte Hebelwirkung auf die folgende Liste.
+pdf-analysis-profile-concentration = { $total } Vorkommen wurden erkannt. Rund { $pct } % davon entfallen auf { $top ->
+        [one] nur 1 Befund
+       *[other] nur { $top } Befunde
+    }. Besonders betroffen: { $title }.
+pdf-analysis-profile-leverage = { $top ->
+        [one] Die wichtigste Ursache erklärt
+       *[other] Die { $top } wichtigsten Ursachen erklären
+    } rund { $pct } % der { $total } erkannten Vorkommen — ihre Behebung hat die größte Hebelwirkung auf die folgende Liste.
 
 ## Root causes
 pdf-analysis-causes-none = Es wurden keine Barrierefreiheits-Befunde erkannt, daher ist keine Ursachenanalyse erforderlich.
