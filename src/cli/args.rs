@@ -27,7 +27,7 @@ It uses Chrome's Accessibility Tree via CDP for accurate detection of:\n\
 - Heading hierarchy issues (2.4.6)\n\
 - Unlabeled form controls (4.1.2)\n\
 - Insufficient color contrast (1.4.3)\n\n\
-Supported output formats: json, table, pdf, ai, summary, sarif.\n\
+Supported output formats: json, table, pdf, ai, summary, sarif, csv, gitlab.\n\
 Supported inputs: a single URL, --sitemap, or --url-file.\n\n\
 Default behavior: print a terminal table and write nothing. Use -o <FILE> to write a report."
 )]
@@ -71,7 +71,7 @@ pub struct Args {
     #[arg(short = 'l', long, default_value = "aa", value_enum)]
     pub level: WcagLevel,
 
-    /// Output format: `json`, `table`, `pdf`, `ai`, `summary` or `sarif`.
+    /// Output format: `json`, `table`, `pdf`, `ai`, `summary`, `sarif`, `csv` or `gitlab`.
     ///
     /// Without `-f` the format follows the extension of `-o` (`.json`, `.pdf`,
     /// `.sarif`); otherwise a table is printed and nothing is written.
@@ -743,6 +743,12 @@ pub enum OutputFormat {
     /// SARIF 2.1.0 output for GitHub Code Scanning and other SARIF consumers
     #[value(name = "sarif")]
     Sarif,
+    /// CSV output with one row per occurrence (formula-injection safe)
+    #[value(name = "csv")]
+    Csv,
+    /// GitLab Code Quality JSON output
+    #[value(name = "gitlab")]
+    Gitlab,
 }
 
 /// Batch lifecycle progress policy, independent of `--quiet` (#530).
@@ -796,6 +802,8 @@ impl std::fmt::Display for OutputFormat {
             OutputFormat::Ai => write!(f, "ai"),
             OutputFormat::Summary => write!(f, "summary"),
             OutputFormat::Sarif => write!(f, "sarif"),
+            OutputFormat::Csv => write!(f, "csv"),
+            OutputFormat::Gitlab => write!(f, "gitlab"),
         }
     }
 }
@@ -847,6 +855,7 @@ impl Args {
             "json" => Some(OutputFormat::Json),
             "pdf" => Some(OutputFormat::Pdf),
             "sarif" => Some(OutputFormat::Sarif),
+            "csv" => Some(OutputFormat::Csv),
             _ => None,
         }
     }

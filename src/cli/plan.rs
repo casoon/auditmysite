@@ -117,7 +117,9 @@ pub(crate) fn planned_single_outputs(args: &Args, url: &str) -> Vec<String> {
         | OutputFormat::Ai
         | OutputFormat::Table
         | OutputFormat::Summary
-        | OutputFormat::Sarif => {
+        | OutputFormat::Sarif
+        | OutputFormat::Csv
+        | OutputFormat::Gitlab => {
             let mut outputs = match args.output.as_ref() {
                 Some(path) => vec![path.display().to_string()],
                 None => vec!["stdout".to_string()],
@@ -164,7 +166,9 @@ pub(crate) fn planned_batch_outputs(args: &Args) -> Vec<String> {
         | OutputFormat::Ai
         | OutputFormat::Table
         | OutputFormat::Summary
-        | OutputFormat::Sarif => {
+        | OutputFormat::Sarif
+        | OutputFormat::Csv
+        | OutputFormat::Gitlab => {
             let mut outputs = match args.output.as_ref() {
                 Some(path) => vec![path.display().to_string()],
                 None => vec!["stdout".to_string()],
