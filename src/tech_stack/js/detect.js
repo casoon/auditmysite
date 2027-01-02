@@ -25,7 +25,10 @@
   // Drupal
   const drupalMeta = /Drupal\s*([\d.]+)?/i.exec(metaGenerator);
   const drupalGlob = typeof window.Drupal !== 'undefined';
-  const drupalSrc  = allSrc.some(s => /\/sites\/default\/|\/modules\/|drupal/.test(s));
+  const drupalSrc  = allSrc.some(s =>
+    !/\/wp-content\/|\/wp-includes\//.test(s) &&
+    /\/sites\/default\/|\/core\/modules\/|\/modules\/contrib\/|\/modules\/custom\/|drupal/i.test(s)
+  );
   if (drupalMeta || drupalGlob || drupalSrc) {
     result.drupal = {
       version: drupalMeta ? (drupalMeta[1] || null) : null,
@@ -143,7 +146,9 @@
       if (missingPressed > 0) hints.push(`hygiene: mode toggle(s) missing aria-pressed (${missingPressed})`);
       if (duplicateSvgTitle > 0) hints.push(`hygiene: ${duplicateSvgTitle} SVG <title> duplicating visible label text`);
       if (allCapsLabels > 0) hints.push(`hygiene: ${allCapsLabels} overlay control(s) styled uppercase`);
-    } catch (_) {}
+    } catch (err) {
+      hints.push(`hygiene-error: ${err && err.message ? err.message : String(err)}`);
+    }
     return hints;
   }
 
