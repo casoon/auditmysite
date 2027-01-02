@@ -30,6 +30,80 @@ pub struct BudgetConfig {
     pub max_third_party_kb: Option<f64>,
     /// Maximum number of HTTP requests
     pub max_request_count: Option<u32>,
+    /// Per-URL-pattern budget overrides (`[[budgets.rules]]`, #1445).
+    #[serde(default)]
+    pub rules: Vec<BudgetRule>,
+}
+
+/// Budget overrides for URLs whose path or full URL matches `pattern` (`*`
+/// wildcard supported) (#1445).
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct BudgetRule {
+    /// Glob pattern matched against the URL path (or full URL if it contains `://`).
+    pub pattern: String,
+    pub max_lcp_ms: Option<f64>,
+    pub max_fcp_ms: Option<f64>,
+    pub max_cls: Option<f64>,
+    pub max_tbt_ms: Option<f64>,
+    pub max_js_kb: Option<f64>,
+    pub max_css_kb: Option<f64>,
+    pub max_total_kb: Option<f64>,
+    pub max_blocking_scripts: Option<u32>,
+    pub max_third_party_kb: Option<f64>,
+    pub max_request_count: Option<u32>,
+}
+
+fn matches_url_pattern(pattern: &str, url: &str) -> bool {
+    let target = if pattern.contains("://") {
+        url
+    } else {
+        url::Url::parse(url)
+            .ok()
+            .map(|u| u.path().to_string())
+            .as_deref()
+            .map(|_| "")
+            .unwrap_or(url)
+    };
+    let path_owned = if pattern.contains("://") {
+        String::new()
+    } else {
+        url::Url::parse(url)
+            .ok()
+            .map(|u| u.path().to_string())
+            .unwrap_or_else(|| url.to_string())
+    };
+    let haystack = if pattern.contains("://") {
+        target
+    } else {
+        path_owned.as_str()
+    };
+
+    let parts: Vec<&str> = pattern.split('*').collect();
+    if parts.len() == 1 {
+        return haystack == pattern;
+    }
+    let mut rest = haystack;
+    for (i, part) in parts.iter().enumerate() {
+        if part.is_empty() {
+            continue;
+        }
+        if i == 0 {
+            match rest.strip_prefix(part) {
+                Some(r) => rest = r,
+                None => return false,
+            }
+        } else if i == parts.len() - 1 {
+            return rest.ends_with(part);
+        } else {
+            match rest.find(part) {
+                Some(pos) => rest = &rest[pos + part.len()..],
+                None => return false,
+            }
+        }
+    }
+    true
 }
 
 impl BudgetConfig {
@@ -44,6 +118,49 @@ impl BudgetConfig {
             && self.max_blocking_scripts.is_none()
             && self.max_third_party_kb.is_none()
             && self.max_request_count.is_none()
+            && self.rules.is_empty()
+    }
+
+    /// Resolve effective budget limits for `url` by applying any matching
+    /// `[[budgets.rules]]` overrides in order on top of the base limits (#1445).
+    pub fn effective_for_url(&self, url: &str) -> BudgetConfig {
+        let mut out = self.clone();
+        out.rules.clear();
+        for rule in &self.rules {
+            if matches_url_pattern(&rule.pattern, url) {
+                if rule.max_lcp_ms.is_some() {
+                    out.max_lcp_ms = rule.max_lcp_ms;
+                }
+                if rule.max_fcp_ms.is_some() {
+                    out.max_fcp_ms = rule.max_fcp_ms;
+                }
+                if rule.max_cls.is_some() {
+                    out.max_cls = rule.max_cls;
+                }
+                if rule.max_tbt_ms.is_some() {
+                    out.max_tbt_ms = rule.max_tbt_ms;
+                }
+                if rule.max_js_kb.is_some() {
+                    out.max_js_kb = rule.max_js_kb;
+                }
+                if rule.max_css_kb.is_some() {
+                    out.max_css_kb = rule.max_css_kb;
+                }
+                if rule.max_total_kb.is_some() {
+                    out.max_total_kb = rule.max_total_kb;
+                }
+                if rule.max_blocking_scripts.is_some() {
+                    out.max_blocking_scripts = rule.max_blocking_scripts;
+                }
+                if rule.max_third_party_kb.is_some() {
+                    out.max_third_party_kb = rule.max_third_party_kb;
+                }
+                if rule.max_request_count.is_some() {
+                    out.max_request_count = rule.max_request_count;
+                }
+            }
+        }
+        out
     }
 }
 
@@ -331,5 +448,26 @@ mod tests {
             ..Default::default()
         };
         assert!(!c.is_empty());
+    }
+
+    #[test]
+    fn url_pattern_rules_override_base_budget() {
+        let config = BudgetConfig {
+            max_lcp_ms: Some(2500.0),
+            max_js_kb: Some(200.0),
+            rules: vec![BudgetRule {
+                pattern: "/blog/*".to_string(),
+                max_lcp_ms: Some(3500.0),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let blog = config.effective_for_url("https://example.com/blog/post-1");
+        assert_eq!(blog.max_lcp_ms, Some(3500.0));
+        assert_eq!(blog.max_js_kb, Some(200.0));
+
+        let home = config.effective_for_url("https://example.com/");
+        assert_eq!(home.max_lcp_ms, Some(2500.0));
+        assert_eq!(home.max_js_kb, Some(200.0));
     }
 }

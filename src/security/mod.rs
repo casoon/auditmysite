@@ -6,7 +6,9 @@
 mod issue_texts_export;
 #[cfg(test)]
 mod issue_texts_guard;
+pub(crate) mod security_txt;
 pub(crate) mod sourcemap;
+pub use security_txt::{parse_security_txt, SecurityTxtStatus};
 pub use sourcemap::{audit_source_maps, SourceMapLeak, SourceMapLeakAudit};
 
 use fluent_bundle::FluentValue;

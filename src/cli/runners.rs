@@ -190,8 +190,9 @@ fn apply_budgets(
 ) {
     if let Some(ref cfg) = *config {
         if !cfg.budgets.is_empty() {
+            let effective = cfg.budgets.effective_for_url(&report.url);
             report.experience.budget_violations =
-                auditmysite::audit::evaluate_budgets(report, &cfg.budgets);
+                auditmysite::audit::evaluate_budgets(report, &effective);
             if !report.experience.budget_violations.is_empty() && !args.quiet {
                 use auditmysite::audit::BudgetSeverity;
                 let errors = report
@@ -368,7 +369,7 @@ pub(crate) async fn run_batch_mode(
 async fn run_batch(
     args: &Args,
     // The verdict profile reaches the reports through `PipelineConfig`.
-    _config: &Option<auditmysite::cli::Config>,
+    config: &Option<auditmysite::cli::Config>,
     urls_override: Option<Vec<String>>,
 ) -> Result<RunOutcome> {
     let mut crawl_result: Option<CrawlResult> = None;
@@ -567,6 +568,9 @@ async fn run_batch(
     };
 
     let mut batch_report = run_concurrent_batch(urls, &batch_config, progress).await?;
+    for report in &mut batch_report.reports {
+        apply_budgets(report, args, config);
+    }
     if let Some(baseline) = args.load_baseline().map_err(AuditError::ConfigError)? {
         batch_report = batch_report.with_baseline(&baseline);
     }
