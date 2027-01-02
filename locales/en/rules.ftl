@@ -290,6 +290,10 @@ rule-document-lang-missing = Missing language declaration
     .user-impact = Screen readers read aloud with incorrect pronunciation.
     .technical-impact = The <html> element has no lang attribute or an empty one, so the document language is undefined and a screen reader falls back to its default voice and mispronounces the text.
 
+rule-frame-focusable-content = Iframe with interactive content excluded from tab order
+    .user-impact = Keyboard users cannot reach interactive controls inside the embedded frame.
+    .technical-impact = A same-origin <iframe> has a negative tabindex attribute and contains focusable elements, excluding them from sequential keyboard navigation.
+
 rule-html-has-lang = Missing language declaration
     .user-impact = Screen readers read aloud with incorrect pronunciation.
     .technical-impact = The <html> element of a document inside a same-origin <iframe> has no lang attribute (the main document is reported by the document language rule), so a screen reader reads the embedded content with its default voice.

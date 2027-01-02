@@ -1025,6 +1025,22 @@ pub static RULES: &[Rule] = &[
         report_visibility: VIS_ALL,
     },
     Rule {
+        id: "frame-focusable-content",
+        dimension: Dimension::Accessibility,
+        subcategory: Subcategory::NavigationInteraction,
+        issue_class: IssueClass::Missing,
+        severity: Severity::High,
+        external_ref: Some("WCAG 2.1.1"),
+        external_level: Some("A"),
+        axe_id: Some("frame-focusable-content"),
+        score_impact: ScoreImpact {
+            base_penalty: 5.0,
+            max_penalty: 10.0,
+            occurrence_scaling: Scaling::Logarithmic,
+        },
+        report_visibility: VIS_ALL,
+    },
+    Rule {
         id: "html-has-lang",
         dimension: Dimension::Accessibility,
         subcategory: Subcategory::LanguageClarity,

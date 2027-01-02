@@ -248,6 +248,7 @@ static RULE_AREAS: &[(&str, ScoreArea)] = &[
     ("headings/h1-multiple", HeadingStructure),
     // ── 3.1.x — Sprache ──
     ("document/lang-missing", Semantics),
+    ("frame-focusable-content", Keyboard),
     ("html-has-lang", Semantics),
     ("document/lang-mismatch", Semantics),
     ("language/part-undetermined", Semantics),

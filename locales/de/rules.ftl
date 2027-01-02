@@ -290,6 +290,10 @@ rule-document-lang-missing = Fehlende Sprachangabe
     .user-impact = Screenreader liest mit falscher Aussprache vor.
     .technical-impact = Das <html>-Element hat kein lang-Attribut oder ein leeres, daher ist die Dokumentsprache undefiniert und ein Screenreader fällt auf seine Standardstimme zurück und spricht den Text falsch aus.
 
+rule-frame-focusable-content = Iframe mit interaktivem Inhalt aus Tab-Reihenfolge ausgeschlossen
+    .user-impact = Tastaturnutzer können Bedienelemente innerhalb des eingebetteten Rahmens nicht erreichen.
+    .technical-impact = Ein <iframe> gleichen Ursprungs hat ein negatives tabindex-Attribut und enthält fokussierbare Elemente, sodass sie in der sequenziellen Tastaturnavigation übersprungen werden.
+
 rule-html-has-lang = Fehlende Sprachangabe
     .user-impact = Screenreader liest mit falscher Aussprache vor.
     .technical-impact = Das <html>-Element eines Dokuments in einem <iframe> gleichen Ursprungs hat kein lang-Attribut (das Hauptdokument meldet die Regel zur Dokumentsprache), daher liest ein Screenreader den eingebetteten Inhalt mit seiner Standardstimme.

@@ -1,0 +1,43 @@
+{
+  "id": "tables/header-empty",
+  "url": "https://casoon.github.io/auditmysite/rules/tables/header-empty/",
+  "domain": "wcag",
+  "title": "Empty table header cell",
+  "outcome": "hint-only",
+  "area": "Accessibility, Structure & Semantics",
+  "criterion": "1.3.1",
+  "level": "A",
+  "axe_id": "empty-table-header",
+  "severity": "medium",
+  "user_impact": "Screen readers skip empty header cells or announce an unlabeled heading; a column appears unlabelled.",
+  "technical_impact": "A header cell (<th>) contains neither text nor a named control. An empty corner cell above row headers should be a <td>.",
+  "checks": [
+    {
+      "contract_id": "tables/header-empty",
+      "outcome": "hint-only",
+      "source": "WCAG 2.2 SC 1.3.1 Info and Relationships; HTML §4.9 tabular data (best-practice review from a11y-rules 0.33+)",
+      "applicability": "Every rendered table header cell (<th>) with no text, accessible name or control.",
+      "expectation": "Reports a review hint when a <th> contains neither text nor a named control.\nNot a 1.3.1 violation: HTML drops empty cells from the header list, so no data\nassociation is lost; an empty corner cell above row headers belongs in a <td>.",
+      "method": "shared",
+      "capabilities": [
+        "dom",
+        "computed_style"
+      ],
+      "page_level": false,
+      "failing": {
+        "case": "content_table_header_cells",
+        "file": "tests/fixtures/detection_corpus/content_table_header_cells.html",
+        "verdict": "needs_review",
+        "selector": "th#empty",
+        "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Loans by branch</title>\n    <style>\n        body { font-size: 16px; }\n        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n    <header>\n        <p>City Library</p>\n        <nav aria-label=\"Main\"><a href=\"/\" aria-current=\"page\">Home</a> <a href=\"/visit\">Visit</a></nav>\n    </header>\n    <main id=\"main\">\n        <h1>Loans by branch</h1>\n        <!-- The corner above the row headers is an empty <th>. HTML drops empty cells from\n             the header list, so nothing is lost: best practice. -->\n        <table id=\"corner\">\n            <caption>Loans in 2025</caption>\n            <tr><th id=\"empty\"></th><th scope=\"col\">Books</th><th scope=\"col\">Films</th></tr>\n            <tr><th scope=\"row\">North</th><td>310</td><td>42</td></tr>\n            <tr><th scope=\"row\">South</th><td>280</td><td>57</td></tr>\n        </table>\n        <table id=\"corner-td\">\n            <caption>Loans in 2024</caption>\n            <tr><td></td><th scope=\"col\">Books</th><th scope=\"col\">Films</th></tr>\n            <tr><th scope=\"row\">North</th><td>295</td><td>61</td></tr>\n        </table>\n        <!-- Two row headers per row, no scope and no headers attribute: the algorithm of\n             HTML assigns both to every data cell of the row. -->\n        <table id=\"two-row-headers\">\n            <caption>Loans by branch and floor</caption>\n            <tr><th>Branch</th><th>Floor</th><th>Books</th><th>Films</th></tr>\n            <tr><th>North</th><th>Ground</th><td>200</td><td>42</td></tr>\n            <tr><th>North</th><th>First</th><td>110</td><td>0</td></tr>\n        </table>\n    </main>\n    <footer><p>City Library, 1 Market Square</p></footer>\n</body>\n</html>"
+      },
+      "passing": {
+        "case": "content_tables_ok",
+        "file": "corpus/content_tables_ok.html",
+        "source_url": "https://github.com/casoon/barrierlab/blob/f496154b9722cbb12cb875d60604723ca851175c/corpus/content_tables_ok.html",
+        "verdict": "absent",
+        "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Library statistics</title>\n    <style>\n        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }\n    </style>\n</head>\n<body>\n    <a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n    <header>\n        <p>City Library</p>\n        <nav aria-label=\"Main\"><a href=\"/\" aria-current=\"page\">Home</a> <a href=\"/catalogue\">Catalogue</a> <a href=\"/visit\">Visit</a></nav>\n    </header>\n    <main id=\"main\">\n        <h1>Library statistics</h1>\n        <table id=\"prices\">\n            <caption>Copy and print prices</caption>\n            <thead><tr><th scope=\"col\" id=\"price-item\">Item</th><th scope=\"col\" id=\"price-cost\">Cost</th></tr></thead>\n            <tbody>\n                <tr><td headers=\"price-item\">Black and white page</td><td headers=\"price-cost\">0.10</td></tr>\n                <tr><td headers=\"price-item\">Colour page</td><td headers=\"price-item price-cost\">0.50</td></tr>\n            </tbody>\n        </table>\n        <h2 id=\"hours-heading\">Opening hours</h2>\n        <table id=\"hours\" aria-labelledby=\"hours-heading\">\n            <tr><th scope=\"row\">Monday</th><td>9:00 to 18:00</td></tr>\n            <tr><th scope=\"row\">Sunday</th><td></td></tr>\n        </table>\n        <table id=\"minimal\" aria-label=\"Late returns\">\n            <tr><th id=\"late-head\">Late returns this week</th><td></td></tr>\n        </table>\n        <table id=\"layout\" role=\"presentation\">\n            <tr><td>Address: 1 Market Square</td><td>Phone: 555 0100</td></tr>\n        </table>\n        <div role=\"table\" id=\"aria-branches\" aria-label=\"Branches\">\n            <div role=\"row\"><div role=\"columnheader\">Branch</div><div role=\"columnheader\">Status</div></div>\n            <div role=\"row\"><div role=\"cell\">North</div><div role=\"cell\">Open</div></div>\n        </div>\n        <stat-table></stat-table>\n        <script>\n            customElements.define('stat-table', class extends HTMLElement {\n                connectedCallback() {\n                    this.attachShadow({ mode: 'open' }).innerHTML =\n                        '<table id=\"shadow-stats\"><caption>Visitors</caption>' +\n                        '<tr><th scope=\"col\" id=\"shadow-day\">Day</th><th scope=\"col\">Visitors</th></tr>' +\n                        '<tr><td headers=\"shadow-day\">Monday</td><td>310</td></tr></table>';\n                }\n            });\n        </script>\n    </main>\n    <footer><p>City Library, 1 Market Square</p></footer>\n</body>\n</html>"
+      }
+    }
+  ]
+}
