@@ -66,6 +66,23 @@
         selector: 'html', snippet: ''
       });
     }
+
+    // 2.1.1 ACT akn7bn: iframe with interactive elements excluded from tab order (tabindex < 0)
+    var tabIndexAttr = iframe.getAttribute('tabindex');
+    var tabIndexVal = tabIndexAttr !== null ? parseInt(tabIndexAttr, 10) : NaN;
+    if (!isNaN(tabIndexVal) && tabIndexVal < 0) {
+      var hasInteractive = !!iframeDoc.querySelector(
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (hasInteractive) {
+        results.push({
+          rule_id: 'frame-focusable-content', rule: '2.1.1', severity: 'high',
+          message: 'Iframe containing interactive elements is excluded from sequential tab navigation (negative tabindex)',
+          iframe_selector: ifSel, iframe_src: ifSrc,
+          selector: '', snippet: ''
+        });
+      }
+    }
   }
 
   return results;

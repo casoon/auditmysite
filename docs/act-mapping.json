@@ -388,10 +388,12 @@
       "wcag_sc": [
         "3.1.2"
       ],
-      "coverage": "none",
-      "internal_rules": [],
+      "coverage": "partial",
+      "internal_rules": [
+        "language/part-invalid"
+      ],
       "related_rules": [],
-      "gap": "candidate"
+      "note": "Shared rule language/part-invalid validates lang attributes on sub-elements against known language tags; mapped as partial until confirmed against the ACT test cases."
     },
     {
       "act_id": "46ca7f",
