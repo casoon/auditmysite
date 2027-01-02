@@ -109,5 +109,76 @@
     result.svelte = { signals: ['svelte-* CSS classes'] };
   }
 
+  // Accessibility Overlays / Toolbars (score-neutral detection)
+  const eyeAbleSrc = allSrc.some(s => /eye-able\.com|eyeAble\.js/i.test(s));
+  const eyeAbleEl = !!document.querySelector('#eyeAble_container, .eyeAble_button, [data-eyeable]');
+  if (eyeAbleSrc || eyeAbleEl || typeof window.eyeAble !== 'undefined') {
+    result.eye_able = {
+      signals: [
+        eyeAbleSrc ? 'cdn.eye-able.com asset URL' : null,
+        eyeAbleEl ? 'Eye-Able DOM widget' : null,
+        typeof window.eyeAble !== 'undefined' ? 'window.eyeAble' : null,
+      ].filter(Boolean),
+    };
+  }
+
+  const pojoSrc = allSrc.some(s => /pojo-accessibility/i.test(s));
+  const pojoEl = !!document.querySelector('#pojo-a11y-toolbar, .pojo-a11y-toolbar-toggle');
+  if (pojoSrc || pojoEl) {
+    result.pojo_accessibility = {
+      signals: [
+        pojoSrc ? 'pojo-accessibility plugin asset URL' : null,
+        pojoEl ? '#pojo-a11y-toolbar element' : null,
+      ].filter(Boolean),
+    };
+  }
+
+  const userwaySrc = allSrc.some(s => /cdn\.userway\.org|userway\.org\/widget/i.test(s));
+  const userwayEl = !!document.querySelector('#userwayAccessibilityIcon, .userway_buttons_wrapper');
+  if (userwaySrc || userwayEl) {
+    result.userway = {
+      signals: [
+        userwaySrc ? 'userway.org widget URL' : null,
+        userwayEl ? 'UserWay DOM widget' : null,
+      ].filter(Boolean),
+    };
+  }
+
+  const accessibeSrc = allSrc.some(s => /acsbapp\.com|accessibe\.com/i.test(s));
+  const accessibeEl = !!document.querySelector('.acsb-trigger, [data-acsb]');
+  if (accessibeSrc || accessibeEl || typeof window.acsbJS !== 'undefined') {
+    result.accessibe = {
+      signals: [
+        accessibeSrc ? 'acsbapp.com/accessibe.com asset URL' : null,
+        accessibeEl ? 'accessiBe DOM widget' : null,
+        typeof window.acsbJS !== 'undefined' ? 'window.acsbJS' : null,
+      ].filter(Boolean),
+    };
+  }
+
+  const equalwebSrc = allSrc.some(s => /equalweb\.com|cdn\.equalweb/i.test(s));
+  const equalwebEl = !!document.querySelector('#INDbtnWrap, #INDmenu');
+  if (equalwebSrc || equalwebEl || typeof window.interdeal !== 'undefined') {
+    result.equalweb = {
+      signals: [
+        equalwebSrc ? 'equalweb.com asset URL' : null,
+        equalwebEl ? 'EqualWeb DOM widget' : null,
+        typeof window.interdeal !== 'undefined' ? 'window.interdeal' : null,
+      ].filter(Boolean),
+    };
+  }
+
+  const audioeyeSrc = allSrc.some(s => /audioeye\.com/i.test(s));
+  const audioeyeEl = !!document.querySelector('#ae_launcher, .ae-player');
+  if (audioeyeSrc || audioeyeEl || typeof window.AudioEye !== 'undefined') {
+    result.audioeye = {
+      signals: [
+        audioeyeSrc ? 'audioeye.com asset URL' : null,
+        audioeyeEl ? 'AudioEye DOM widget' : null,
+        typeof window.AudioEye !== 'undefined' ? 'window.AudioEye' : null,
+      ].filter(Boolean),
+    };
+  }
+
   return result;
 })()
