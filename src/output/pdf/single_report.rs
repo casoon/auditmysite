@@ -2551,6 +2551,7 @@ pub(super) mod risk_and_strength_tests {
                 high: 0,
                 blocking_issues: 0,
                 keyboard_blocking: 0,
+                captcha_count: 0,
             },
             ManagementRiskKind::Conversion {
                 accessibility: 95,
@@ -2603,6 +2604,7 @@ pub(super) mod risk_and_strength_tests {
                 high: 1,
                 blocking_issues: 0,
                 keyboard_blocking: 0,
+                captcha_count: 0,
             },
             ManagementRiskKind::Seo {
                 score: Some(50),

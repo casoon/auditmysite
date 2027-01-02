@@ -92,6 +92,10 @@ audit-risk-legal-controls = { $base } Zusätzlich: { $controls } (WCAG 4.1.2/2.1
 audit-risk-assistive-none = Im automatisierten Prüfumfang keine blockierende Barriere für Screenreader- oder Tastaturnutzung erkannt.
 audit-risk-assistive-findings = { $critical } kritische und { $high } hohe Befunde.
 audit-risk-assistive-blocking = { $critical } kritische und { $high } hohe Befunde; { $controls }. { $consequence }
+audit-risk-assistive-captcha = { $base } Zusätzlich: { $count ->
+        [one] 1 CAPTCHA
+       *[other] { $count } CAPTCHAs
+    } in einem Formular erkannt — in Nutzerbefragungen (WebAIM) die häufigste Totalausfall-Barriere; manuell prüfen und barrierefreie Alternative (z. B. Passkey, E-Mail-Link, nicht-interaktiver Bot-Schutz) anbieten.
 audit-risk-conversion-blocking = { $controls }: Abläufe, die darüber führen, sind mit Hilfsmitteln erschwert. Ob ein Ablauf vollständig blockiert ist, wurde nicht geprüft.
 audit-risk-seo-findings =
     { $count ->
