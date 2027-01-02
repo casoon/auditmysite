@@ -254,7 +254,17 @@ pub const BEST_PRACTICE_DECISIONS: &[BestPracticeDecision] = &[
         false,
         None,
     ),
-    row("tables/header-empty", Review, Barrierlab, true, false, None),
+    row(
+        "tables/header-empty",
+        Review,
+        Barrierlab,
+        false,
+        false,
+        Some(
+            "An empty <th> is not a 1.3.1 violation: HTML drops empty cells from the header list, \
+             so no data association is lost; an empty corner cell should be a <td>.",
+        ),
+    ),
     row(
         "viz/caption-missing",
         Fail,
