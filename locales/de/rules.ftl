@@ -567,6 +567,10 @@ rule-tables-data-undetermined = Tabellenkopfzellen auf Datenzellen prüfen
     .user-impact = Bleiben die Zeilen leer, kündigen Screenreader eine Kopfzelle an, die keine Daten gliedert.
     .technical-impact = Ein <th> ließ sich keinen Datenzellen zuordnen, weil die Tabellenzeilen zum Prüfzeitpunkt nicht gerendert waren (nachgeladene oder skriptgenerierte Inhalte), daher bleibt die Zuordnung von Überschrift und Daten ungeprüft.
 
+rule-tables-header-empty = Leere Tabellenkopfzelle
+    .user-impact = Screenreader überspringen leere Kopfzellen oder lesen eine leere Überschrift vor; eine Spalte wirkt unbeschriftet.
+    .technical-impact = Eine Kopfzelle (<th>) enthält weder Text noch ein benanntes Bedienelement. Eine leere Eckzelle über Zeilenköpfen gehört in ein <td>.
+
 rule-tables-header-without-data = Tabellenkopf ohne Datenzellen
     .user-impact = Screenreader kündigen eine Überschrift an, die keine Daten strukturiert.
     .technical-impact = Ein <th> hat in seiner Zeile oder Spalte keine Datenzelle, die es beschriften könnte, daher sagt ein Screenreader eine Überschrift an, die keine Daten gliedert.

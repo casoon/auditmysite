@@ -567,6 +567,10 @@ rule-tables-data-undetermined = Check table header cells for data cells
     .user-impact = If the rows stay empty, screen readers announce a header that structures no data.
     .technical-impact = A <th> could not be matched to data cells because the table rows were not rendered at test time (lazy or scripted content), so the header and data association stays unverified.
 
+rule-tables-header-empty = Empty table header cell
+    .user-impact = Screen readers skip empty header cells or announce an unlabeled heading; a column appears unlabelled.
+    .technical-impact = A header cell (<th>) contains neither text nor a named control. An empty corner cell above row headers should be a <td>.
+
 rule-tables-header-without-data = Table header without data cells
     .user-impact = Screen readers announce a header that structures no data.
     .technical-impact = A <th> has no data cell in its row or column that it could label, so a screen reader announces a header that structures no data.

@@ -2310,7 +2310,7 @@ mod tests {
                 None => none += 1,
             }
         }
-        assert_eq!((own, other, none), (64, 85, 26));
+        assert_eq!((own, other, none), (64, 85, 27));
         assert_eq!(RULE_ENTRIES.len(), 64 + 85);
     }
 
